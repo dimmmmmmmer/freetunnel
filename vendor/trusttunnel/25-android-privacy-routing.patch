@@ -35,10 +35,22 @@ index 41fde77..ba49708 100644
          JNIEnv *env, jobject thiz, jlong native_ptr, jint tun_fd, jboolean fall_into_recovery) {
      if (!native_ptr) {
 diff --git a/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClient.kt b/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClient.kt
-index b2497ec..486d8a9 100644
+index b2497ec..da979ac 100644
 --- a/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClient.kt
 +++ b/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClient.kt
-@@ -32,13 +32,22 @@ class VpnClient (
+@@ -29,16 +29,33 @@ class VpnClient (
+         }
+         @JvmStatic
+         private external fun setSystemDnsServersNative(servers: Array<String>, bootstraps: Array<String>?): Boolean
++
++        /** Exercise the native configuration factory in the isolated validator, without starting a tunnel. */
++        fun validateConfig(config: String): Boolean {
++            val client = VpnClient(config, null)
++            val handle = client.createNative(config, false, false)
++            if (handle == 0L || handle == 1L) return false
++            client.destroyNative(handle)
++            return true
++        }
      }
      private var nativePtr: Long = 0
      private val sync = Any()
@@ -50,7 +62,6 @@ index b2497ec..486d8a9 100644
 +        stunThroughVpn = stun
 +        if (nativePtr != 0L) setPrivacyRoutingNative(nativePtr, dns, stun)
 +    }
-+
  
      fun start(vpnTunInterface: ParcelFileDescriptor?, fallIntoRecovery: Boolean): Boolean = synchronized(sync) {
          if (nativePtr != 0L) {
@@ -62,7 +73,7 @@ index b2497ec..486d8a9 100644
          if (nativePtr == 0L) {
              LOG.error("Failed to create a native client")
              return false
-@@ -90,7 +99,8 @@ class VpnClient (
+@@ -90,7 +107,8 @@ class VpnClient (
          callbacks?.onConnectRequest(protocol, localAddress, localPort, remoteAddress, remotePort) ?: 0
  
      // Native methods
