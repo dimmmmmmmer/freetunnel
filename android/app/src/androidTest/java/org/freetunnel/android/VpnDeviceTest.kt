@@ -4,13 +4,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
-import android.net.LinkAddress
 import android.net.NetworkCapabilities
 import android.net.RouteInfo
 import android.net.VpnService
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import com.adguard.trusttunnel.VpnServiceConfig
+import org.freetunnel.android.PrivateTunnelAddress.Prefix
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -101,15 +101,15 @@ class VpnDeviceTest {
         editor.commit()
     }
     @Test fun privateInterfaceAddressesAvoidOccupiedNetworks() {
-        val corporate = LinkAddress(InetAddress.getByName("10.4.3.2"), 8)
-        val containers = LinkAddress(InetAddress.getByName("172.24.0.1"), 12)
+        val corporate = Prefix(InetAddress.getByName("10.4.3.2"), 8)
+        val containers = Prefix(InetAddress.getByName("172.24.0.1"), 12)
         val chosen = PrivateTunnelAddress.pick(false, listOf(corporate, containers))
         assertTrue(chosen.hostAddress!!.startsWith("192.168."))
-        val allPrivate = listOf(corporate, containers, LinkAddress(InetAddress.getByName("192.168.1.1"), 16))
+        val allPrivate = listOf(corporate, containers, Prefix(InetAddress.getByName("192.168.1.1"), 16))
         assertTrue(runCatching { PrivateTunnelAddress.pick(false, allPrivate) }.isFailure)
         val ipv6 = PrivateTunnelAddress.pick(true, allPrivate)
         assertEquals(0xfd, ipv6.address.first().toInt() and 0xff)
-        assertTrue(runCatching { PrivateTunnelAddress.pick(true, listOf(LinkAddress(ipv6, 8))) }.isFailure)
+        assertTrue(runCatching { PrivateTunnelAddress.pick(true, listOf(Prefix(ipv6, 8))) }.isFailure)
     }
 
     @Test fun consentEntryIsPrivate() {

@@ -1,20 +1,20 @@
 package org.freetunnel.android
 
 import android.net.ConnectivityManager
-import android.net.LinkAddress
 import java.net.InetAddress
 import java.security.SecureRandom
 
 internal object PrivateTunnelAddress {
     private val random = SecureRandom()
+    data class Prefix(val address: InetAddress, val prefixLength: Int)
 
     @Suppress("DEPRECATION")
-    fun activePrefixes(manager: ConnectivityManager): List<LinkAddress> =
+    fun activePrefixes(manager: ConnectivityManager): List<Prefix> =
         manager.allNetworks.flatMap { network ->
-            manager.getLinkProperties(network)?.linkAddresses.orEmpty()
+            manager.getLinkProperties(network)?.linkAddresses.orEmpty().map { Prefix(it.address, it.prefixLength) }
         }
 
-    fun pick(ipv6: Boolean, used: List<LinkAddress>): InetAddress {
+    fun pick(ipv6: Boolean, used: List<Prefix>): InetAddress {
         repeat(96) { attempt ->
             val bytes = ByteArray(if (ipv6) 16 else 4)
             random.nextBytes(bytes)
@@ -33,7 +33,7 @@ internal object PrivateTunnelAddress {
         }
         throw IllegalStateException("No free private address for the VPN interface")
     }
-    private fun overlaps(address: ByteArray, link: LinkAddress): Boolean {
+    private fun overlaps(address: ByteArray, link: Prefix): Boolean {
         val other = link.address.address
         if (other.size != address.size) return false
         val wholeBytes = link.prefixLength / 8
