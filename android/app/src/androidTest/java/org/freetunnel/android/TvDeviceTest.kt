@@ -3842,7 +3842,8 @@ class TvDeviceTest {
         officialBuild()
         val a = open()
         render(a, 3)
-        val keys = listOf("settings:language", "settings:theme", "switch:auto_connect", "switch:killswitch", "routes:restore", "route:0",
+        val keys = listOf("settings:language", "settings:theme", "switch:auto_connect", "switch:killswitch",
+            "switch:dns_through_vpn", "switch:stun_through_vpn", "routes:restore", "route:0",
             "routes:input", "switch:logging", "settings:update", "settings:site", "settings:core")
         onMain {
             val tops = keys.map { topOf(root(a).findViewWithTag<View>(it)) }
@@ -3876,12 +3877,29 @@ class TvDeviceTest {
             // The desktop's own texts: no About section.
             assertFalse(descendants(body).filterIsInstance<TextView>().any { it.text.toString() == "About" })
             // The desktop's switches that this has, and no switch for checking updates on launch, which the app does by itself.
-            assertEquals(listOf("switch:auto_connect", "switch:killswitch", "switch:logging", "switch:verbose_logs"),
+            assertEquals(listOf("switch:auto_connect", "switch:dns_through_vpn", "switch:killswitch",
+                "switch:logging", "switch:stun_through_vpn", "switch:verbose_logs"),
                 descendants(body).mapNotNull { it.tag as? String }.filter { it.startsWith("switch:") }.distinct().sorted().toList())
         }
         assertTrue("Kill switch has its subtitle", shows(a, context.getString(R.string.settings_kill_switch_hint)))
         // What only the desktop has is not here.
         for (text in listOf("Launch at system startup", "Hotkeys", "Let the VPN config open ports")) assertFalse("$text is the desktop's alone", shows(a, text))
+    }
+
+    @Test fun callAddressDiscoveryAndDnsCanBeEnabledIndependently() {
+        val a = open()
+        render(a, 3)
+        fun dns() = prefs.getBoolean("dns_through_vpn", false)
+        fun stun() = prefs.getBoolean("stun_through_vpn", false)
+        assertFalse(dns())
+        assertFalse(stun())
+        click(a, "switch:stun_through_vpn")
+        assertTrue(stun())
+        assertFalse(dns())
+        click(a, "switch:dns_through_vpn")
+        click(a, "switch:stun_through_vpn")
+        assertTrue(dns())
+        assertFalse(stun())
     }
 
     @Test fun detailedLoggingIsAvailableOnlyWhileLoggingIsOn() {
