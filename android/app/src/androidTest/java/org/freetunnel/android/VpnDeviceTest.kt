@@ -275,6 +275,9 @@ class VpnDeviceTest {
             eventually { network() != null && FreeTunnelVpnService.state(context) != 0 }
             val cm = context.getSystemService(ConnectivityManager::class.java)
             val properties = cm.getLinkProperties(network()!!)!!
+            val tunAddress = properties.linkAddresses.single { it.address is java.net.Inet4Address }
+            assertTrue(tunAddress.address.isSiteLocalAddress)
+            assertEquals(32, tunAddress.prefixLength)
             assertFalse(properties.linkAddresses.any { it.address is java.net.Inet6Address })
             assertFalse(properties.routes.any { it.destination.address is java.net.Inet6Address && it.type == RouteInfo.RTN_UNICAST })
             // setMetered(false) inherits the underlying network's metering. The
