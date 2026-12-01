@@ -68,31 +68,49 @@ index d3a2838..0201b79 100644
   * Reset all connection with given application UID
   * @param vpn VPN client
 diff --git a/core/src/tunnel.cpp b/core/src/tunnel.cpp
-index f945edd..8cbfe25 100644
+index f945edd..645e854 100644
 --- a/core/src/tunnel.cpp
 +++ b/core/src/tunnel.cpp
-@@ -424,6 +424,20 @@ static TunnelDomainLookupAction pass_through_domain_lookup(
+@@ -424,6 +424,38 @@ static TunnelDomainLookupAction pass_through_domain_lookup(
      return action;
  }
  
-+// A STUN message (RFC 5389, section 6): the two top bits of the type clear, a length that is a multiple of
-+// four and is the rest of the datagram, and the magic cookie. Classic STUN (RFC 3489) has no cookie and
-+// no longer comes from browsers; it is not recognised.
-+static bool is_stun_message(U8View data) {
-+    static constexpr size_t HEADER_SIZE = 20;
-+    static constexpr uint8_t MAGIC_COOKIE[] = {0x21, 0x12, 0xA4, 0x42};
-+    if (data.size() < HEADER_SIZE || (data[0] & 0xC0) != 0) {
++// RFC 8489 Binding requests discover a server-reflexive address. RFC 8445 ICE
++// uses the same method to check candidate pairs; moving that UDP flow would
++// also move the peer's media. TURN relay traffic likewise keeps its own route.
++static bool is_stun_address_discovery(U8View data) {
++    constexpr size_t HEADER_SIZE = 20;
++    constexpr uint8_t COOKIE[] = {0x21, 0x12, 0xa4, 0x42};
++    if (data.size() < HEADER_SIZE || data[0] != 0 || data[1] != 1
++            || !std::equal(std::begin(COOKIE), std::end(COOKIE), data.begin() + 4)) {
 +        return false;
 +    }
-+    const size_t length = (size_t(data[2]) << 8) | data[3];
-+    return length % 4 == 0 && length == data.size() - HEADER_SIZE
-+            && std::equal(std::begin(MAGIC_COOKIE), std::end(MAGIC_COOKIE), data.begin() + 4);
++    const auto word = [&](size_t offset) { return (size_t(data[offset]) << 8) | data[offset + 1]; };
++    if (word(2) != data.size() - HEADER_SIZE || word(2) % 4 != 0) {
++        return false;
++    }
++    for (size_t offset = HEADER_SIZE; offset < data.size();) {
++        const size_t type = word(offset);
++        const size_t padded_size = (word(offset + 2) + 3u) & ~size_t(3);
++        offset += 4;
++        if (padded_size > data.size() - offset) {
++            return false;
++        }
++        // PRIORITY, USE-CANDIDATE, ICE-CONTROLLED, ICE-CONTROLLING. Also
++        // exclude short-term authenticated requests (including peer consent).
++        if (type == 0x0024 || type == 0x0025 || type == 0x8029 || type == 0x802a
++                || type == 0x0006) {
++            return false;
++        }
++        offset += padded_size;
++    }
++    return true;
 +}
 +
  static bool is_domain_scannable_port(const Tunnel *self, uint16_t port) {
      return self->vpn->exclusions_scannable_ports.contains(port);
  }
-@@ -1088,6 +1102,8 @@ std::optional<VpnConnectAction> Tunnel::finalize_connect_action(ConnectRequestRe
+@@ -1088,6 +1120,8 @@ std::optional<VpnConnectAction> Tunnel::finalize_connect_action(ConnectRequestRe
      if ((request_result.action.has_value() && request_result.action.value() != VPN_CA_DEFAULT)
              || conn->flags.test(CONNF_PLAIN_DNS_CONNECTION)) {
          conn->action = request_result.action;
@@ -101,7 +119,7 @@ index f945edd..8cbfe25 100644
      } else if (const SocketAddress *dst = std::get_if<SocketAddress>(&conn->addr.dst); dst != nullptr) {
          DomainFilterMatchResult filter_result = filter->match_tag(
                  conn->make_tag(), is_domain_scannable_port(this, dst->port()), /*use_cached_domain=*/false);
-@@ -1770,6 +1786,35 @@ void Tunnel::listener_handler(const std::shared_ptr<ClientListener> &listener, C
+@@ -1770,6 +1804,35 @@ void Tunnel::listener_handler(const std::shared_ptr<ClientListener> &listener, C
              static_cast<TcpVpnConnection *>(conn)->first_client_data_timeout.reset();
          }
  
@@ -111,7 +129,7 @@ index f945edd..8cbfe25 100644
 +            conn->flags.set(CONNF_STUN_CHECKED);
 +            if (this->vpn->stun_policy != VPN_STUN_BY_ROUTE && upstream == this->vpn->bypass_upstream
 +                    && conn->state == CONNS_CONNECTED && !conn->flags.test(CONNF_ROUTED_BY_APP)
-+                    && !conn->flags.test(CONNF_PLAIN_DNS_CONNECTION) && is_stun_message({event->data, event->length})) {
++                    && !conn->flags.test(CONNF_PLAIN_DNS_CONNECTION) && is_stun_address_discovery({event->data, event->length})) {
 +                if (this->vpn->stun_policy == VPN_STUN_BLOCK_OUTSIDE_VPN) {
 +                    log_conn(this, conn, dbg, "STUN would go around the VPN, rejecting as unreachable");
 +                    block_client_side_connection_unreachable(this, conn);
@@ -176,10 +194,10 @@ index 2ff34b6..37531e5 100644
      log_vpn(vpn, info, "UID={}", uid);
  
 diff --git a/core/test/test_tunnel.cpp b/core/test/test_tunnel.cpp
-index e17e13b..49d31af 100644
+index e17e13b..835df29 100644
 --- a/core/test/test_tunnel.cpp
 +++ b/core/test/test_tunnel.cpp
-@@ -1835,3 +1835,83 @@ TEST_F(LimitedIpv6Test, ColdUplinkDelaysAckUntilDirectIpv6Succeeds) {
+@@ -1835,3 +1835,118 @@ TEST_F(LimitedIpv6Test, ColdUplinkDelaysAckUntilDirectIpv6Succeeds) {
      auto ipv6_only = request("[2001:db8::4]:443");
      EXPECT_EQ(client_listener->connections[ipv6_only].result, CCR_PASS);
  }
@@ -192,6 +210,12 @@ index e17e13b..49d31af 100644
 +    RULE_DIRECT,    // an address rule excludes the STUN server (general mode)
 +    APP_DIRECT,     // an application rule sends it directly
 +    NOT_STUN,       // the mode's default, an ordinary datagram
++    ICE_CHECK,
++    CONSENT,
++    TURN_ALLOCATE,
++    BINDING_RESPONSE,
++    MALFORMED_ATTRIBUTE,
++    BARE_BINDING,
 +};
 +
 +class FreeTunnelStunPolicy : public TunnelTest,
@@ -207,7 +231,7 @@ index e17e13b..49d31af 100644
 +    vpn.stun_policy = policy;
 +    src = SocketAddress(ipv6 ? "[2001:db8::2]:42000" : "192.0.2.2:42000");
 +    dst = SocketAddress(ipv6 ? "[2001:db8::1]:19302" : "192.0.2.1:19302");
-+    const bool selective = stun_case == StunCase::ROUTED_DIRECT || stun_case == StunCase::NOT_STUN;
++    const bool selective = stun_case != StunCase::RULE_DIRECT && stun_case != StunCase::APP_DIRECT;
 +    vpn.exclusions_mode = selective ? VPN_MODE_SELECTIVE : VPN_MODE_GENERAL;
 +    ASSERT_TRUE(vpn.domain_filter.update_exclusions(selective ? VPN_MODE_SELECTIVE : VPN_MODE_GENERAL,
 +            stun_case == StunCase::RULE_DIRECT ? "192.0.2.1 2001:db8::1" : "vpn.example"));
@@ -228,14 +252,42 @@ index e17e13b..49d31af 100644
 +
 +    static constexpr uint8_t ORDINARY[] = {'S', 'T', 'U', 'N', '?', 0, 0, 0, 0x21, 0x12, 0xA4, 0x42, 0, 0, 0, 0, 0, 0,
 +            0, 0};
-+    const uint8_t *data = stun_case == StunCase::NOT_STUN ? ORDINARY : STUN_BINDING_REQUEST;
-+    const size_t length = stun_case == StunCase::NOT_STUN ? sizeof(ORDINARY) : sizeof(STUN_BINDING_REQUEST);
-+    ClientRead read{id, data, length, 0};
++    std::vector<uint8_t> message(std::begin(STUN_BINDING_REQUEST), std::end(STUN_BINDING_REQUEST));
++    switch (stun_case) {
++    case StunCase::ICE_CHECK:
++        message[20] = 0x00;
++        message[21] = 0x24; // PRIORITY
++        break;
++    case StunCase::CONSENT:
++        message[20] = 0x00;
++        message[21] = 0x06; // USERNAME
++        break;
++    case StunCase::TURN_ALLOCATE:
++        message[1] = 3;
++        break;
++    case StunCase::BINDING_RESPONSE:
++        message[0] = 1;
++        break;
++    case StunCase::MALFORMED_ATTRIBUTE:
++        message[23] = 5; // extends beyond the datagram after padding
++        break;
++    case StunCase::BARE_BINDING:
++        message.resize(20);
++        message[3] = 0;
++        break;
++    case StunCase::NOT_STUN:
++        message.assign(std::begin(ORDINARY), std::end(ORDINARY));
++        break;
++    default:
++        break;
++    }
++    const size_t length = message.size();
++    ClientRead read{id, message.data(), length, 0};
 +    tun.listener_handler(client_listener, CLIENT_EVENT_READ, &read);
 +    run_event_loop_once();
 +
-+    const bool acted_on = policy != VPN_STUN_BY_ROUTE && stun_case != StunCase::APP_DIRECT
-+            && stun_case != StunCase::NOT_STUN;
++    const bool acted_on = policy != VPN_STUN_BY_ROUTE && (stun_case == StunCase::RULE_DIRECT
++            || stun_case == StunCase::ROUTED_DIRECT || stun_case == StunCase::BARE_BINDING);
 +    if (!acted_on) {
 +        EXPECT_EQ(static_cast<int>(length), read.result);
 +        EXPECT_EQ(length, bypass_upstream->total_sent) << "It goes as routed";
@@ -261,7 +313,8 @@ index e17e13b..49d31af 100644
 +INSTANTIATE_TEST_SUITE_P(FreeTunnel, FreeTunnelStunPolicy,
 +        testing::Combine(testing::Values(VPN_STUN_BY_ROUTE, VPN_STUN_THROUGH_VPN, VPN_STUN_BLOCK_OUTSIDE_VPN),
 +                testing::Values(StunCase::ROUTED_DIRECT, StunCase::RULE_DIRECT, StunCase::APP_DIRECT,
-+                        StunCase::NOT_STUN),
++                        StunCase::NOT_STUN, StunCase::ICE_CHECK, StunCase::CONSENT, StunCase::TURN_ALLOCATE,
++                        StunCase::BINDING_RESPONSE, StunCase::MALFORMED_ATTRIBUTE, StunCase::BARE_BINDING),
 +                testing::Bool(), testing::Bool()));
 diff --git a/trusttunnel/include/vpn/trusttunnel/client.h b/trusttunnel/include/vpn/trusttunnel/client.h
 index 879c2ad..7901fbf 100644
