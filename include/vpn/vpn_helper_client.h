@@ -92,6 +92,9 @@ signals:
     void vpnError(const QString &msg);
 
 private:
+#ifdef FT_ENABLE_TEST_HOOKS
+    friend class TestIntegrationHelperClient;
+#endif
     bool ensureHelper();
     bool spawnElevatedHelper(quint16 port, const QString &tokenPath, QString *err);
     void resetHelperTransport();

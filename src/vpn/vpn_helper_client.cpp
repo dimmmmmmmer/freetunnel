@@ -435,7 +435,15 @@ void VpnHelperClient::startHelperConnectRetry()
     }
     m_attempt = new QTimer(this);
     m_tries = 0;
-    connect(m_attempt, &QTimer::timeout, this, [this]() {
+    const auto tryConnect = [this] {
+        // The bundled installer has not launched the helper until it reports
+        // "starting". Only its preparation deadline applies before that point.
+        if (m_preparingInstalledHelper)
+            return;
+        m_sock->abort();
+        m_sock->connectToHost(kLoopback, m_tcpPort);
+    };
+    connect(m_attempt, &QTimer::timeout, this, [this, tryConnect]() {
         if (!m_sock) {
             if (m_attempt) {
                 m_attempt->stop();
@@ -476,11 +484,10 @@ void VpnHelperClient::startHelperConnectRetry()
                                                : QStringLiteral(" (") + detail + QLatin1Char(')')));
             return;
         }
-        m_sock->abort();
-        m_sock->connectToHost(kLoopback, m_tcpPort);
+        tryConnect();
     });
     m_attempt->start(250);
-    m_sock->connectToHost(kLoopback, m_tcpPort);
+    tryConnect();
 }
 
 bool VpnHelperClient::ensureHelper() {

@@ -74,6 +74,7 @@ class TestIntegrationHelperClient : public QObject {
 
 private slots:
     void clientHandshakeAndConnectFlow();
+    void installationFinishesBeforeOpeningTheHelperConnection();
     void realClientRefusesPeerThatCannotProveTheToken();
     void realClientRefusesPeerThatSkipsTheChallenge();
     void realClientRefusesAChallengeCarryingNoNonce();
@@ -301,6 +302,26 @@ void TestIntegrationHelperClient::theHelpersOutputIsNotKeptInMemory()
     proc.setReadChannel(QProcess::StandardError);
     QCOMPARE(proc.bytesAvailable(), 0);
 #endif
+}
+
+void TestIntegrationHelperClient::installationFinishesBeforeOpeningTheHelperConnection()
+{
+    QTcpServer listener;
+    QVERIFY(listener.listen(QHostAddress::LocalHost, 0));
+    QSignalSpy opened(&listener, &QTcpServer::newConnection);
+    VpnHelperClient client;
+    client.m_tcpPort = listener.serverPort();
+    client.m_preparingInstalledHelper = true;
+    client.wireHelperSocket(false);
+    QTRY_VERIFY(client.m_tries >= 2 || !opened.isEmpty());
+    QCOMPARE(opened.count(), 0);
+    client.m_preparingInstalledHelper = false; // launcher reports "starting"
+    QTRY_COMPARE(opened.count(), 1);
+    auto *socket = listener.nextPendingConnection();
+    QVERIFY(socket);
+    QTRY_VERIFY(socket->canReadLine());
+    QCOMPARE(QJsonDocument::fromJson(socket->readLine()).object().value("cmd").toString(),
+             QStringLiteral("hello"));
 }
 
 void TestIntegrationHelperClient::clientHandshakeAndConnectFlow()
