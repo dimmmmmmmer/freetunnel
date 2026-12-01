@@ -1,23 +1,20 @@
 # Changelog
 
-## Unreleased
+## 1.3.3
 
-- Each new VPN session picks private tunnel addresses outside the networks already in use.
-- Security settings can route DNS lookups and WebRTC IP discovery (STUN) through the VPN independently. Both options are off by default.
-- On Linux, FreeTunnel checks where the system resolver sends DNS queries after connecting. Desktop clients also check whether excluded subnets together cover all of IPv4 or IPv6.
-- Direct IPv6 connections can use another physical interface when the main adapter has no route to the destination.
+### Highlights
 
-- Home shows the last minute of download and upload speeds above the speed indicators.
-- In both split-tunnel modes, applications such as Docker can try IPv4 while FreeTunnel waits for the hostname on an unconfirmed IPv6 path.
-- Direct TCP connections can finish opening during a VPN endpoint reconnect once their hostname has selected the bypass route.
-- When a client waits for a server greeting and FreeTunnel needs a hostname to select its route, the connection now times out after 10 seconds. An IP or application rule lets the greeting through immediately.
-- The application picker explains how to route shared system DNS in Through VPN mode.
-- If a connection fails or is cancelled while FreeTunnel is selecting its final route, both sides of the pending connection are cleaned up.
-- A configuration whose name contains `%1` or `%2` keeps its name when another one with the same name is imported.
-- On macOS and Linux, the passwordless helper update opens the files it is given with your own account's access, so it no longer shows whether a file you cannot read exists.
-- A configuration that sets tunnel options with dotted keys, such as `listener.tun.mtu_size` at its top level or `tun.mtu_size` under `[listener]`, keeps them after FreeTunnel saves it: the options move under `[listener.tun]`.
-- Android updates a subscription from a server with its own certificate: it trusts the certificate the link or configuration pins and connects to the server's address, as the desktop app does.
-- On Android, a subscription address is held to the same rules as on desktop, and a relative redirect from an address without a path is followed correctly.
+- **See the last minute of download and upload speeds on Home.**
+- **Choose how DNS and WebRTC calls discover addresses.** Under Settings → Security, you can send FreeTunnel's DNS queries through the VPN and separately send WebRTC public IP discovery (STUN) through it. Both switches start off. Apps explicitly set to Bypass VPN keep their route for calls.
+- **VPN bypass handles Ethernet and Wi-Fi with different IPv6 coverage.** FreeTunnel can use the interface that has a route to the destination. Apps such as Docker can also try IPv4 while an IPv6 connection is waiting for a hostname.
+- **Each new tunnel picks private addresses outside the subnets already in use.** Switching servers within an established tunnel keeps its addresses.
+
+### Fixed
+
+- **First connection on macOS and Linux waits for the bundled VPN helper to finish installing.** Helper updates open installation files with the permissions of the user who requested the update.
+- **Direct TCP connections can finish opening during a VPN reconnect.** When a service sends its greeting first and the route depends on a hostname, the wait ends after 10 seconds. An explicit IP or application rule allows the greeting immediately. Closing a pending connection also closes its peer.
+- **Split-tunnel settings catch exclusions that together cover all of IPv4 or IPv6.** The app picker explains how to route shared system DNS. On Linux, FreeTunnel also reports problems with system DNS routing after connection.
+- **Saving or importing a profile preserves more of the original configuration.** Tunnel options written with dotted TOML keys survive a save, and names containing `%1` or `%2` survive a duplicate import.
 
 ## 1.3.2
 
