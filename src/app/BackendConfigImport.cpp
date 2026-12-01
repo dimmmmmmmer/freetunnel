@@ -176,6 +176,8 @@ bool Backend::importFile(const QString &path)
         else if (importErr == QLatin1String("tlsprofile"))
             emit errorOccurred(tr("Not a valid TrustTunnel config: tls_profile \"%1\" is not one TrustTunnel knows")
                                        .arg(shownValue(freetunnel::endpointTlsProfile(content))));
+        else if (importErr == QLatin1String("routes"))
+            emit errorOccurred(tr("Excluded routes cover an entire address family."));
         else if (importErr == QLatin1String("certificate"))
             emit errorOccurred(tr("Not a valid TrustTunnel config: %1")
                                        .arg(QCoreApplication::translate("DeepLink", "malformed certificate")));

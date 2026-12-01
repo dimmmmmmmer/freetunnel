@@ -6,12 +6,15 @@
 #include "app/Backend.h"
 
 #include <QFile>
+#include <QProcess>
 #include <QThread>
+#include <QTimer>
 
 #include <memory>
 
 #include "core/ConfigToml.h"
 #include "core/CredentialStore.h"
+#include "core/TunRouting.h"
 
 void Backend::toggle() {
     // A click while connecting cancels the attempt; while connected it
@@ -183,6 +186,7 @@ void Backend::onConnectTomlReady(quint64 generation, const freetunnel::ConnectCo
     m_endpointAckPending = true;
     m_client.loadConfigFromToml(config.toml);
     applySplitRules(); // push domain-bypass rules to the core before connecting
+    m_client.setPrivacyRouting(m_settings.dns_through_vpn, m_settings.stun_through_vpn);
     m_client.setKillSwitch(m_settings.killswitch_enabled);
     m_client.setKillSwitchPortsFromConfig(m_settings.killswitch_ports_from_config);
     m_client.setLogLevel(m_settings.verbose_logs ? QStringLiteral("info") : QStringLiteral("warn"));
@@ -236,4 +240,127 @@ void Backend::onEndpointRequestFinished(bool accepted)
         applyVpnClientState(m_client.state());
     }
     emit stateChanged();
+}
+
+// On Linux the VPN core points the system at the tunnel's DNS through
+// systemd-resolved alone (`resolvectl dns` and `resolvectl domain <tun> ~.`). A
+// machine whose /etc/resolv.conf sends queries elsewhere, say to the router that
+// NetworkManager wrote there, keeps doing so, and the router is on the local
+// network, which the tunnel excludes: every lookup went to the provider while the
+// window said Connected. The core only logs that it could not set DNS. Checked
+// once per connect, from the files and commands any user may read.
+void Backend::checkSystemDnsAfterConnect()
+{
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    if (m_dnsCheckedGen == m_connectGen)
+        return;
+    m_dnsCheckedGen = m_connectGen;
+    QFile config(m_activePath);
+    if (!config.open(QIODevice::ReadOnly | QIODevice::Text))
+        return;
+    // Through buildConfigToml(), so a file without [listener.tun] is read with the
+    // routing FreeTunnel gives it.
+    const freetunnel::TunSection tun = freetunnel::readTunSection(
+            freetunnel::buildConfigToml(freetunnel::parseConfigToml(QString::fromUtf8(config.readAll()))));
+    if (!tun.changeSystemDns) {
+        appendLog(QStringLiteral("WARN"),
+                  tr("The config does not set the system DNS: DNS queries may go around the VPN."));
+        return;
+    }
+    QString resolvConfPath = QStringLiteral("/etc/resolv.conf");
+#ifdef FT_ENABLE_TEST_HOOKS
+    // Test builds look only at a file a test names: the machine running them has
+    // a resolv.conf of its own, which no test is about.
+    resolvConfPath = qEnvironmentVariable("FT_TEST_RESOLV_CONF");
+    if (resolvConfPath.isEmpty())
+        return;
+#endif
+    QFile resolvConf(resolvConfPath);
+    if (!resolvConf.open(QIODevice::ReadOnly | QIODevice::Text))
+        return;
+    const QStringList included = tun.includedRoutes;
+    const QStringList excluded = tun.excludedRoutes + m_settings.excluded_routes;
+    const freetunnel::ResolvConfCheck check =
+            freetunnel::checkResolvConf(QString::fromUtf8(resolvConf.readAll()), included, excluded);
+    if (!check.outsideTunnel.isEmpty()) {
+        const QString text = tr("DNS queries go around the VPN: /etc/resolv.conf sends them to %1, outside "
+                                "the tunnel. Use systemd-resolved, or set a DNS server that the VPN carries.")
+                                     .arg(check.outsideTunnel.join(QStringLiteral(", ")));
+        appendLog(QStringLiteral("WARN"), text);
+        emit errorOccurred(text);
+    }
+    if (!check.localResolvers.isEmpty()) {
+        appendLog(QStringLiteral("WARN"),
+                  tr("DNS goes to a resolver on this computer (%1). FreeTunnel cannot point it at the VPN: "
+                     "if it forwards to your router or provider, DNS queries go around the VPN.")
+                          .arg(check.localResolvers.join(QStringLiteral(", "))));
+    }
+    if (check.viaResolved)
+        checkResolvedLinks();
+#endif
+}
+
+// Ask systemd-resolved for the routing domains assigned to each link.
+void Backend::checkResolvedLinks()
+{
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    auto *proc = new QProcess(this);
+    const quint64 generation = m_connectGen;
+    auto report = [this, proc, generation](bool ran) {
+        const QString output = ran ? QString::fromUtf8(proc->readAllStandardOutput()) : QString();
+        proc->deleteLater();
+        // A disconnect or another connect since: this answer is not about it.
+        if (generation != m_connectGen || !m_connected)
+            return;
+        if (!ran) {
+            appendLog(QStringLiteral("WARN"), tr("Could not verify the system DNS routing with resolvectl."));
+            return;
+        }
+        reportResolvedLinks(output);
+    };
+    connect(proc, &QProcess::finished, this,
+            [report](int code, QProcess::ExitStatus status) {
+                report(status == QProcess::NormalExit && code == 0);
+            });
+    connect(proc, &QProcess::errorOccurred, this, [report](QProcess::ProcessError error) {
+        // FailedToStart: no resolvectl, and finished() never comes. A crash or
+        // a timeout's kill is reported by finished() as well.
+        if (error == QProcess::FailedToStart)
+            report(false);
+    });
+    QTimer::singleShot(5000, proc, [proc]() {
+        if (proc->state() != QProcess::NotRunning)
+            proc->kill();
+    });
+    QString program = QStringLiteral("resolvectl");
+#ifdef FT_ENABLE_TEST_HOOKS
+    if (qEnvironmentVariableIsSet("FT_TEST_RESOLVECTL"))
+        program = qEnvironmentVariable("FT_TEST_RESOLVECTL");
+#endif
+    auto env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+    proc->setProcessEnvironment(env);
+    proc->start(program, {QStringLiteral("domain")});
+#endif
+}
+
+void Backend::reportResolvedLinks(const QString &output)
+{
+    const freetunnel::ResolvedDomainCheck links = freetunnel::checkResolvedDomains(output);
+    if (links.tunnelLinks > 1) {
+        appendLog(QStringLiteral("WARN"),
+                  tr("Several tunnel interfaces are present. FreeTunnel could not verify which one handles system DNS."));
+        return;
+    }
+    QString text;
+    if (!links.tunnelTakesAll)
+        text = tr("systemd-resolved did not take the VPN's DNS settings: DNS queries may go around "
+                  "the VPN.");
+    else if (!links.otherLinks.isEmpty())
+        text = tr("System DNS can also use %1 for domains without a more specific rule. These queries may bypass the VPN.")
+                       .arg(links.otherLinks.join(QStringLiteral(", ")));
+    if (text.isEmpty())
+        return;
+    appendLog(QStringLiteral("WARN"), text);
+    emit errorOccurred(text);
 }

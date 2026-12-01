@@ -60,6 +60,9 @@ struct TrustTunnelConfig {
     VpnMode mode = VPN_MODE_GENERAL;
     bool endpoint_sockets_protected = false;
     uint64_t routing_generation = 0;
+    bool dns_through_vpn = false;
+    VpnStunPolicy stun_policy = VPN_STUN_BY_ROUTE;
+    std::string tun_ipv4_address, tun_ipv6_address;
     bool killswitch_enabled = false;
     std::string killswitch_allow_ports;
     std::string log_file_path;

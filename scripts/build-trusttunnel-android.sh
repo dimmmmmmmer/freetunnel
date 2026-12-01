@@ -51,7 +51,17 @@ bash "$repo_dir/scripts/export-patched-boringssl.sh"
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android --toolchain 1.95
 cargo ndk --version | grep -F '4.1.2'
 printf 'sdk.dir=%s\ncmake.dir=/usr\n' "$ANDROID_HOME" > "$work/source/platform/android/local.properties"
-(cd "$work/source/platform/android" && ./gradlew :lib:assembleRelease "-PttClientVersion=$version" --max-workers=4 --no-daemon)
+assemble_core() (
+    cd "$work/source/platform/android"
+    ./gradlew :lib:assembleRelease "-PttClientVersion=$version" --max-workers=4 --no-daemon
+)
+# Conan can receive an incomplete source archive even after a successful HTTP
+# response. Retry that download once in the same build and dependency cache.
+if ! assemble_core 2>&1 | tee "$work/assemble.log"; then
+    grep -Fq 'EOFError: Compressed file ended before the end-of-stream marker' "$work/assemble.log" || exit 1
+    echo "Retrying Android core build after a truncated dependency download" >&2
+    assemble_core
+fi
 artifact="$repo_dir/android/app/libs/trusttunnel-client-android-$version.aar"
 mkdir -p "$(dirname "$artifact")"
 cp "$work/source/platform/android/lib/build/outputs/aar/lib-release.aar" "$artifact"

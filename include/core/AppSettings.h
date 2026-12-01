@@ -18,6 +18,8 @@ struct AppSettings {
     // taskbar. Windows alone: Linux already hides to the tray on close, and macOS
     // hides from its own red button.
     bool minimize_to_tray = false;
+    bool dns_through_vpn = false;
+    bool stun_through_vpn = false;
     bool killswitch_enabled = true;
     // Whether the VPN config's own killswitch_allow_ports reach the core: the
     // ports the Windows kill switch lets through. Off, the helper drops them like

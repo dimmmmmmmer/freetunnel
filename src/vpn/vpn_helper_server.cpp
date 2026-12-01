@@ -364,6 +364,12 @@ private:
                                       Q_ARG(bool, c.value("selective").toBool()));
             return true;
         }
+        if (cmd == "setPrivacyRouting") {
+            if (!c.value("dns").isBool() || !c.value("stun").isBool()) return false;
+            QMetaObject::invokeMethod(&m_client, "setPrivacyRouting", Qt::QueuedConnection,
+                                      Q_ARG(bool, c.value("dns").toBool()), Q_ARG(bool, c.value("stun").toBool()));
+            return true;
+        }
         if (cmd == "setKillSwitch") {
             QMetaObject::invokeMethod(&m_client, "setKillSwitch", Qt::QueuedConnection,
                                       Q_ARG(bool, c.value("enabled").toBool()));

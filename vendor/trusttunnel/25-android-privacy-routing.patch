@@ -1,0 +1,85 @@
+diff --git a/platform/android/lib/src/main/cpp/lib.cpp b/platform/android/lib/src/main/cpp/lib.cpp
+index 41fde77..ba49708 100644
+--- a/platform/android/lib/src/main/cpp/lib.cpp
++++ b/platform/android/lib/src/main/cpp/lib.cpp
+@@ -162,7 +162,7 @@ private:
+ };
+ 
+ extern "C" JNIEXPORT jlong JNICALL Java_com_adguard_trusttunnel_VpnClient_createNative(
+-        JNIEnv *env, jobject thiz, jstring config) {
++        JNIEnv *env, jobject thiz, jstring config, jboolean dns, jboolean stun) {
+     jclass callback_class = env->GetObjectClass(thiz);
+     if (!callback_class) {
+         errlog(g_logger, "Failed to find Java class for the Callback object");
+@@ -215,6 +215,8 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_adguard_trusttunnel_VpnClient_create
+         return 0;
+     }
+ 
++    trusttunnel_config->dns_through_vpn = dns;
++    trusttunnel_config->stun_policy = stun ? ag::VPN_STUN_THROUGH_VPN : ag::VPN_STUN_BY_ROUTE;
+     ag::vpn_post_quantum_group_set_enabled(trusttunnel_config->post_quantum_group_enabled);
+ 
+     auto ctx = std::make_unique<VpnCtx>(env, thiz, protect_socket_method_id, verify_certificate_method_id,
+@@ -223,6 +225,13 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_adguard_trusttunnel_VpnClient_create
+     return (jlong) ctx.release();
+ }
+ 
++extern "C" JNIEXPORT void JNICALL Java_com_adguard_trusttunnel_VpnClient_setPrivacyRoutingNative(
++        JNIEnv *, jobject, jlong native_ptr, jboolean dns, jboolean stun) {
++    auto *ctx = reinterpret_cast<VpnCtx *>(native_ptr);
++    ctx->get_native_client().set_dns_through_vpn(dns);
++    ctx->get_native_client().set_stun_policy(stun ? ag::VPN_STUN_THROUGH_VPN : ag::VPN_STUN_BY_ROUTE);
++}
++
+ extern "C" JNIEXPORT jboolean JNICALL Java_com_adguard_trusttunnel_VpnClient_startNative(
+         JNIEnv *env, jobject thiz, jlong native_ptr, jint tun_fd, jboolean fall_into_recovery) {
+     if (!native_ptr) {
+diff --git a/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClient.kt b/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClient.kt
+index b2497ec..da979ac 100644
+--- a/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClient.kt
++++ b/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClient.kt
+@@ -29,16 +29,33 @@ class VpnClient (
+         }
+         @JvmStatic
+         private external fun setSystemDnsServersNative(servers: Array<String>, bootstraps: Array<String>?): Boolean
++
++        /** Exercise the native configuration factory in the isolated validator, without starting a tunnel. */
++        fun validateConfig(config: String): Boolean {
++            val client = VpnClient(config, null)
++            val handle = client.createNative(config, false, false)
++            if (handle == 0L || handle == 1L) return false
++            client.destroyNative(handle)
++            return true
++        }
+     }
+     private var nativePtr: Long = 0
+     private val sync = Any()
++    private var dnsThroughVpn = false
++    private var stunThroughVpn = false
++
++    fun setPrivacyRouting(dns: Boolean, stun: Boolean) = synchronized(sync) {
++        dnsThroughVpn = dns
++        stunThroughVpn = stun
++        if (nativePtr != 0L) setPrivacyRoutingNative(nativePtr, dns, stun)
++    }
+ 
+     fun start(vpnTunInterface: ParcelFileDescriptor?, fallIntoRecovery: Boolean): Boolean = synchronized(sync) {
+         if (nativePtr != 0L) {
+             LOG.error("Native client already exists; close it before starting again")
+             return false
+         }
+-        nativePtr = createNative(config)
++        nativePtr = createNative(config, dnsThroughVpn, stunThroughVpn)
+         if (nativePtr == 0L) {
+             LOG.error("Failed to create a native client")
+             return false
+@@ -90,7 +107,8 @@ class VpnClient (
+         callbacks?.onConnectRequest(protocol, localAddress, localPort, remoteAddress, remotePort) ?: 0
+ 
+     // Native methods
+-    private external fun createNative(config: String): Long;
++    private external fun createNative(config: String, dns: Boolean, stun: Boolean): Long;
++    private external fun setPrivacyRoutingNative(nativePtr: Long, dns: Boolean, stun: Boolean);
+     private external fun startNative(nativePtr: Long, tunFd: Int, fallIntoRecovery: Boolean): Boolean;
+     private external fun stopNative(nativePtr: Long);
+     private external fun notifyNetworkChangeNative(nativePtr: Long, available: Boolean);

@@ -509,6 +509,38 @@
         <source>The routing mode or profile changed. Open the application picker again.</source>
         <translation>Режим маршрутизации или профиль изменился. Откройте выбор приложений ещё раз.</translation>
     </message>
+    <message>
+        <source>Excluded routes cover an entire address family.</source>
+        <translation>Исключённые маршруты охватывают все адреса IPv4 или IPv6.</translation>
+    </message>
+    <message>
+        <source>Could not verify the system DNS routing with resolvectl.</source>
+        <translation>Не удалось проверить маршрутизацию системного DNS через resolvectl.</translation>
+    </message>
+    <message>
+        <source>The config does not set the system DNS: DNS queries may go around the VPN.</source>
+        <translation>Конфиг не настраивает системный DNS: DNS-запросы могут идти мимо VPN.</translation>
+    </message>
+    <message>
+        <source>DNS queries go around the VPN: /etc/resolv.conf sends them to %1, outside the tunnel. Use systemd-resolved, or set a DNS server that the VPN carries.</source>
+        <translation>DNS-запросы идут мимо VPN: /etc/resolv.conf отправляет их на %1, вне туннеля. Используйте systemd-resolved или укажите DNS-сервер, который идёт через VPN.</translation>
+    </message>
+    <message>
+        <source>DNS goes to a resolver on this computer (%1). FreeTunnel cannot point it at the VPN: if it forwards to your router or provider, DNS queries go around the VPN.</source>
+        <translation>DNS идёт к резолверу на этом компьютере (%1). FreeTunnel не может направить его в VPN: если он пересылает запросы роутеру или провайдеру, они идут мимо VPN.</translation>
+    </message>
+    <message>
+        <source>systemd-resolved did not take the VPN&apos;s DNS settings: DNS queries may go around the VPN.</source>
+        <translation>systemd-resolved не принял DNS-настройки VPN: DNS-запросы могут идти мимо VPN.</translation>
+    </message>
+    <message>
+        <source>System DNS can also use %1 for domains without a more specific rule. These queries may bypass the VPN.</source>
+        <translation>Для доменов без отдельного правила системный DNS может использовать %1. Такие запросы могут идти в обход VPN.</translation>
+    </message>
+    <message>
+        <source>Several tunnel interfaces are present. FreeTunnel could not verify which one handles system DNS.</source>
+        <translation>Найдено несколько туннелей. FreeTunnel не удалось определить, какой из них обслуживает системный DNS.</translation>
+    </message>
 </context>
 <context>
     <name>ConfigImport</name>
@@ -1270,6 +1302,14 @@
         <source>No running VPN session</source>
         <translation>Нет активного VPN-подключения</translation>
     </message>
+    <message>
+        <source>Excluded routes cover an entire address family.</source>
+        <translation>Исключённые маршруты охватывают все адреса IPv4 или IPv6.</translation>
+    </message>
+    <message>
+        <source>Could not find a free private address for the VPN interface.</source>
+        <translation>Не удалось подобрать свободный частный адрес для VPN-интерфейса.</translation>
+    </message>
 </context>
 <context>
     <name>SettingsPage</name>
@@ -1416,6 +1456,22 @@
     <message>
         <source>the close button hides the window to the tray</source>
         <translation>кнопка закрытия скрывает окно в трей</translation>
+    </message>
+    <message>
+        <source>DNS always through VPN</source>
+        <translation>DNS всегда через VPN</translation>
+    </message>
+    <message>
+        <source>Use the VPN for DNS requests FreeTunnel handles, including bypassed sites.</source>
+        <translation>Отправлять через VPN DNS-запросы, которые обрабатывает FreeTunnel, в том числе для сайтов в обходе.</translation>
+    </message>
+    <message>
+        <source>Look up my IP through VPN for calls</source>
+        <translation>Определять IP для звонков через VPN</translation>
+    </message>
+    <message>
+        <source>WebRTC calls use the VPN to discover your public IP (STUN). Apps set to Bypass VPN keep their route.</source>
+        <translation>В звонках WebRTC запрос внешнего IP (STUN) идёт через VPN. Приложения из списка «Без VPN» сохраняют свой маршрут.</translation>
     </message>
 </context>
 <context>

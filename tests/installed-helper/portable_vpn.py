@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -66,6 +67,26 @@ async def interface():
     return json.loads(output)[0]["dev"]
 
 
+async def tunnel_addresses(interface_name):
+    if MAC:
+        args = ("/sbin/ifconfig", interface_name)
+    else:
+        args = ("ip", "-j", "address", "show", "dev", interface_name)
+    process = await asyncio.create_subprocess_exec(*args, stdout=asyncio.subprocess.PIPE)
+    output, _ = await process.communicate()
+    assert process.returncode == 0
+    if MAC:
+        fields = [line.split() for line in output.decode().splitlines()]
+        addresses = [row[1].split("%")[0] for row in fields if row and row[0] in ("inet", "inet6")]
+    else:
+        addresses = [entry["local"] for entry in json.loads(output)[0]["addr_info"]]
+    ipv4 = [ipaddress.IPv4Network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+    parsed = [ipaddress.ip_address(a) for a in addresses]
+    assert any(a.version == 4 and any(a in net for net in ipv4) for a in parsed), addresses
+    ula = ipaddress.IPv6Network("fd00::/8")
+    return {address for address in parsed if address.version == 6 and address in ula}
+
+
 async def desktop_session(exe, key, direct):
     process = await asyncio.create_subprocess_exec(str(exe), "freetunnel://connect", start_new_session=True)
     try:
@@ -74,6 +95,7 @@ async def desktop_session(exe, key, direct):
                 assert process.returncode is None, f"Desktop exited with {process.returncode}"
                 await asyncio.sleep(0.25)
         print(f"Route to {DEST[0]} uses {tunnel} (previously {direct})", flush=True)
+        addresses = await tunnel_addresses(tunnel)
         async with asyncio.timeout(20):
             reader, writer = await asyncio.open_connection(*DEST)
             try:
@@ -92,6 +114,7 @@ async def desktop_session(exe, key, direct):
         if process.returncode is None:
             os.killpg(process.pid, signal.SIGTERM)
             await asyncio.wait_for(process.wait(), 15)
+    return addresses
 
 
 async def main(exe):
@@ -114,12 +137,15 @@ async def main(exe):
     async with server:
         with endpoint(server.sockets[0].getsockname()[1], "portable-endpoint.log", address, password) as cert:
             seed_profile(cert, address, password)
-            await desktop_session(exe, key, direct)
+            first_addresses = await desktop_session(exe, key, direct)
             active = installed / "current"
             assert (active / "runtime").is_dir()
             stamp = active.lstat().st_mtime_ns
             print("PASS first desktop connection and authenticated TCP round trip", flush=True)
-            await desktop_session(exe, key, direct)
+            next_addresses = await desktop_session(exe, key, direct)
+            if first_addresses or next_addresses:
+                assert first_addresses and next_addresses and first_addresses.isdisjoint(next_addresses), (
+                    "New sessions must pick fresh private IPv6 addresses", first_addresses, next_addresses)
             assert active.lstat().st_mtime_ns == stamp, "Restarting FreeTunnel reinstalled the helper"
             print("PASS desktop restart and authenticated TCP round trip with the same helper", flush=True)
 

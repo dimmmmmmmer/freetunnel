@@ -39,6 +39,9 @@ namespace mockcore {
 // Deliberately plain types (no ag:: anything): test_helper_server reads this
 // back from a file without compiling against the mock core at all.
 struct CoreConfigSnapshot {
+    bool dnsThroughVpn = false;
+    int stunPolicy = 0;
+    std::string tunIpv4, tunIpv6;
     bool captured = false; // false until a core client was actually built
     bool killswitch_enabled = false;
     int mode = -1;     // ag::VpnMode
@@ -257,6 +260,13 @@ public:
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         return m_lastConfig;
+    }
+
+    void recordPrivacy(bool dns, int stun)
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_lastConfig.dnsThroughVpn = dns;
+        m_lastConfig.stunPolicy = stun;
     }
 
     int coreConfigCaptureCount()

@@ -10,6 +10,7 @@ import android.net.VpnService
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import com.adguard.trusttunnel.VpnServiceConfig
+import org.freetunnel.android.PrivateTunnelAddress.Prefix
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -99,6 +100,18 @@ class VpnDeviceTest {
         } }
         editor.commit()
     }
+    @Test fun privateInterfaceAddressesAvoidOccupiedNetworks() {
+        val corporate = Prefix(InetAddress.getByName("10.4.3.2"), 8)
+        val containers = Prefix(InetAddress.getByName("172.24.0.1"), 12)
+        val chosen = PrivateTunnelAddress.pick(false, listOf(corporate, containers))
+        assertTrue(chosen.hostAddress!!.startsWith("192.168."))
+        val allPrivate = listOf(corporate, containers, Prefix(InetAddress.getByName("192.168.1.1"), 16))
+        assertTrue(runCatching { PrivateTunnelAddress.pick(false, allPrivate) }.isFailure)
+        val ipv6 = PrivateTunnelAddress.pick(true, allPrivate)
+        assertEquals(0xfd, ipv6.address.first().toInt() and 0xff)
+        assertTrue(runCatching { PrivateTunnelAddress.pick(true, listOf(Prefix(ipv6, 8))) }.isFailure)
+    }
+
     @Test fun consentEntryIsPrivate() {
         assertFalse(context.packageManager.getActivityInfo(ComponentName(context, VpnPermissionActivity::class.java), 0).exported)
     }
@@ -243,6 +256,23 @@ class VpnDeviceTest {
         }
     }
 
+    @Test fun ipv6ProtectionRetainsOwnershipOfTheNativeSocket() {
+        withSink { config ->
+            FreeTunnelVpnService.start(context, config)
+            eventually { network() != null && nativeClient() != null }
+            val client = requireNotNull(nativeClient())
+            val peer = InetAddress.getByName("2001:db8::1").address
+            java.net.DatagramSocket(0).use { socket ->
+                android.os.ParcelFileDescriptor.fromDatagramSocket(socket).use { fd ->
+                    assertTrue(client.protectSocket(fd.fd, peer))
+                    assertTrue(fd.fileDescriptor.valid())
+                    assertTrue(client.protectSocket(fd.fd, null))
+                    assertFalse(client.protectSocket(-1, peer))
+                }
+            }
+        }
+    }
+
     @Test fun replacesTunWithoutDisconnectedStateAndBlocksUnsupportedIpv6() {
         assertNull("Grant ACTIVATE_VPN before running device tests", VpnService.prepare(context))
         val sink = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
@@ -262,6 +292,9 @@ class VpnDeviceTest {
             eventually { network() != null && FreeTunnelVpnService.state(context) != 0 }
             val cm = context.getSystemService(ConnectivityManager::class.java)
             val properties = cm.getLinkProperties(network()!!)!!
+            val tunAddress = properties.linkAddresses.single { it.address is java.net.Inet4Address }
+            assertTrue(tunAddress.address.isSiteLocalAddress)
+            assertEquals(32, tunAddress.prefixLength)
             assertFalse(properties.linkAddresses.any { it.address is java.net.Inet6Address })
             assertFalse(properties.routes.any { it.destination.address is java.net.Inet6Address && it.type == RouteInfo.RTN_UNICAST })
             // setMetered(false) inherits the underlying network's metering. The

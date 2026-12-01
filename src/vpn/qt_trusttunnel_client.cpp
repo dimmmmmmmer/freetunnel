@@ -1,5 +1,6 @@
 // cppcheck-suppress-file missingIncludeSystem
 #include "qt_trusttunnel_client.h"
+#include "core/TunRouting.h"
 #include "qt_trusttunnel_platform.h"
 #include "qt_trusttunnel_events.h"
 #include "trusttunnel_tls_profiles.h"
@@ -210,6 +211,16 @@ void QtTrustTunnelClient::clearKeysRootMustNotTakeFromAConfig(ag::TrustTunnelCon
     }
 }
 
+bool QtTrustTunnelClient::excludesAddressFamily(const ag::TrustTunnelConfig &config)
+{
+    const auto *tun = std::get_if<ag::TrustTunnelConfig::TunListener>(&config.listener);
+    if (!tun) return false;
+    QStringList routes;
+    for (const auto &route : tun->excluded_routes)
+        routes.append(QString::fromStdString(route));
+    return freetunnel::coversEitherAddressFamily(routes);
+}
+
 void QtTrustTunnelClient::setConfigLocked(ag::TrustTunnelConfig config) {
     m_config = std::move(config);
     m_configAllowPorts = m_config->killswitch_allow_ports;
@@ -355,6 +366,16 @@ void QtTrustTunnelClient::applyRoutingToSession() {
     // an app-only edit cannot accidentally cancel a pending domain/mode edit.
     m_client->update_routing(wanted.mode, wanted.exclusions, wanted.generation);
     m_sessionRouting = std::move(wanted);
+}
+
+void QtTrustTunnelClient::setPrivacyRouting(bool dns, bool stun)
+{
+    m_dnsThroughVpn = dns;
+    m_stunThroughVpn = stun;
+    if (m_client) {
+        m_client->set_dns_through_vpn(dns);
+        m_client->set_stun_policy(stun ? ag::VPN_STUN_THROUGH_VPN : ag::VPN_STUN_BY_ROUTE);
+    }
 }
 
 void QtTrustTunnelClient::setKillSwitch(bool enabled) {

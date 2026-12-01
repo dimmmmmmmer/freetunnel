@@ -80,6 +80,7 @@ public:
     Q_INVOKABLE void setSplitRouting(const QStringList &domains, bool selective,
                                      const QStringList &appRules);
     Q_INVOKABLE void setKillSwitch(bool enabled);
+    Q_INVOKABLE void setPrivacyRouting(bool dns, bool stun);
     // Whether the config's own killswitch_allow_ports reach the core. They do not
     // unless the user turned this on; see clearKeysRootMustNotTakeFromAConfig.
     Q_INVOKABLE void setKillSwitchPortsFromConfig(bool enabled);
@@ -163,6 +164,7 @@ private:
     };
     using AttemptPtr = std::shared_ptr<ConnectAttempt>;
 
+    static bool excludesAddressFamily(const ag::TrustTunnelConfig &config);
     AttemptPtr prepareAttempt(quint64 attemptGen);      // owner thread
     static void runAttempt(const AttemptPtr &ctx);      // worker thread, no `this`
     static bool applySystemDns(const AttemptPtr &ctx);  // worker thread
@@ -304,6 +306,8 @@ private:
     std::string m_originalExclusions; // exclusions from config file before our additions
     ag::VpnMode m_originalMode = ag::VPN_MODE_GENERAL;
     bool m_selectiveMode = false;     // route only the exclusions (vs bypass them)
+    bool m_dnsThroughVpn = false;
+    bool m_stunThroughVpn = false;
     bool m_killSwitch = false;
     bool m_killSwitchPortsFromConfig = false;
     // The config's killswitch_allow_ports, kept aside before they are cleared, so

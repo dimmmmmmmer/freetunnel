@@ -138,6 +138,7 @@ private slots:
     void theUpdateLineDoesWhatItOffers();
     void restoringDefaultRoutesAsksFirst();
     void theKillSwitchPortsSwitchIsBoundToItsSetting();
+    void privacySwitchesWorkIndependently();
     void theMinimizeToTraySwitchIsBoundToItsSetting();
     void anEmptyThroughVpnProfileShowsTheRuleControlsWithoutABanner();
     void theBuiltInProfileIsShownInTheUsersLanguage();
@@ -3400,6 +3401,52 @@ void TestQmlUi::restoringDefaultRoutesAsksFirst()
     QCOMPARE(m_backend.routeRestores, before);
     QVERIFY2(!m_shell.lastConfirm.isEmpty(), "Restore defaults asks before replacing the list");
     delete root;
+}
+
+void TestQmlUi::privacySwitchesWorkIndependently()
+{
+    QTranslator russian;
+    QVERIFY(russian.load(QStringLiteral(":/i18n/freetunnel_ru.qm")));
+    QCoreApplication::installTranslator(&russian);
+    const auto restore = qScopeGuard([&] {
+        QCoreApplication::removeTranslator(&russian);
+        m_engine.retranslate();
+        m_backend.setDnsThroughVpn(false);
+        m_backend.setStunThroughVpn(false);
+    });
+    m_engine.retranslate();
+    std::unique_ptr<QObject> root(loadPage("pages/SettingsPage.qml"));
+    QQuickWindow window;
+    window.setColor(m_theme.property("bg").value<QColor>());
+    auto *page = showInWindow(root.get(), window, 405, 990);
+    QVERIFY(page);
+    auto *dns = namedIn(page, QStringLiteral("dnsThroughVpnToggle"));
+    auto *stun = namedIn(page, QStringLiteral("stunThroughVpnToggle"));
+    QVERIFY(dns && stun);
+    QVERIFY(!dns->property("checked").toBool() && !stun->property("checked").toBool());
+    QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centreOf(stun));
+    QTRY_VERIFY(m_backend.stunThroughVpn());
+    QVERIFY(!m_backend.dnsThroughVpn());
+    const QString preview = qEnvironmentVariable("FT_UI_SCREENSHOT_DIR");
+    if (!preview.isEmpty()) {
+        auto *section = textIn(page, QStringLiteral("Безопасность"));
+        auto *next = textIn(page, QStringLiteral("Исключённые маршруты"));
+        QVERIFY(section && next);
+        QTest::qWait(250);
+        const auto image = window.grabWindow();
+        const qreal scale = image.devicePixelRatio();
+        const int top = int((sceneRect(section).top() - 3) * scale);
+        const int bottom = int(sceneRect(next).top() * scale);
+        QVERIFY(bottom > top && top >= 0);
+        QVERIFY(image.copy(0, top, image.width(), bottom - top)
+                        .save(QDir(preview).filePath(QStringLiteral("freetunnel-call-settings-ru.png"))));
+    }
+    QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centreOf(dns));
+    QTRY_VERIFY(m_backend.dnsThroughVpn());
+    QVERIFY(m_backend.stunThroughVpn());
+    QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centreOf(stun));
+    QTRY_VERIFY(!m_backend.stunThroughVpn());
+    QVERIFY(m_backend.dnsThroughVpn());
 }
 
 // The switch that lets a VPN config decide which ports get through the kill

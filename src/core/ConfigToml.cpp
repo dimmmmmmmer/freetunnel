@@ -573,6 +573,20 @@ QString endpointClientRandomAuthKey(const QString &toml)
     return readString(tableBody(tables, QStringLiteral("endpoint")), "client_random_auth_key").trimmed();
 }
 
+TunSection readTunSection(const QString &toml)
+{
+    // parseConfigToml collects the same table from nested and dotted TOML keys.
+    const QString body = parseConfigToml(toml).tunSection;
+    TunSection result;
+    result.present = !body.isEmpty();
+    if (result.present) {
+        result.includedRoutes = readArray(body, "included_routes").split(QStringLiteral(", "), Qt::SkipEmptyParts);
+        result.excludedRoutes = readArray(body, "excluded_routes").split(QStringLiteral(", "), Qt::SkipEmptyParts);
+        result.changeSystemDns = readBool(body, "change_system_dns", true);
+    }
+    return result;
+}
+
 QString endpointTlsProfile(const QString &toml)
 {
     const QList<QPair<QString, QString>> tables = splitTomlTables(toml);

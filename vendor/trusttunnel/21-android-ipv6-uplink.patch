@@ -1,0 +1,86 @@
+diff --git a/platform/android/lib/src/main/cpp/lib.cpp b/platform/android/lib/src/main/cpp/lib.cpp
+index 41fde77..a4fec8c 100644
+--- a/platform/android/lib/src/main/cpp/lib.cpp
++++ b/platform/android/lib/src/main/cpp/lib.cpp
+@@ -5,6 +5,7 @@
+ #include "jni_utils.h"
+ #include <common/cidr_range.h>
+ #include <jni.h>
++#include <netinet/in.h>
+ 
+ static ag::Logger g_logger("TrustTunnelJni");
+ 
+@@ -39,15 +40,30 @@ private:
+     ag::TrustTunnelClient m_native_client;
+ 
+     void protectSocket(ag::SocketProtectEvent *event) {
+-        if (!this->m_protect_socket_callback || !m_callback_object) {
+-            errlog(g_logger, "`protectSocket` called but there is no handler provided on Hava side");
+-            assert(0);
+-            event->result = false;
++        event->result = -1;
++        if (!m_protect_socket_callback || !m_callback_object || !event->peer)
+             return;
+-        }
++
+         ScopedJniEnv env{m_vm, 16};
+-        bool result = env->CallBooleanMethod(m_callback_object.get(), m_protect_socket_callback, event->fd);
+-        event->result = result ? 0 : -1;
++        jbyteArray address = nullptr;
++        if (event->peer->sa_family == AF_INET6) {
++            const auto *v6 = reinterpret_cast<const sockaddr_in6 *>(event->peer);
++            if ((v6->sin6_addr.s6_addr[0] & 0xe0) == 0x20 && v6->sin6_scope_id == 0) {
++                address = env->NewByteArray(sizeof(v6->sin6_addr));
++                if (address) {
++                    env->SetByteArrayRegion(address, 0, sizeof(v6->sin6_addr),
++                            reinterpret_cast<const jbyte *>(&v6->sin6_addr));
++                }
++            }
++        }
++        if (!env->ExceptionCheck()) {
++            const jboolean ok = env->CallBooleanMethod(m_callback_object.get(), m_protect_socket_callback,
++                    event->fd, address);
++            if (ok && !env->ExceptionCheck())
++                event->result = 0;
++        }
++        if (env->ExceptionCheck())
++            env->ExceptionClear();
+     }
+ 
+     void verifyCertificate(ag::VpnVerifyCertificateEvent *event) {
+@@ -169,7 +185,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_adguard_trusttunnel_VpnClient_create
+         return 0;
+     }
+ 
+-    jmethodID protect_socket_method_id = env->GetMethodID(callback_class, "protectSocket", "(I)Z");
++    jmethodID protect_socket_method_id = env->GetMethodID(callback_class, "protectSocket", "(I[B)Z");
+     if (!protect_socket_method_id) {
+         errlog(g_logger, "There is no `protectSocket` method in the Callback object");
+         return 0;
+diff --git a/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClient.kt b/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClient.kt
+index b2497ec..03f3025 100644
+--- a/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClient.kt
++++ b/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClient.kt
+@@ -74,6 +74,10 @@ class VpnClient (
+     fun protectSocket(socket: Int): Boolean {
+         return callbacks?.protectSocket(socket) ?: false
+     }
++    fun protectSocket(socket: Int, ipv6Peer: ByteArray?): Boolean {
++        return if (ipv6Peer == null) protectSocket(socket)
++               else callbacks?.protectIpv6Socket(socket, ipv6Peer) ?: false
++    }
+     fun verifyCertificate(certificate: ByteArray?, rawChain: List<ByteArray?>?): Boolean {
+         return callbacks?.verifyCertificate(certificate, rawChain) ?: false
+     }
+diff --git a/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClientListener.kt b/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClientListener.kt
+index 25c57c2..4991d9b 100644
+--- a/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClientListener.kt
++++ b/platform/android/lib/src/main/java/com/adguard/trusttunnel/VpnClientListener.kt
+@@ -2,6 +2,7 @@ package com.adguard.trusttunnel
+ 
+ interface VpnClientListener {
+     fun protectSocket(socket: Int): Boolean;
++    fun protectIpv6Socket(socket: Int, peer: ByteArray): Boolean = protectSocket(socket)
+     fun verifyCertificate(certificate: ByteArray?, rawChain: List<ByteArray?>?): Boolean;
+     fun onStateChanged(state: Int);
+     fun onConnectionInfo(info: String);

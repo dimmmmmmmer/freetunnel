@@ -130,6 +130,8 @@ struct VpnConnectionInfoEvent {
     const SocketAddressStorage *dst = nullptr;
 };
 
+enum VpnStunPolicy { VPN_STUN_BY_ROUTE, VPN_STUN_THROUGH_VPN, VPN_STUN_BLOCK_OUTSIDE_VPN };
+
 struct SocketProtectEvent {
     int fd = -1;
     const sockaddr *peer = nullptr;

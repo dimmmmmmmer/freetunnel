@@ -34,6 +34,7 @@ add_library(ft_apps STATIC
     ../src/core/ProcessLookupWalk.cpp
     ../src/core/InstalledApps.cpp
     ../src/core/NetBind.cpp
+    ../src/core/TunRouting.cpp
 )
 target_include_directories(ft_apps PUBLIC ../include ../include/core)
 target_link_libraries(ft_apps PUBLIC Qt6::Core Qt6::Network)
@@ -560,6 +561,11 @@ target_include_directories(test_versioncompare PRIVATE ../include ../include/cor
 target_link_libraries(test_versioncompare PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME versioncompare COMMAND test_versioncompare -o ${CMAKE_CURRENT_BINARY_DIR}/report-versioncompare.txt,txt)
 
+add_executable(test_tunrouting test_tunrouting.cpp ../src/core/ConfigToml.cpp ../src/core/ConfigTomlSyntax.cpp ../src/core/ConfigTomlValues.cpp)
+target_include_directories(test_tunrouting PRIVATE ../include ../src/core)
+target_link_libraries(test_tunrouting PRIVATE Qt6::Core Qt6::Test Qt6::Network ft_apps)
+add_test(NAME tunrouting COMMAND test_tunrouting)
+
 add_executable(test_netbind
     test_netbind.cpp
 )
@@ -999,7 +1005,7 @@ add_executable(test_vpn_events
 target_include_directories(test_vpn_events PRIVATE
     mock_core ../include ../include/vpn ../src/vpn)
 target_compile_definitions(test_vpn_events PRIVATE FT_ENABLE_TEST_HOOKS)
-target_link_libraries(test_vpn_events PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+target_link_libraries(test_vpn_events PRIVATE Qt6::Core Qt6::Network Qt6::Test ft_apps)
 add_test(NAME vpn_events COMMAND test_vpn_events -o ${CMAKE_CURRENT_BINARY_DIR}/report-vpn_events.txt,txt)
 
 add_executable(test_qt_trusttunnel_client

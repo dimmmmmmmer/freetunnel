@@ -27,6 +27,8 @@
 
 #if defined(Q_OS_LINUX)
 #include <QFile>
+#include <QFileInfo>
+#include <net/if.h>
 #include <QRegularExpression>
 #endif
 
@@ -443,6 +445,80 @@ int windowsDefaultRouteInterface()
                                      [&physical](int index) { return physical.count(index) > 0; });
 }
 #endif
+
+// A datagram connect selects a route and source address without sending a
+// packet. Binding the probe first excludes the more-specific tunnel routes.
+static bool hasPhysicalIpv6Route(const sockaddr_in6 &peer, unsigned int index)
+{
+#if defined(Q_OS_WIN)
+    SOCKADDR_INET destination{};
+    destination.Ipv6 = peer;
+    MIB_IPFORWARD_ROW2 route{};
+    SOCKADDR_INET source{};
+    return ::GetBestRoute2(nullptr, index, nullptr, &destination, 0, &route, &source) == NO_ERROR
+            && route.InterfaceIndex == index && !IN6_IS_ADDR_UNSPECIFIED(&source.Ipv6.sin6_addr);
+#else
+    const int fd = ::socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP);
+    if (fd < 0)
+        return false;
+#if defined(Q_OS_MACOS)
+    const bool bound = ::setsockopt(fd, IPPROTO_IPV6, IPV6_BOUND_IF, &index, sizeof(index)) == 0;
+#else
+    char device[IF_NAMESIZE]{};
+    const bool bound = ::if_indextoname(index, device) != nullptr
+            && ::setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, device, sizeof(device)) == 0;
+#endif
+    const bool usable = bound && ::connect(fd, reinterpret_cast<const sockaddr *>(&peer), sizeof(peer)) == 0;
+    ::close(fd);
+    return usable;
+#endif
+}
+
+static QList<unsigned int> alternateIpv6Interfaces(unsigned int preferred)
+{
+#if defined(Q_OS_WIN)
+    const auto physical = windowsPhysicalAdapters();
+#endif
+    QList<unsigned int> candidates;
+    for (const auto &ni : QNetworkInterface::allInterfaces()) {
+        const auto index = static_cast<unsigned int>(ni.index());
+        if (!index || index == preferred || !interfaceEligibleForRoute(ni, true)
+                || ni.flags().testFlag(QNetworkInterface::IsPointToPoint))
+            continue;
+#if defined(Q_OS_WIN)
+        if (!physical.count(ni.index()))
+            continue;
+#else
+        if (ni.type() != QNetworkInterface::Ethernet && ni.type() != QNetworkInterface::Wifi
+                && ni.type() != QNetworkInterface::Phonet)
+            continue;
+#ifdef Q_OS_LINUX
+        // A TAP device also looks like Ethernet. A veth uplink in a container,
+        // VLAN or bridge may legitimately carry the physical IPv6 route.
+        if (QFileInfo::exists(QStringLiteral("/sys/class/net/%1/tun_flags").arg(ni.name())))
+            continue;
+#endif
+#endif
+        candidates.append(index);
+    }
+    return candidates;
+}
+
+unsigned int physicalInterfaceForPeer(const sockaddr *peer, unsigned int preferred)
+{
+    if (preferred == 0 || !peer || peer->sa_family != AF_INET6)
+        return preferred;
+    const auto &v6 = *reinterpret_cast<const sockaddr_in6 *>(peer);
+    if ((v6.sin6_addr.s6_addr[0] & 0xe0) != 0x20 || v6.sin6_scope_id != 0
+            || hasPhysicalIpv6Route(v6, preferred))
+        return preferred;
+
+    for (const auto index : alternateIpv6Interfaces(preferred)) {
+        if (hasPhysicalIpv6Route(v6, index))
+            return index;
+    }
+    return preferred;
+}
 
 PhysicalRoute physicalOutboundRoute() {
 #if defined(Q_OS_LINUX) || defined(Q_OS_WIN)

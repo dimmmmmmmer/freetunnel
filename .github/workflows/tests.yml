@@ -179,18 +179,27 @@ jobs:
         if: needs.changes.outputs.desktop != 'false' && runner.os == 'macOS'
         run: sudo ifconfig lo0 alias 127.0.0.2 up
 
+      - name: Prepare disposable Linux test image
+        if: needs.changes.outputs.desktop != 'false' && runner.os == 'Linux'
+        timeout-minutes: 15
+        run: |
+          . /etc/os-release
+          docker build --build-arg UBUNTU_MIRROR=http://azure.archive.ubuntu.com/ubuntu --build-arg "UBUNTU_VERSION=$VERSION_ID" \
+            -t ft-helper-tests -f tests/installed-helper/Dockerfile tests/installed-helper
+
       - name: Installed helper lifecycle (disposable Linux container)
         if: needs.changes.outputs.desktop != 'false' && runner.os == 'Linux'
         timeout-minutes: 5
         run: |
-          . /etc/os-release
-          docker build --build-arg "UBUNTU_VERSION=$VERSION_ID" \
-            -t ft-helper-tests -f tests/installed-helper/Dockerfile tests/installed-helper
           docker run --rm --network none -e FT_HELPER_CONTAINER_TEST=1 \
             -v "$PWD:/src:ro" -v "$QT_ROOT_DIR:$QT_ROOT_DIR:ro" ft-helper-tests \
             python3 /src/tests/installed-helper/integration.py \
               /src/build-tests/installed-helper/installed_helper_fixture \
               /src/tests/resources/installed-helper/test-key.pem
+          docker run --rm --network none --cap-add NET_ADMIN \
+            --sysctl net.ipv6.conf.default.disable_ipv6=0 --sysctl net.ipv6.conf.all.disable_ipv6=0 \
+            -v "$PWD:/src:ro" -v "$QT_ROOT_DIR:$QT_ROOT_DIR:ro" ft-helper-tests \
+            bash /src/tests/check_ipv6_uplink_linux.sh /src/build-tests/test_netbind
 
       - name: Deploy Qt beside the Windows service test helper
         if: needs.changes.outputs.desktop != 'false' && runner.os == 'Windows'

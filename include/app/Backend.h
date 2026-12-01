@@ -62,6 +62,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QString themeMode READ themeMode WRITE setThemeMode NOTIFY settingsChanged)
     Q_PROPERTY(bool autoConnect READ autoConnect WRITE setAutoConnect NOTIFY settingsChanged)
+    Q_PROPERTY(bool dnsThroughVpn READ dnsThroughVpn WRITE setDnsThroughVpn NOTIFY settingsChanged)
+    Q_PROPERTY(bool stunThroughVpn READ stunThroughVpn WRITE setStunThroughVpn NOTIFY settingsChanged)
     Q_PROPERTY(bool killSwitch READ killSwitch WRITE setKillSwitch NOTIFY settingsChanged)
     // Let the VPN config's own kill-switch exceptions (killswitch_allow_ports)
     // apply. Off by default: the config then has no say in what the kill switch
@@ -152,6 +154,10 @@ public:
     const QString &themeMode() const { return m_settings.theme_mode; }
     bool autoConnect() const { return m_settings.auto_connect_on_start; }
     bool minimizeToTray() const { return m_settings.minimize_to_tray; }
+    bool dnsThroughVpn() const { return m_settings.dns_through_vpn; }
+    bool stunThroughVpn() const { return m_settings.stun_through_vpn; }
+    void setDnsThroughVpn(bool enabled);
+    void setStunThroughVpn(bool enabled);
     bool killSwitch() const { return m_settings.killswitch_enabled; }
     bool killSwitchPortsFromConfig() const { return m_settings.killswitch_ports_from_config; }
     bool loggingEnabled() const { return m_settings.logging_enabled; }
@@ -499,6 +505,11 @@ private:
     bool shouldSkipConnectAttempt() const;
     bool linkWouldTurnVpnOff(const freetunnel::ControlCommand &cmd) const;
     void logConnectAttempt();
+    // Linux: whether DNS queries will reach the tunnel now that it is up, said
+    // in the log and a notice when they will not (BackendConnect.cpp).
+    void checkSystemDnsAfterConnect();
+    void checkResolvedLinks();
+    void reportResolvedLinks(const QString &output);
     // The connect TOML is built off the GUI thread: assembling it reads the
     // password out of the OS credential store, and that call blocks — on macOS
     // it can sit in securityd for as long as an authorization dialog is up.
@@ -596,6 +607,9 @@ private:
     // Bumped by anything that supersedes an in-flight connect, so a credential
     // read that finishes late cannot start a session nobody asked for any more.
     quint64 m_connectGen = 0;
+    // The connect attempt whose DNS was last checked (checkSystemDnsAfterConnect):
+    // a reconnect inside one session says nothing new.
+    quint64 m_dnsCheckedGen = 0;
     bool m_quitting = false;      // user requested quit — allow window close on macOS
     bool m_shutdownPrepared = false; // prepareQuit() already ran
 };

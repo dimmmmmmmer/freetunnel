@@ -174,6 +174,7 @@ add_executable(FreeTunnel WIN32 MACOSX_BUNDLE
     src/core/ConfigTomlValues.cpp
     include/core/ConfigToml.h
     src/core/NetBind.cpp
+    src/core/TunRouting.cpp
     src/core/ProcessLookup.cpp
     src/core/ProcessLookupSockets.cpp
     src/core/ProcessLookupWalk.cpp
