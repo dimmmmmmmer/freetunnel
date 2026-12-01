@@ -191,10 +191,13 @@ ResolvedDomainCheck checkResolvedDomains(const QString &resolvectlDomainOutput)
     auto it = link.globalMatch(resolvectlDomainOutput);
     while (it.hasNext()) {
         const auto m = it.next();
+        const QString name = m.captured(1).trimmed();
+        const bool tunnel = tunName.match(name).hasMatch();
+        if (tunnel)
+            ++out.tunnelLinks;
         if (!catchAll.match(m.captured(2)).hasMatch())
             continue;
-        const QString name = m.captured(1).trimmed();
-        if (tunName.match(name).hasMatch())
+        if (tunnel)
             out.tunnelTakesAll = true;
         else
             out.otherLinks << name;

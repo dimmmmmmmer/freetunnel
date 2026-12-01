@@ -318,12 +318,16 @@ void Backend::checkResolvedLinks()
             return;
         }
         const freetunnel::ResolvedDomainCheck links = freetunnel::checkResolvedDomains(output);
+        if (links.tunnelLinks > 1) {
+            appendLog(QStringLiteral("WARN"), tr("Several tunnel interfaces are present. FreeTunnel could not verify which one handles system DNS."));
+            return;
+        }
         QString text;
         if (!links.tunnelTakesAll)
             text = tr("systemd-resolved did not take the VPN's DNS settings: DNS queries may go around "
                       "the VPN.");
         else if (!links.otherLinks.isEmpty())
-            text = tr("systemd-resolved also sends every DNS query to %1, around the VPN.")
+            text = tr("System DNS can also use %1 for domains without a more specific rule. These queries may bypass the VPN.")
                            .arg(links.otherLinks.join(QStringLiteral(", ")));
         if (text.isEmpty())
             return;

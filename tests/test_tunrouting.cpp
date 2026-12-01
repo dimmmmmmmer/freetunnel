@@ -186,6 +186,7 @@ void TestTunRouting::resolvedWithAnotherCatchAllLink()
 
 void TestTunRouting::resolvedWithoutTheTunnel()
 {
+    QCOMPARE(checkResolvedDomains("Link 5 (tun0): ~.\nLink 8 (tun1): example.org\n").tunnelLinks, 2);
     QVERIFY(!checkResolvedDomains("Global:\nLink 2 (eth0):\nLink 9 (tun0):\n").tunnelTakesAll);
     // "~.example" is a routing domain of its own, not the catch-all.
     QVERIFY(!checkResolvedDomains("Link 9 (tun0): ~.example\n").tunnelTakesAll);

@@ -534,8 +534,12 @@
         <translation>systemd-resolved не принял DNS-настройки VPN: DNS-запросы могут идти мимо VPN.</translation>
     </message>
     <message>
-        <source>systemd-resolved also sends every DNS query to %1, around the VPN.</source>
-        <translation>systemd-resolved также отправляет все DNS-запросы на %1, мимо VPN.</translation>
+        <source>System DNS can also use %1 for domains without a more specific rule. These queries may bypass the VPN.</source>
+        <translation>Для доменов без отдельного правила системный DNS может использовать %1. Такие запросы могут идти в обход VPN.</translation>
+    </message>
+    <message>
+        <source>Several tunnel interfaces are present. FreeTunnel could not verify which one handles system DNS.</source>
+        <translation>Найдено несколько туннелей. FreeTunnel не удалось определить, какой из них обслуживает системный DNS.</translation>
     </message>
 </context>
 <context>

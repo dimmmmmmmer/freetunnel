@@ -44,7 +44,8 @@ ResolvConfCheck checkResolvConf(const QString &resolvConf, const QStringList &in
 
 // What `resolvectl domain` says about a tunnel interface the core configured.
 struct ResolvedDomainCheck {
-    // A tun interface carries the "~." routing domain: every query goes to it.
+    int tunnelLinks = 0;
+    // At least one tunnel is a catch-all for names without a more specific route.
     bool tunnelTakesAll = false;
     // Other links that carry "~." as well, which resolved queries alongside.
     QStringList otherLinks;
