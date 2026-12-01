@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Direct IPv6 sockets can use another available physical network when the default connection has no route to the peer.
+
 - Show a configuration’s QR code from its export menu to add it on another Android device.
 - Home shows the last minute of download and upload speeds above the two speed indicators, in a panel as high as each of them.
 

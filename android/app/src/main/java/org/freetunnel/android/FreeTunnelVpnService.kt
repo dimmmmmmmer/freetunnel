@@ -340,6 +340,8 @@ class FreeTunnelVpnService : VpnService() {
                 return action
             }
             override fun protectSocket(socket: Int) = protect(socket)
+            override fun protectIpv6Socket(socket: Int, peer: ByteArray) =
+                PhysicalIpv6.protect(this@FreeTunnelVpnService, connectionManager, socket, peer)
             override fun verifyCertificate(certificate: ByteArray?, rawChain: List<ByteArray?>?) = verifier.verifyCertificate(certificate, rawChain)
             // Each connection the core makes, as the desktop logs them (Backend: connectionInfo): at INFO, when logging is on.
             override fun onConnectionInfo(info: String) = logEvent(ConnectionLog.format(info))

@@ -243,6 +243,23 @@ class VpnDeviceTest {
         }
     }
 
+    @Test fun ipv6ProtectionRetainsOwnershipOfTheNativeSocket() {
+        withSink { config ->
+            FreeTunnelVpnService.start(context, config)
+            eventually { network() != null && nativeClient() != null }
+            val client = requireNotNull(nativeClient())
+            val peer = InetAddress.getByName("2001:db8::1").address
+            java.net.DatagramSocket(0).use { socket ->
+                android.os.ParcelFileDescriptor.fromDatagramSocket(socket).use { fd ->
+                    assertTrue(client.protectSocket(fd.fd, peer))
+                    assertTrue(fd.fileDescriptor.valid())
+                    assertTrue(client.protectSocket(fd.fd, null))
+                    assertFalse(client.protectSocket(-1, peer))
+                }
+            }
+        }
+    }
+
     @Test fun replacesTunWithoutDisconnectedStateAndBlocksUnsupportedIpv6() {
         assertNull("Grant ACTIVATE_VPN before running device tests", VpnService.prepare(context))
         val sink = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
