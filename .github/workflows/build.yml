@@ -240,6 +240,16 @@ jobs:
       # before "Install dependencies (Linux)" gets to run. Later steps run apt
       # through sudo, which drops DEBIAN_FRONTEND, so debconf is told here, once,
       # never to prompt (tzdata would).
+      - name: Supply initial TLS roots for the minimal Ubuntu image
+        if: needs.changes.outputs.desktop != 'false' && matrix.container
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('node:fs')
+            const tls = require('node:tls')
+            fs.mkdirSync('/etc/ssl/certs', {recursive: true})
+            fs.writeFileSync('/etc/ssl/certs/ca-certificates.crt', tls.rootCertificates.join('\n') + '\n')
+
       - name: Prepare build container (Linux)
         if: needs.changes.outputs.desktop != 'false' && matrix.container
         shell: bash
@@ -247,7 +257,10 @@ jobs:
           set -eux
           echo 'debconf debconf/frontend select Noninteractive' | debconf-set-selections
           echo 'DEBIAN_FRONTEND=noninteractive' >> "$GITHUB_ENV"
-          apt-get -o Acquire::Retries=3 update
+          # Hosted runners intermittently cannot reach Canonical on port 80.
+          # The installed ca-certificates package maintains the trust store after bootstrap.
+          sed -i -E 's#http://(archive|security)\.ubuntu\.com/ubuntu#https://\1.ubuntu.com/ubuntu#g' /etc/apt/sources.list
+          apt-get -o APT::Update::Error-Mode=any -o Acquire::Retries=3 update
           # libssl3 and libsqlite3-0: the jammy Python that setup-python installs
           # links them (_ssl, _hashlib, _sqlite3); pip and conan need those modules.
           # zstd: actions/cache falls back to gzip without it.
