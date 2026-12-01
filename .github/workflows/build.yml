@@ -257,9 +257,9 @@ jobs:
           set -eux
           echo 'debconf debconf/frontend select Noninteractive' | debconf-set-selections
           echo 'DEBIAN_FRONTEND=noninteractive' >> "$GITHUB_ENV"
-          # Hosted runners intermittently cannot reach Canonical on port 80.
+          # Use Ubuntu's regional mirror for the Azure-hosted runner.
           # The installed ca-certificates package maintains the trust store after bootstrap.
-          sed -i -E 's#http://(archive|security)\.ubuntu\.com/ubuntu#https://\1.ubuntu.com/ubuntu#g' /etc/apt/sources.list
+          sed -i -E 's#http://(archive|security)\.ubuntu\.com/ubuntu#https://azure.archive.ubuntu.com/ubuntu#g' /etc/apt/sources.list
           apt-get -o APT::Update::Error-Mode=any -o Acquire::Retries=3 update
           # libssl3 and libsqlite3-0: the jammy Python that setup-python installs
           # links them (_ssl, _hashlib, _sqlite3); pip and conan need those modules.

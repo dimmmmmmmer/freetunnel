@@ -179,13 +179,18 @@ jobs:
         if: needs.changes.outputs.desktop != 'false' && runner.os == 'macOS'
         run: sudo ifconfig lo0 alias 127.0.0.2 up
 
+      - name: Prepare disposable Linux test image
+        if: needs.changes.outputs.desktop != 'false' && runner.os == 'Linux'
+        timeout-minutes: 15
+        run: |
+          . /etc/os-release
+          docker build --secret id=ubuntu_sources,src=/etc/apt/sources.list.d/ubuntu.sources --build-arg "UBUNTU_VERSION=$VERSION_ID" \
+            -t ft-helper-tests -f tests/installed-helper/Dockerfile tests/installed-helper
+
       - name: Installed helper lifecycle (disposable Linux container)
         if: needs.changes.outputs.desktop != 'false' && runner.os == 'Linux'
         timeout-minutes: 5
         run: |
-          . /etc/os-release
-          docker build --secret id=ubuntu_roots,src=/etc/ssl/certs/ca-certificates.crt --build-arg "UBUNTU_VERSION=$VERSION_ID" \
-            -t ft-helper-tests -f tests/installed-helper/Dockerfile tests/installed-helper
           docker run --rm --network none -e FT_HELPER_CONTAINER_TEST=1 \
             -v "$PWD:/src:ro" -v "$QT_ROOT_DIR:$QT_ROOT_DIR:ro" ft-helper-tests \
             python3 /src/tests/installed-helper/integration.py \
