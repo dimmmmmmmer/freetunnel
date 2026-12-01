@@ -1,13 +1,17 @@
 # Android changes
 
-## Unreleased
+## 1.3.3
 
-- Each new VPN session picks private tunnel addresses outside the networks already in use.
-- Security settings can route DNS lookups and WebRTC IP discovery (STUN) through the VPN independently. Both options are off by default.
-- Direct IPv6 sockets can use another available physical network when the default connection has no route to the peer.
+### Highlights
 
-- Show a configuration’s QR code from its export menu to add it on another Android device.
-- Home shows the last minute of download and upload speeds above the two speed indicators, in a panel as high as each of them.
+- **Share a configuration by QR code.** Open its export menu and scan the code with FreeTunnel on another Android device.
+- **See the last minute of download and upload speeds on Home.**
+- **Route DNS and WebRTC public IP discovery through the VPN independently.** Both switches are under Settings → Security and start off. Apps explicitly set to Bypass VPN keep their route for calls.
+
+### Fixed
+
+- **VPN bypass can use another network for IPv6** when the default network has no route to the destination. A new tunnel also picks private addresses outside the subnets already in use.
+- **Subscriptions can update from a server with its own certificate.** FreeTunnel uses the certificate pinned in the link or configuration and connects to the configured server address. Subscription URLs follow the same rules as on desktop, including relative redirects from a URL with no path.
 
 ## 1.3.0
 
