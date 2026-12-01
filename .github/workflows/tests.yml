@@ -184,7 +184,7 @@ jobs:
         timeout-minutes: 15
         run: |
           . /etc/os-release
-          docker build --secret id=ubuntu_sources,src=/etc/apt/sources.list.d/ubuntu.sources --build-arg "UBUNTU_VERSION=$VERSION_ID" \
+          docker build --build-arg UBUNTU_MIRROR=http://azure.archive.ubuntu.com/ubuntu --build-arg "UBUNTU_VERSION=$VERSION_ID" \
             -t ft-helper-tests -f tests/installed-helper/Dockerfile tests/installed-helper
 
       - name: Installed helper lifecycle (disposable Linux container)
