@@ -20,6 +20,7 @@
     "vendor/trusttunnel/18-android-native-config-lifetime.patch",
     "vendor/trusttunnel/19-bypass-tcp-handshake.patch",
     "vendor/trusttunnel/20-hostname-routing-recovery.patch",
+    "vendor/trusttunnel/21-android-ipv6-uplink.patch",
     "vendor/trusttunnel/22-stun-policy.patch",
     "vendor/trusttunnel/23-private-tun-address.patch",
     "vendor/trusttunnel/24-dns-through-vpn.patch",
