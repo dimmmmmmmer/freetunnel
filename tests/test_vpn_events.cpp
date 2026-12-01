@@ -52,6 +52,7 @@ private slots:
     void aRefusedServerCertificateIsRejected();
     void verifyingANullCertificateEventIsInert();
 
+    void missingSocketPeerIsRejected();
     void withNoInterfaceAndNoTunnelASocketTakesOrdinaryRoutes();
     void withNoInterfaceATunnelMakesProtectionFail();
 
@@ -68,6 +69,13 @@ private:
         return ev.result;
     }
 };
+
+void TestVpnEvents::missingSocketPeerIsRejected()
+{
+    ag::SocketProtectEvent event{};
+    qt_trusttunnel_protect_outbound_socket(&event);
+    QCOMPARE(event.result, -1);
+}
 
 // WAITING_RECOVERY carries its error in waiting_recovery_info; every other state
 // uses the top-level one. Reading the wrong slot yields whatever happens to be

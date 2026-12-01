@@ -1,5 +1,6 @@
 // cppcheck-suppress-file missingIncludeSystem
 #include "qt_trusttunnel_client.h"
+#include "core/NetBind.h"
 
 // For inet_ntop/ntohs in the address formatter below.
 #ifdef _WIN32
@@ -117,7 +118,7 @@ static void protectWithoutInterface(ag::SocketProtectEvent *event)
 #if defined(__APPLE__)
 static void protectOutboundSocketApple(ag::SocketProtectEvent *event)
 {
-    const uint32_t idx = ag::vpn_network_manager_get_outbound_interface();
+    const uint32_t idx = freetunnel::physicalInterfaceForPeer(event->peer, ag::vpn_network_manager_get_outbound_interface());
     if (idx == 0) {
         protectWithoutInterface(event);
         return;
@@ -132,7 +133,7 @@ static void protectOutboundSocketApple(ag::SocketProtectEvent *event)
 #if defined(__linux__)
 static void protectOutboundSocketLinux(ag::SocketProtectEvent *event)
 {
-    const uint32_t idx = ag::vpn_network_manager_get_outbound_interface();
+    const uint32_t idx = freetunnel::physicalInterfaceForPeer(event->peer, ag::vpn_network_manager_get_outbound_interface());
     if (idx == 0) {
         protectWithoutInterface(event);
         return;
@@ -157,6 +158,15 @@ static void protectOutboundSocketLinux(ag::SocketProtectEvent *event)
 static void protectOutboundSocketWin(ag::SocketProtectEvent *event)
 {
     const uint32_t outbound = ag::vpn_network_manager_get_outbound_interface();
+    const uint32_t selected = freetunnel::physicalInterfaceForPeer(event->peer, outbound);
+    if (selected != outbound) {
+        // The core's Windows helper binds to its one process-wide index.
+        // Set only this socket, so concurrent IPv4 connections keep theirs.
+        if (setsockopt(event->fd, IPPROTO_IPV6, IPV6_UNICAST_IF,
+                       reinterpret_cast<const char *>(&selected), sizeof(selected)) != 0)
+            event->result = -1;
+        return;
+    }
     if (!ag::vpn_win_socket_protect(event->fd, event->peer)) {
         qWarning("Windows socket protect failed (outbound ifindex %u)", outbound);
         event->result = -1;
@@ -168,6 +178,10 @@ void qt_trusttunnel_protect_outbound_socket(ag::SocketProtectEvent *event)
 {
     if (!event)
         return;
+    if (!event->peer) {
+        event->result = -1;
+        return;
+    }
     event->result = 0;
 #if defined(__APPLE__)
     protectOutboundSocketApple(event);

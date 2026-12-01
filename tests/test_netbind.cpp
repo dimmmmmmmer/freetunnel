@@ -9,6 +9,8 @@
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
 // clang-format on
+#else
+#include <arpa/inet.h>
 #endif
 
 #include <QtTest>
@@ -28,12 +30,30 @@ class TestNetBind : public QObject {
 
 private slots:
     void routeIsSelfConsistent();
+    void privateAndScopedDestinationsRetainTheirUplink();
     void boundSocketIsUsable();
     void tunnelNamesAreNeverThePhysicalRoute();
     void theRouteIsNeverATunnelAdapter();
     void theDefaultRouteIsPickedAsTheCorePicksIt();
     void windowsProbesUseTheAdapterWithTheDefaultRoute();
 };
+
+void TestNetBind::privateAndScopedDestinationsRetainTheirUplink()
+{
+    sockaddr_in v4{};
+    v4.sin_family = AF_INET;
+    QCOMPARE(freetunnel::physicalInterfaceForPeer(reinterpret_cast<sockaddr *>(&v4), 17), 17u);
+    sockaddr_in6 peer{};
+    peer.sin6_family = AF_INET6;
+    for (const char *local : {"::1", "fe80::1", "fd00::1", "ff02::1", "::ffff:192.0.2.1"}) {
+        QVERIFY(inet_pton(AF_INET6, local, &peer.sin6_addr) == 1);
+        QCOMPARE(freetunnel::physicalInterfaceForPeer(reinterpret_cast<sockaddr *>(&peer), 17), 17u);
+    }
+    QVERIFY(inet_pton(AF_INET6, "2001:db8::1", &peer.sin6_addr) == 1);
+    QCOMPARE(freetunnel::physicalInterfaceForPeer(reinterpret_cast<sockaddr *>(&peer), 0), 0u);
+    peer.sin6_scope_id = 17;
+    QCOMPARE(freetunnel::physicalInterfaceForPeer(reinterpret_cast<sockaddr *>(&peer), 17), 17u);
+}
 
 void TestNetBind::routeIsSelfConsistent()
 {

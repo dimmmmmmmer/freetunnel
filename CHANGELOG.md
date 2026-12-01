@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Direct IPv6 connections can use another physical interface when the main adapter has no route to the destination.
+
 - Home shows the last minute of download and upload speeds above the speed indicators.
 - In both split-tunnel modes, applications such as Docker can try IPv4 while FreeTunnel waits for the hostname on an unconfirmed IPv6 path.
 - Direct TCP connections can finish opening during a VPN endpoint reconnect once their hostname has selected the bypass route.
