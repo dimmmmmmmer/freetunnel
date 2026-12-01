@@ -388,11 +388,18 @@ setting is under the kill switch in Settings.
 | Section | What is there |
 | --- | --- |
 | **General** | Language (English, Русский), Theme (System, Light, Dark), Launch at system startup, Connect on startup; on Windows, Minimize to tray |
-| **Security** | [Kill switch](#kill-switch); on Windows, [Let the VPN config open ports](#windows-ports-a-config-opens) |
+| **Security** | [DNS and call settings](#dns-and-call-settings), [Kill switch](#kill-switch), on Windows, [Let the VPN config open ports](#windows-ports-a-config-opens) |
 | **Excluded routes** | Subnets that stay outside the tunnel for every config ([details](#excluded-routes)) |
 | **Hotkeys** | Enable, then Toggle VPN, Connect and Disconnect ([details](#global-hotkeys)) |
 | **Logging** | Enable logging (app events and forwarded core messages appear together); Verbose logs (full VPN core detail, for debugging) |
 | **Maintenance** | Check for updates ([details](#updates)), and the version you run |
+
+### DNS and call settings
+
+Both switches under **Settings → Security** are off by default. You can change them while connected.
+
+- **DNS always through VPN** sends DNS lookups handled by FreeTunnel to the VPN resolver, including lookups for bypassed sites. It cannot change a browser’s own encrypted DNS or a resolver outside the tunnel.
+- **Look up my IP through VPN for calls** sends new UDP address-discovery requests (STUN) over the VPN. During endpoint recovery these requests can fail until the tunnel returns. Apps explicitly set to bypass keep their route. Audio and video follow your usual split-tunnelling rules. Fully disconnecting FreeTunnel ends this protection.
 
 ## Global hotkeys
 

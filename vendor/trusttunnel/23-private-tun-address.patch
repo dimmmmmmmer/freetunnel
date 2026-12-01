@@ -1,0 +1,37 @@
+diff --git a/trusttunnel/include/vpn/trusttunnel/config.h b/trusttunnel/include/vpn/trusttunnel/config.h
+index a58f55a..13c138d 100644
+--- a/trusttunnel/include/vpn/trusttunnel/config.h
++++ b/trusttunnel/include/vpn/trusttunnel/config.h
+@@ -65,6 +65,12 @@ struct TrustTunnelConfig {
+     bool endpoint_sockets_protected = false;
+     uint64_t routing_generation = 0; // FreeTunnel internal; never loaded from TOML.
+     ag::VpnStunPolicy stun_policy = ag::VPN_STUN_BY_ROUTE; // FreeTunnel internal; never loaded from TOML.
++    // FreeTunnel internal; never loaded from TOML. The tunnel interface's own addresses, as the core's
++    // defaults have them (an address, no prefix: a /32 and a /128). Empty: the core's 172.16.219.2 and
++    // fd01::2, the same on every machine that runs the core, which a page that sees local addresses
++    // (WebRTC) recognises.
++    std::string tun_ipv4_address;
++    std::string tun_ipv6_address;
+     bool killswitch_enabled = false;
+     std::string killswitch_allow_ports;
+     bool post_quantum_group_enabled = true;
+diff --git a/trusttunnel/src/client.cpp b/trusttunnel/src/client.cpp
+index 935521b..9d0c915 100644
+--- a/trusttunnel/src/client.cpp
++++ b/trusttunnel/src/client.cpp
+@@ -534,8 +534,13 @@ VpnListener *TrustTunnelClient::make_tun_listener(ListenerSettings listener_sett
+     }
+ 
+     const VpnOsTunnelSettings *defaults = vpn_os_tunnel_settings_defaults();
+-    VpnOsTunnelSettings tunnel_settings = {.ipv4_address = defaults->ipv4_address,
+-            .ipv6_address = defaults->ipv6_address,
++    // FreeTunnel: the addresses the embedder chose, if it chose any.
++    const char *ipv4_address =
++            !m_config.tun_ipv4_address.empty() ? m_config.tun_ipv4_address.c_str() : defaults->ipv4_address;
++    const char *ipv6_address =
++            !m_config.tun_ipv6_address.empty() ? m_config.tun_ipv6_address.c_str() : defaults->ipv6_address;
++    VpnOsTunnelSettings tunnel_settings = {.ipv4_address = ipv4_address,
++            .ipv6_address = ipv6_address,
+             .included_routes = {.data = included_routes.data(), .size = uint32_t(included_routes.size())},
+             .excluded_routes = {.data = excluded_routes.data(), .size = uint32_t(excluded_routes.size())},
+             .mtu = int(config.mtu_size),

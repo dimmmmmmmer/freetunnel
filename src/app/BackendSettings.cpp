@@ -61,6 +61,24 @@ void Backend::setMinimizeToTray(bool v) {
     if (m_settings.minimize_to_tray == v) return;
     m_settings.minimize_to_tray = v; persistSettings(); emit settingsChanged();
 }
+void Backend::setDnsThroughVpn(bool enabled)
+{
+    if (m_settings.dns_through_vpn == enabled) return;
+    m_settings.dns_through_vpn = enabled;
+    persistSettings();
+    m_client.setPrivacyRouting(enabled, m_settings.stun_through_vpn);
+    emit settingsChanged();
+}
+
+void Backend::setStunThroughVpn(bool enabled)
+{
+    if (m_settings.stun_through_vpn == enabled) return;
+    m_settings.stun_through_vpn = enabled;
+    persistSettings();
+    m_client.setPrivacyRouting(m_settings.dns_through_vpn, enabled);
+    emit settingsChanged();
+}
+
 void Backend::setKillSwitch(bool v) {
     if (m_settings.killswitch_enabled == v) return;
     m_settings.killswitch_enabled = v; persistSettings();

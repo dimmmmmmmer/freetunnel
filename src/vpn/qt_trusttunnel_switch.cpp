@@ -86,6 +86,10 @@ void QtTrustTunnelClient::prepareEndpointSwitch(EndpointSwitchRequest request)
         auto &tun = std::get<ag::TrustTunnelConfig::TunListener>(config->listener);
         tun.excluded_routes.insert(tun.excluded_routes.end(), m_extraExcludedRoutes.begin(), m_extraExcludedRoutes.end());
     }
+    if (excludesAddressFamily(*config)) {
+        reportEndpointRejection(tr("Excluded routes cover an entire address family."), request.id);
+        return;
+    }
     m_endpointPreparationActive = true;
     m_preserveEndpointSession = true;
     const quint64 session = m_sessionGen.load();

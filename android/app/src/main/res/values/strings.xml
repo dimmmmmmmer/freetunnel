@@ -290,4 +290,8 @@
     <string name="editor_tls_hint">"This server only. Leave it on Chrome unless the server asks for another."</string>
     <string name="picker_apply">Apply</string>
     <string name="picker_context_changed">The routing mode or profile changed. Open the application picker again.</string>
+    <string name="dns_through_vpn">"DNS always through VPN"</string>
+    <string name="dns_through_vpn_hint">"Use the VPN for DNS requests FreeTunnel handles, including bypassed sites."</string>
+    <string name="stun_through_vpn">"Look up my IP through VPN for calls"</string>
+    <string name="stun_through_vpn_hint">"WebRTC calls use the VPN to discover your public IP (STUN). Apps set to Bypass VPN keep their route."</string>
 </resources>

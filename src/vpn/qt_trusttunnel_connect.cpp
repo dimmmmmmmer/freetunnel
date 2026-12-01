@@ -1,5 +1,6 @@
 // cppcheck-suppress-file missingIncludeSystem
 #include "qt_trusttunnel_client.h"
+#include "vpn/tun_address.h"
 #include "qt_trusttunnel_platform.h"
 
 #include "net/network_manager.h"
@@ -305,10 +306,28 @@ QtTrustTunnelClient::AttemptPtr QtTrustTunnelClient::prepareAttempt(quint64 atte
             emit vpnError(tr("TrustTunnel config is not set"));
             return nullptr;
         }
+        if (excludesAddressFamily(*m_config)) {
+            setState(State::Error);
+            emit vpnError(tr("Excluded routes cover an entire address family."));
+            return nullptr;
+        }
         applyCoreLogPathToConfigLocked();
         ctx->routing = m_publishedRouting;
         m_config->routing_generation = ctx->routing.generation;
         ctx->killSwitch = m_config->killswitch_enabled;
+        m_config->dns_through_vpn = m_dnsThroughVpn;
+        m_config->stun_policy = m_stunThroughVpn ? ag::VPN_STUN_THROUGH_VPN : ag::VPN_STUN_BY_ROUTE;
+        if (std::holds_alternative<ag::TrustTunnelConfig::TunListener>(m_config->listener)) {
+            const auto used = freetunnel::tun_address::subnetsInUse();
+            auto &random = *QRandomGenerator::system();
+            m_config->tun_ipv4_address = freetunnel::tun_address::pickIpv4(used, random).toStdString();
+            m_config->tun_ipv6_address = freetunnel::tun_address::pickIpv6(used, random).toStdString();
+            if (m_config->tun_ipv4_address.empty() || m_config->tun_ipv6_address.empty()) {
+                setState(State::Error);
+                emit vpnError(tr("Could not find a free private address for the VPN interface."));
+                return nullptr;
+            }
+        }
         ctx->config = std::move(*m_config);
         m_config.reset();
     }
@@ -448,6 +467,7 @@ void QtTrustTunnelClient::adoptAttempt(const AttemptPtr &ctx)
     switch (ctx->outcome) {
     case ConnectAttempt::Outcome::Connected:
         m_client = std::move(ctx->client);
+        setPrivacyRouting(m_dnsThroughVpn, m_stunThroughVpn);
         emit sessionPresenceChanged(true);
         m_networkMonitor = std::move(ctx->monitor);
         resetUplinkTracking();

@@ -152,6 +152,7 @@ private slots:
     void structurallyInvalidConfigReportsError();
     void logLevelIsReadBackFromConfig();
     void killSwitchAndVpnModeReachTheCoreConfig();
+    void privacySettingsAndAddressesFollowSessionLifetime();
     void killSwitchDecidesWhetherTheCoreKeepsRetryingAFirstConnect();
     void splitRoutesAndExclusionsReachTheCoreConfig();
     void keysThatMakeRootActOnANameNeverReachTheCore();
@@ -822,6 +823,36 @@ void TestQtTrustTunnelClient::killSwitchAndVpnModeReachTheCoreConfig()
     cfg = ctl.lastCoreConfig();
     QVERIFY(!cfg.killswitch_enabled);
     QCOMPARE(cfg.mode, int(ag::VPN_MODE_GENERAL));
+}
+
+void TestQtTrustTunnelClient::privacySettingsAndAddressesFollowSessionLifetime()
+{
+    auto &ctl = mockcore::Controller::instance();
+    connectAndSettle();
+    const auto first = ctl.lastCoreConfig();
+    QVERIFY(!first.tunIpv4.empty());
+    QVERIFY(!first.tunIpv6.empty());
+    QVERIFY(!first.dnsThroughVpn);
+    QCOMPARE(first.stunPolicy, int(ag::VPN_STUN_BY_ROUTE));
+
+    QMetaObject::invokeMethod(m_client, "setPrivacyRouting", Qt::BlockingQueuedConnection,
+                              Q_ARG(bool, true), Q_ARG(bool, true));
+    QVERIFY(ctl.lastCoreConfig().dnsThroughVpn);
+    QCOMPARE(ctl.lastCoreConfig().stunPolicy, int(ag::VPN_STUN_THROUGH_VPN));
+    QMetaObject::invokeMethod(m_client, "switchEndpoint", Qt::QueuedConnection, Q_ARG(QString, validConfigToml()));
+    QTRY_COMPARE(ctl.endpointReplacementCount(), 1);
+    QCOMPARE(ctl.lastCoreConfig().tunIpv4, first.tunIpv4);
+    QCOMPARE(ctl.lastCoreConfig().tunIpv6, first.tunIpv6);
+    QVERIFY(ctl.lastCoreConfig().dnsThroughVpn);
+    requestDisconnect();
+    QTRY_COMPARE(m_lastState, State::Disconnected);
+    connectAndSettle();
+    QVERIFY(ctl.lastCoreConfig().tunIpv6 != first.tunIpv6);
+    QCOMPARE(ctl.lastCoreConfig().stunPolicy, int(ag::VPN_STUN_THROUGH_VPN));
+    QMetaObject::invokeMethod(m_client, "setPrivacyRouting", Qt::BlockingQueuedConnection,
+                              Q_ARG(bool, true), Q_ARG(bool, false));
+    QVERIFY(ctl.lastCoreConfig().dnsThroughVpn);
+    QCOMPARE(ctl.lastCoreConfig().stunPolicy, int(ag::VPN_STUN_BY_ROUTE));
 }
 
 // The other half of the kill switch: with it on, a first connect that fails must

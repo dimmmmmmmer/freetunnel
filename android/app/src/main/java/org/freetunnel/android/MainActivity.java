@@ -3891,6 +3891,8 @@ public final class MainActivity extends Activity {
         section(body, getString(R.string.text_security));
         storageBanner(body);
         addSwitch(body, getString(R.string.settings_kill_switch), getString(R.string.settings_kill_switch_hint), "killswitch", true);
+        addSwitch(body, getString(R.string.dns_through_vpn), getString(R.string.dns_through_vpn_hint), "dns_through_vpn", false);
+        addSwitch(body, getString(R.string.stun_through_vpn), getString(R.string.stun_through_vpn_hint), "stun_through_vpn", false);
 
         // Excluded routes.
         excludedRoutes(body);

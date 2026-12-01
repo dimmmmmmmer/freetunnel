@@ -167,9 +167,15 @@ class FreeTunnelVpnService : VpnService() {
     private var servedStartId = 0
 
     private val loggingPreferences = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "dns_through_vpn" || key == "stun_through_vpn") execute {
+            client?.let(::setPrivacyRouting)
+        }
         if (key == "logging" || key == "verbose_logs") execute {
             if (client != null) configureCoreLogging()
         }
+    }
+    private fun setPrivacyRouting(core: VpnClient) {
+        core.setPrivacyRouting(prefs.getBoolean("dns_through_vpn", false), prefs.getBoolean("stun_through_vpn", false))
     }
     private fun configureCoreLogging() {
         if (destroyed || owner !== this) return
@@ -363,6 +369,7 @@ class FreeTunnelVpnService : VpnService() {
         var descriptor: ParcelFileDescriptor? = null
         try {
             candidate = VpnClient(plan.toml, listener)
+            setPrivacyRouting(candidate)
             // VpnClient loads JNI before NativeLogger can be used.
             configureCoreLogging()
             generation = token
@@ -395,9 +402,11 @@ class FreeTunnelVpnService : VpnService() {
         val tun = config.listener.tun
         val ipv6 = hasIpv6 && tun.includedRoutes.any { ':' in it }
         require(tun.mtuSize in (if (ipv6) 1280L else 576L)..65535L) { "Invalid MTU" }
-        val builder = Builder().setSession("FreeTunnel").setMtu(tun.mtuSize.toInt()).addAddress("172.20.2.13", 32)
+        val used = PrivateTunnelAddress.activePrefixes(getSystemService(ConnectivityManager::class.java))
+        val builder = Builder().setSession("FreeTunnel").setMtu(tun.mtuSize.toInt())
+            .addAddress(PrivateTunnelAddress.pick(false, used), 32)
         if (Build.VERSION.SDK_INT >= 29) builder.setMetered(false)
-        if (ipv6) builder.addAddress("fdfd:29::2", 128)
+        if (ipv6) builder.addAddress(PrivateTunnelAddress.pick(true, used), 128)
         // Never call allowFamily: an absent family must be blocked by Android.
         val dns = if (config.endpoint.dnsUpstreams.isEmpty()) listOf("46.243.231.30", "46.243.231.31") else listOf("198.18.53.53")
         dns.forEach(builder::addDnsServer)

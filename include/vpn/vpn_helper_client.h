@@ -57,6 +57,7 @@ public:
     void setSplitRouting(const std::vector<std::string> &exclusions, bool selective,
                          const std::vector<std::string> &appRules);
     void setKillSwitch(bool enabled);
+    void setPrivacyRouting(bool dns, bool stun);
     // Whether the config's own kill-switch exceptions apply. The helper drops
     // them unless this says otherwise.
     void setKillSwitchPortsFromConfig(bool enabled);
@@ -147,6 +148,8 @@ private:
     std::vector<std::string> m_excludedRoutes;
     bool m_selective = false;
     std::vector<std::string> m_appRules;
+    bool m_dnsThroughVpn = false;
+    bool m_stunThroughVpn = false;
     bool m_killSwitch = false;
     // As the last connect carried them. Cleared when the GUI ends that session or
     // loses the helper. A session the core ends by itself (an error, a drop it

@@ -38,6 +38,8 @@ class MockBackend : public QObject {
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QString themeMode READ themeMode WRITE setThemeMode NOTIFY settingsChanged)
     Q_PROPERTY(bool autoConnect READ autoConnect WRITE setAutoConnect NOTIFY settingsChanged)
+    Q_PROPERTY(bool dnsThroughVpn READ dnsThroughVpn WRITE setDnsThroughVpn NOTIFY settingsChanged)
+    Q_PROPERTY(bool stunThroughVpn READ stunThroughVpn WRITE setStunThroughVpn NOTIFY settingsChanged)
     Q_PROPERTY(bool killSwitch READ killSwitch WRITE setKillSwitch NOTIFY settingsChanged)
     Q_PROPERTY(bool killSwitchPortsFromConfig READ killSwitchPortsFromConfig WRITE
                        setKillSwitchPortsFromConfig NOTIFY settingsChanged)
@@ -162,6 +164,10 @@ public:
     void setThemeMode(const QString &v);
     bool autoConnect() const { return m_autoConnect; }
     void setAutoConnect(bool v);
+    bool dnsThroughVpn() const { return m_dnsThroughVpn; }
+    bool stunThroughVpn() const { return m_stunThroughVpn; }
+    void setDnsThroughVpn(bool v) { m_dnsThroughVpn = v; emit settingsChanged(); }
+    void setStunThroughVpn(bool v) { m_stunThroughVpn = v; emit settingsChanged(); }
     bool killSwitch() const { return m_killSwitch; }
     void setKillSwitch(bool v);
     bool killSwitchPortsFromConfig() const { return m_killSwitchPortsFromConfig; }
@@ -444,6 +450,8 @@ private:
     QString m_language = QStringLiteral("en");
     QString m_themeMode = QStringLiteral("dark");
     bool m_autoConnect = false;
+    bool m_dnsThroughVpn = false;
+    bool m_stunThroughVpn = false;
     bool m_killSwitch = false;
     bool m_killSwitchPortsFromConfig = false;
     bool m_loggingEnabled = true;

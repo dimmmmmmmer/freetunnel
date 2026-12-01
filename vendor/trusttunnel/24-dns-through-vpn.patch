@@ -1,0 +1,194 @@
+diff --git a/core/include/vpn/internal/vpn_client.h b/core/include/vpn/internal/vpn_client.h
+index db1ac61..d3cddfe 100644
+--- a/core/include/vpn/internal/vpn_client.h
++++ b/core/include/vpn/internal/vpn_client.h
+@@ -200,6 +200,7 @@ public:
+     VpnMode exclusions_mode = VPN_MODE_GENERAL;
+     uint64_t routing_generation = 0; // Accessed only on the core loop after init.
+     VpnStunPolicy stun_policy = VPN_STUN_BY_ROUTE; // Accessed only on the core loop after init.
++    bool dns_through_vpn = false; // Accessed only on the core loop after init.
+     std::string routing_exclusions;
+ 
+     // One of these is handed off from the pinger. An upstream can then snatch it up.
+diff --git a/core/include/vpn/vpn.h b/core/include/vpn/vpn.h
+index 0201b79..aa8047a 100644
+--- a/core/include/vpn/vpn.h
++++ b/core/include/vpn/vpn.h
+@@ -615,6 +615,12 @@ typedef struct {
+     uint64_t routing_generation;
+     /** FreeTunnel: the initial STUN policy (see `VpnStunPolicy`; not a TOML setting). */
+     VpnStunPolicy stun_policy;
++    /**
++     * FreeTunnel: resolve every name an application asks for through the VPN, whatever the routing
++     * would do with the name's traffic (not a TOML setting). Off: a name routed around the VPN is
++     * resolved around it too, by the system's resolver, which a DNS leak test reports.
++     */
++    bool dns_through_vpn;
+ } VpnSettings;
+ 
+ /**
+@@ -801,6 +807,9 @@ WIN_EXPORT void vpn_complete_connect_request_versioned(Vpn *vpn, const VpnConnec
+ /** FreeTunnel: set the STUN policy (see `VpnStunPolicy`) on the core loop; it applies to flows opened from then on. */
+ WIN_EXPORT void vpn_set_stun_policy(Vpn *vpn, VpnStunPolicy policy);
+ 
++/** FreeTunnel: set `VpnSettings.dns_through_vpn` on the core loop; it applies to the questions asked from then on. */
++WIN_EXPORT void vpn_set_dns_through_vpn(Vpn *vpn, bool through_vpn);
++
+ /**
+  * Reset all connection with given application UID
+  * @param vpn VPN client
+diff --git a/core/src/dns_handler.cpp b/core/src/dns_handler.cpp
+index c275c6b..a8cd14f 100644
+--- a/core/src/dns_handler.cpp
++++ b/core/src/dns_handler.cpp
+@@ -912,13 +912,17 @@ void ag::DnsHandler::on_dns_request(const ConnectionInfo &info, U8View message)
+     bool tcp = (info.proto == IPPROTO_TCP);
+ 
+     DomainFilterMatchStatus status = ServerUpstream::vpn->domain_filter.match_domain(request.name);
+-    bool included = (ServerUpstream::vpn->exclusions_mode == VPN_MODE_GENERAL) ? (status == DFMS_DEFAULT)
+-                                                                               : (status == DFMS_EXCLUSION);
++    // FreeTunnel: with `dns_through_vpn`, every name is resolved as a VPN name, whichever way its traffic
++    // then goes: through the VPN's resolver while the endpoint is up, and under the kill switch while
++    // it is not.
++    bool included = ServerUpstream::vpn->dns_through_vpn
++            || ((ServerUpstream::vpn->exclusions_mode == VPN_MODE_GENERAL) ? (status == DFMS_DEFAULT)
++                                                                          : (status == DFMS_EXCLUSION));
+ 
+     if (!ServerUpstream::vpn->tunnel->endpoint_upstream_connected) {
+         // The kill switch guards VPN destinations. Bypass DNS must stay on its
+         // direct route while the endpoint reconnects, just like bypass traffic.
+-        if (!included || !ServerUpstream::vpn->kill_switch_on) {
++        if (!included || (!ServerUpstream::vpn->dns_through_vpn && !ServerUpstream::vpn->kill_switch_on)) {
+             if (m_parameters.alt_exclusions_route) {
+                 log_handler(this, dbg, "{} qname: {} -> direct upstream (not connected)", info, request.name);
+                 send_request_as_listener(info, message, /*bypass*/ true);
+diff --git a/core/src/vpn_client.cpp b/core/src/vpn_client.cpp
+index 4dfb0e5..657f69e 100644
+--- a/core/src/vpn_client.cpp
++++ b/core/src/vpn_client.cpp
+@@ -279,6 +279,7 @@ VpnError VpnClient::init(const VpnSettings *settings) {
+     this->exclusions_scannable_ports = parsed_scannable_ports.value();
+     this->routing_generation = settings->routing_generation;
+     this->stun_policy = settings->stun_policy;
++    this->dns_through_vpn = settings->dns_through_vpn;
+     update_exclusions(settings->mode, {settings->exclusions.data, settings->exclusions.size});
+ 
+     if (settings->tmp_files_base_path != nullptr) {
+diff --git a/core/src/vpn_manager.cpp b/core/src/vpn_manager.cpp
+index 37531e5..0bc5775 100644
+--- a/core/src/vpn_manager.cpp
++++ b/core/src/vpn_manager.cpp
+@@ -708,6 +708,21 @@ void vpn_set_stun_policy(Vpn *vpn, VpnStunPolicy policy) {
+     });
+ }
+ 
++void vpn_set_dns_through_vpn(Vpn *vpn, bool through_vpn) {
++    log_vpn(vpn, info, "through_vpn={}", through_vpn);
++
++    std::unique_lock l(vpn->stop_guard);
++
++    if (!vpn_event_loop_is_active(vpn->ev_loop.get())) {
++        log_vpn(vpn, warn, "Can't set the DNS route since event loop is not active");
++        return;
++    }
++
++    vpn->submit([vpn, through_vpn]() {
++        vpn->client.dns_through_vpn = through_vpn;
++    });
++}
++
+ void vpn_reset_connections(Vpn *vpn, int uid) {
+     log_vpn(vpn, info, "UID={}", uid);
+ 
+diff --git a/core/test/test_dns_routing.cpp b/core/test/test_dns_routing.cpp
+index 179c694..c888963 100644
+--- a/core/test/test_dns_routing.cpp
++++ b/core/test/test_dns_routing.cpp
+@@ -1562,6 +1562,37 @@ TEST_F(DnsRoutingBase, FreeTunnelUnavailableSelectedFamilyNeverFallsBackToOtherR
+     }
+ }
+ 
++// FreeTunnel: with dns_through_vpn, a name whose traffic is routed around the VPN is still resolved
++// through it, in either mode; and while the endpoint is down with the kill switch on, it is dropped
++// like a VPN name, not resolved directly. A VPN name is resolved through the VPN as before.
++class FreeTunnelDnsThroughVpn : public DnsRoutingBase,
++                                public testing::WithParamInterface<std::tuple<VpnMode, bool, bool, bool>> {};
++
++TEST_P(FreeTunnelDnsThroughVpn, ResolvesEveryNameThroughTheVpn) {
++    const auto [mode, direct_name, endpoint_down, kill_switch] = GetParam();
++    vpn.dns_through_vpn = true;
++    vpn.kill_switch_on = kill_switch;
++    vpn.update_exclusions(mode, mode == VPN_MODE_GENERAL ? "direct.example" : "vpn.example");
++    const char *domain = (mode == VPN_MODE_GENERAL) == direct_name ? (direct_name ? "direct.example" : "other.example")
++                                                                    : (direct_name ? "other.example" : "vpn.example");
++    ASSERT_NO_FATAL_FAILURE(open_connection());
++    if (endpoint_down) {
++        vpn.tunnel->on_before_endpoint_disconnect(redirect_upstream.get());
++        vpn.tunnel->upstream_handler(redirect_upstream, SERVER_EVENT_SESSION_CLOSED, nullptr);
++        vpn.tunnel->on_after_endpoint_disconnect(redirect_upstream.get());
++    }
++    ASSERT_NO_FATAL_FAILURE(raise_dns_request(domain));
++    vpn_event_loop_exit(ev_loop.get(), Millis{500});
++    vpn_event_loop_run(ev_loop.get());
++    EXPECT_EQ(endpoint_down ? 0 : 1, redirect_upstream->connections.size()) << domain;
++    EXPECT_EQ(0, system_complete) << domain << " must not be resolved around the VPN";
++    EXPECT_EQ(0, system_unexpected);
++    EXPECT_EQ(0, bypass_upstream->connections.size());
++}
++
++INSTANTIATE_TEST_SUITE_P(FreeTunnel, FreeTunnelDnsThroughVpn,
++        testing::Combine(testing::Values(VPN_MODE_GENERAL, VPN_MODE_SELECTIVE), testing::Bool(), testing::Bool(), testing::Bool()));
++
+ class FreeTunnelPendingDirectDns : public DnsRoutingBase, public testing::WithParamInterface<bool> {};
+ 
+ TEST_P(FreeTunnelPendingDirectDns, EndpointRecoveryPreservesPendingDirectQueryAndBlocksVpnQuery) {
+diff --git a/trusttunnel/include/vpn/trusttunnel/client.h b/trusttunnel/include/vpn/trusttunnel/client.h
+index 7901fbf..b23048b 100644
+--- a/trusttunnel/include/vpn/trusttunnel/client.h
++++ b/trusttunnel/include/vpn/trusttunnel/client.h
+@@ -154,6 +154,8 @@ public:
+     void update_routing(VpnMode mode, std::string_view exclusions, uint64_t generation);
+     // FreeTunnel: what a running session does with STUN that would go around the VPN (VpnStunPolicy).
+     void set_stun_policy(VpnStunPolicy policy);
++    // FreeTunnel: whether a running session resolves every name through the VPN (VpnSettings.dns_through_vpn).
++    void set_dns_through_vpn(bool through_vpn);
+ 
+     bool process_client_packets(VpnPackets packets);
+ 
+diff --git a/trusttunnel/include/vpn/trusttunnel/config.h b/trusttunnel/include/vpn/trusttunnel/config.h
+index 13c138d..cd49e81 100644
+--- a/trusttunnel/include/vpn/trusttunnel/config.h
++++ b/trusttunnel/include/vpn/trusttunnel/config.h
+@@ -65,6 +65,7 @@ struct TrustTunnelConfig {
+     bool endpoint_sockets_protected = false;
+     uint64_t routing_generation = 0; // FreeTunnel internal; never loaded from TOML.
+     ag::VpnStunPolicy stun_policy = ag::VPN_STUN_BY_ROUTE; // FreeTunnel internal; never loaded from TOML.
++    bool dns_through_vpn = false; // FreeTunnel internal; never loaded from TOML.
+     // FreeTunnel internal; never loaded from TOML. The tunnel interface's own addresses, as the core's
+     // defaults have them (an address, no prefix: a /32 and a /128). Empty: the core's 172.16.219.2 and
+     // fd01::2, the same on every machine that runs the core, which a page that sees local addresses
+diff --git a/trusttunnel/src/client.cpp b/trusttunnel/src/client.cpp
+index 9d0c915..1a784c0 100644
+--- a/trusttunnel/src/client.cpp
++++ b/trusttunnel/src/client.cpp
+@@ -150,6 +150,12 @@ void TrustTunnelClient::set_stun_policy(VpnStunPolicy policy) {
+     }
+ }
+ 
++void TrustTunnelClient::set_dns_through_vpn(bool through_vpn) {
++    if (Vpn *vpn = m_vpn.load()) {
++        vpn_set_dns_through_vpn(vpn, through_vpn);
++    }
++}
++
+ bool TrustTunnelClient::process_client_packets(VpnPackets packets) {
+     return m_vpn && vpn_process_client_packets(m_vpn, packets);
+ }
+@@ -198,6 +204,7 @@ Error<TrustTunnelClient::ConnectResultError> TrustTunnelClient::connect_impl(
+ 
+     settings.routing_generation = m_config.routing_generation;
+     settings.stun_policy = m_config.stun_policy;
++    settings.dns_through_vpn = m_config.dns_through_vpn;
+     m_vpn = vpn_open(&settings);
+     if (m_vpn == nullptr) {
+         return make_error(ConnectResultError{}, "Failed on create VPN instance");

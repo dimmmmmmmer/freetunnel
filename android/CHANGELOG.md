@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Each new VPN session picks private tunnel addresses outside the networks already in use.
+- Network settings can route DNS lookups and WebRTC IP discovery (STUN) through the VPN independently. Both options are off by default.
+
 - Show a configuration’s QR code from its export menu to add it on another Android device.
 - Home shows the last minute of download and upload speeds above the two speed indicators, in a panel as high as each of them.
 

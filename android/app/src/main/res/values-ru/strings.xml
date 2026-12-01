@@ -288,4 +288,8 @@
     <string name="editor_tls_hint">"Только для этого сервера. Оставьте Chrome, если сервер не просит другой профиль."</string>
     <string name="picker_apply">Применить</string>
     <string name="picker_context_changed">Режим маршрутизации или профиль изменился. Откройте выбор приложений ещё раз.</string>
+    <string name="dns_through_vpn">"DNS всегда через VPN"</string>
+    <string name="dns_through_vpn_hint">"Отправлять через VPN DNS-запросы, которые обрабатывает FreeTunnel, в том числе для сайтов в обходе."</string>
+    <string name="stun_through_vpn">"Определять IP для звонков через VPN"</string>
+    <string name="stun_through_vpn_hint">"В звонках WebRTC запрос внешнего IP (STUN) идёт через VPN. Приложения из списка «Без VPN» сохраняют свой маршрут."</string>
 </resources>

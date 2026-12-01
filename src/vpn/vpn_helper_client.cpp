@@ -193,6 +193,14 @@ void VpnHelperClient::setVpnMode(bool selective) {
     }
 }
 
+void VpnHelperClient::setPrivacyRouting(bool dns, bool stun)
+{
+    m_dnsThroughVpn = dns;
+    m_stunThroughVpn = stun;
+    if (m_helloAcked)
+        send({{"cmd", "setPrivacyRouting"}, {"dns", dns}, {"stun", stun}});
+}
+
 void VpnHelperClient::setKillSwitch(bool enabled) {
     m_killSwitch = enabled;
     if (m_helloAcked) {
@@ -565,6 +573,7 @@ void VpnHelperClient::handleReadyEvent()
     // the file to us: running elevated, it deletes nothing (readHelperTokenFile).
     clearTokenFile();
     setVpnMode(m_selective);
+    setPrivacyRouting(m_dnsThroughVpn, m_stunThroughVpn);
     setKillSwitch(m_killSwitch);
     setKillSwitchPortsFromConfig(m_killSwitchPortsFromConfig);
     setLogLevel(m_logLevel);

@@ -153,6 +153,16 @@ public:
                                                            std::string(exclusions));
     }
 
+    void set_dns_through_vpn(bool enabled)
+    {
+        m_config.dns_through_vpn = enabled;
+        mockcore::Controller::instance().recordPrivacy(enabled, int(m_config.stun_policy));
+    }
+    void set_stun_policy(VpnStunPolicy policy)
+    {
+        m_config.stun_policy = policy;
+        mockcore::Controller::instance().recordPrivacy(m_config.dns_through_vpn, int(policy));
+    }
     void update_routing(VpnMode mode, std::string_view exclusions, uint64_t generation)
     {
         if (m_running)
@@ -202,6 +212,10 @@ private:
         snap.client_random_mask = cfg.location.client_random_mask;
         snap.client_random_auth_key = cfg.location.client_random_auth_key;
         snap.tls_profile = cfg.location.tls_profile;
+        snap.tunIpv4 = cfg.tun_ipv4_address;
+        snap.tunIpv6 = cfg.tun_ipv6_address;
+        snap.dnsThroughVpn = cfg.dns_through_vpn;
+        snap.stunPolicy = int(cfg.stun_policy);
         snap.killswitch_enabled = cfg.killswitch_enabled;
         snap.mode = static_cast<int>(cfg.mode);
         snap.routing_generation = cfg.routing_generation;

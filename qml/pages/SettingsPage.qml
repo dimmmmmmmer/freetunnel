@@ -120,6 +120,32 @@ Item {
                 Toggle { objectName: "killSwitchPortsToggle"; accent: theme.accent; offColor: theme.toggleOff
                          checked: backend.killSwitchPortsFromConfig
                          onToggled: function(v){ backend.killSwitchPortsFromConfig = v } } }
+            RowLayout {
+                Layout.fillWidth: true; Layout.preferredHeight: Math.max(42, implicitHeight + 8)
+                ColumnLayout {
+                    Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 0
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap
+                           text: qsTr("DNS always through VPN"); color: theme.text; font.pixelSize: 14 }
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap
+                           text: qsTr("Use the VPN for DNS requests FreeTunnel handles, including bypassed sites."); color: theme.textFaint; font.pixelSize: 12 }
+                }
+                Toggle { objectName: "dnsThroughVpnToggle"; accent: theme.accent; offColor: theme.toggleOff
+                         checked: backend.dnsThroughVpn
+                         onToggled: function(v) { backend.dnsThroughVpn = v } }
+            }
+            RowLayout {
+                Layout.fillWidth: true; Layout.preferredHeight: Math.max(42, implicitHeight + 8)
+                ColumnLayout {
+                    Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 0
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap
+                           text: qsTr("Look up my IP through VPN for calls"); color: theme.text; font.pixelSize: 14 }
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap
+                           text: qsTr("WebRTC calls use the VPN to discover your public IP (STUN). Apps set to Bypass VPN keep their route."); color: theme.textFaint; font.pixelSize: 12 }
+                }
+                Toggle { objectName: "stunThroughVpnToggle"; accent: theme.accent; offColor: theme.toggleOff
+                         checked: backend.stunThroughVpn
+                         onToggled: function(v) { backend.stunThroughVpn = v } }
+            }
             Item { Layout.preferredHeight: 16 }
 
             // ----- Excluded routes (subnets that bypass the tunnel) -----

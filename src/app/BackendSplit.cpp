@@ -1,5 +1,6 @@
 // cppcheck-suppress-file missingIncludeSystem
 #include "app/Backend.h"
+#include "core/TunRouting.h"
 
 #include "core/AppRules.h"
 #include "core/AppShortcut.h"
@@ -128,6 +129,10 @@ bool Backend::addExcludedRoute(const QString &route) {
         emit errorOccurred(refusedRoutesMessage(invalid));
     if (added.isEmpty())
         return false;
+    if (freetunnel::coversEitherAddressFamily(m_settings.excluded_routes + added)) {
+        emit errorOccurred(tr("Excluded routes cover an entire address family."));
+        return false;
+    }
     m_settings.excluded_routes << added;
     persistSettings(); applySplitRules(); reapplyIfConnected(); emit splitChanged();
     return true;
