@@ -17,6 +17,7 @@
 
 #include <functional>
 
+struct sockaddr;
 class QObject;
 class QTcpSocket;
 
@@ -30,6 +31,11 @@ struct PhysicalRoute {
 };
 
 PhysicalRoute physicalOutboundRoute();
+
+// For a public IPv6 peer, retain the core's interface if it has a route to
+// this destination, otherwise try another physical uplink. Never return an
+// unbound fallback or override a scoped/private destination.
+unsigned int physicalInterfaceForPeer(const sockaddr *peer, unsigned int preferred);
 
 // A default route (0.0.0.0/0 or ::/0) as the routing table lists it.
 struct DefaultRoute {

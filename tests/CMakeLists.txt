@@ -1005,7 +1005,7 @@ add_executable(test_vpn_events
 target_include_directories(test_vpn_events PRIVATE
     mock_core ../include ../include/vpn ../src/vpn)
 target_compile_definitions(test_vpn_events PRIVATE FT_ENABLE_TEST_HOOKS)
-target_link_libraries(test_vpn_events PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+target_link_libraries(test_vpn_events PRIVATE Qt6::Core Qt6::Network Qt6::Test ft_apps)
 add_test(NAME vpn_events COMMAND test_vpn_events -o ${CMAKE_CURRENT_BINARY_DIR}/report-vpn_events.txt,txt)
 
 add_executable(test_qt_trusttunnel_client
