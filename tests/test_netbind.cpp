@@ -31,6 +31,7 @@ class TestNetBind : public QObject {
 private slots:
     void routeIsSelfConsistent();
     void privateAndScopedDestinationsRetainTheirUplink();
+    void selectsTheReachableIpv6Uplink();
     void boundSocketIsUsable();
     void tunnelNamesAreNeverThePhysicalRoute();
     void theRouteIsNeverATunnelAdapter();
@@ -53,6 +54,25 @@ void TestNetBind::privateAndScopedDestinationsRetainTheirUplink()
     QCOMPARE(freetunnel::physicalInterfaceForPeer(reinterpret_cast<sockaddr *>(&peer), 0), 0u);
     peer.sin6_scope_id = 17;
     QCOMPARE(freetunnel::physicalInterfaceForPeer(reinterpret_cast<sockaddr *>(&peer), 17), 17u);
+}
+
+// The Linux fixture supplies real interfaces and routes in a private network
+// namespace. The same test can inspect an existing multi-uplink Mac or PC.
+void TestNetBind::selectsTheReachableIpv6Uplink()
+{
+    const QByteArray primary = qgetenv("FT_TEST_IPV6_PRIMARY");
+    if (primary.isEmpty())
+        QSKIP("requires a configured multi-interface network");
+    const int preferred = QNetworkInterface::interfaceIndexFromName(QString::fromUtf8(primary));
+    const int expected = QNetworkInterface::interfaceIndexFromName(
+            QString::fromUtf8(qgetenv("FT_TEST_IPV6_EXPECTED")));
+    QVERIFY(preferred > 0 && expected > 0);
+    sockaddr_in6 peer{};
+    peer.sin6_family = AF_INET6;
+    peer.sin6_port = htons(443);
+    QVERIFY(inet_pton(AF_INET6, qgetenv("FT_TEST_IPV6_PEER").constData(), &peer.sin6_addr) == 1);
+    QCOMPARE(freetunnel::physicalInterfaceForPeer(reinterpret_cast<sockaddr *>(&peer), preferred),
+             static_cast<unsigned int>(expected));
 }
 
 void TestNetBind::routeIsSelfConsistent()

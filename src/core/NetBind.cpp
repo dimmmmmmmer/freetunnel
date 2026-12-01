@@ -22,7 +22,6 @@
 #include <QTcpSocket>
 
 #include <optional>
-#include <cstring>
 
 #include <algorithm>
 
@@ -467,12 +466,42 @@ static bool hasPhysicalIpv6Route(const sockaddr_in6 &peer, unsigned int index)
 #else
     char device[IF_NAMESIZE]{};
     const bool bound = ::if_indextoname(index, device) != nullptr
-            && ::setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, device, std::strlen(device) + 1) == 0;
+            && ::setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, device, sizeof(device)) == 0;
 #endif
     const bool usable = bound && ::connect(fd, reinterpret_cast<const sockaddr *>(&peer), sizeof(peer)) == 0;
     ::close(fd);
     return usable;
 #endif
+}
+
+static QList<unsigned int> alternateIpv6Interfaces(unsigned int preferred)
+{
+#if defined(Q_OS_WIN)
+    const auto physical = windowsPhysicalAdapters();
+#endif
+    QList<unsigned int> candidates;
+    for (const auto &ni : QNetworkInterface::allInterfaces()) {
+        const auto index = static_cast<unsigned int>(ni.index());
+        if (!index || index == preferred || !interfaceEligibleForRoute(ni, true)
+                || ni.flags().testFlag(QNetworkInterface::IsPointToPoint))
+            continue;
+#if defined(Q_OS_WIN)
+        if (!physical.count(ni.index()))
+            continue;
+#else
+        if (ni.type() != QNetworkInterface::Ethernet && ni.type() != QNetworkInterface::Wifi
+                && ni.type() != QNetworkInterface::Phonet)
+            continue;
+#ifdef Q_OS_LINUX
+        // A TAP device also looks like Ethernet. A veth uplink in a container,
+        // VLAN or bridge may legitimately carry the physical IPv6 route.
+        if (QFileInfo::exists(QStringLiteral("/sys/class/net/%1/tun_flags").arg(ni.name())))
+            continue;
+#endif
+#endif
+        candidates.append(index);
+    }
+    return candidates;
 }
 
 unsigned int physicalInterfaceForPeer(const sockaddr *peer, unsigned int preferred)
@@ -484,26 +513,7 @@ unsigned int physicalInterfaceForPeer(const sockaddr *peer, unsigned int preferr
             || hasPhysicalIpv6Route(v6, preferred))
         return preferred;
 
-#if defined(Q_OS_WIN)
-    const auto physical = windowsPhysicalAdapters();
-#endif
-    for (const auto &ni : QNetworkInterface::allInterfaces()) {
-        const auto index = static_cast<unsigned int>(ni.index());
-        if (!index || index == preferred || !interfaceEligibleForRoute(ni, true)
-                || ni.flags().testFlag(QNetworkInterface::IsPointToPoint))
-            continue;
-#if defined(Q_OS_LINUX)
-        // veth, bridges and other virtual links can have global addresses too.
-        if (!QFileInfo::exists(QStringLiteral("/sys/class/net/%1/device").arg(ni.name())))
-            continue;
-#elif defined(Q_OS_WIN)
-        if (!physical.count(ni.index()))
-            continue;
-#else
-        if (ni.type() != QNetworkInterface::Ethernet && ni.type() != QNetworkInterface::Wifi
-                && ni.type() != QNetworkInterface::Phonet)
-            continue;
-#endif
+    for (const auto index : alternateIpv6Interfaces(preferred)) {
         if (hasPhysicalIpv6Route(v6, index))
             return index;
     }
