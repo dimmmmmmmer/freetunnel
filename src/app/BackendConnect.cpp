@@ -300,8 +300,7 @@ void Backend::checkSystemDnsAfterConnect()
 #endif
 }
 
-// systemd-resolved is in use: it sends every query to the tunnel only if the
-// core's tun interface carries the "~." routing domain, and no other link does.
+// Ask systemd-resolved for the routing domains assigned to each link.
 void Backend::checkResolvedLinks()
 {
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
@@ -317,34 +316,17 @@ void Backend::checkResolvedLinks()
             appendLog(QStringLiteral("WARN"), tr("Could not verify the system DNS routing with resolvectl."));
             return;
         }
-        const freetunnel::ResolvedDomainCheck links = freetunnel::checkResolvedDomains(output);
-        if (links.tunnelLinks > 1) {
-            appendLog(QStringLiteral("WARN"), tr("Several tunnel interfaces are present. FreeTunnel could not verify which one handles system DNS."));
-            return;
-        }
-        QString text;
-        if (!links.tunnelTakesAll)
-            text = tr("systemd-resolved did not take the VPN's DNS settings: DNS queries may go around "
-                      "the VPN.");
-        else if (!links.otherLinks.isEmpty())
-            text = tr("System DNS can also use %1 for domains without a more specific rule. These queries may bypass the VPN.")
-                           .arg(links.otherLinks.join(QStringLiteral(", ")));
-        if (text.isEmpty())
-            return;
-        appendLog(QStringLiteral("WARN"), text);
-        emit errorOccurred(text);
+        reportResolvedLinks(output);
     };
     connect(proc, &QProcess::finished, this,
             [report](int code, QProcess::ExitStatus status) {
                 report(status == QProcess::NormalExit && code == 0);
             });
-    connect(proc, &QProcess::errorOccurred, this, [proc, report](QProcess::ProcessError error) {
+    connect(proc, &QProcess::errorOccurred, this, [report](QProcess::ProcessError error) {
         // FailedToStart: no resolvectl, and finished() never comes. A crash or
         // a timeout's kill is reported by finished() as well.
         if (error == QProcess::FailedToStart)
             report(false);
-        else if (error == QProcess::Timedout)
-            proc->kill();
     });
     QTimer::singleShot(5000, proc, [proc]() {
         if (proc->state() != QProcess::NotRunning)
@@ -360,4 +342,25 @@ void Backend::checkResolvedLinks()
     proc->setProcessEnvironment(env);
     proc->start(program, {QStringLiteral("domain")});
 #endif
+}
+
+void Backend::reportResolvedLinks(const QString &output)
+{
+    const freetunnel::ResolvedDomainCheck links = freetunnel::checkResolvedDomains(output);
+    if (links.tunnelLinks > 1) {
+        appendLog(QStringLiteral("WARN"),
+                  tr("Several tunnel interfaces are present. FreeTunnel could not verify which one handles system DNS."));
+        return;
+    }
+    QString text;
+    if (!links.tunnelTakesAll)
+        text = tr("systemd-resolved did not take the VPN's DNS settings: DNS queries may go around "
+                  "the VPN.");
+    else if (!links.otherLinks.isEmpty())
+        text = tr("System DNS can also use %1 for domains without a more specific rule. These queries may bypass the VPN.")
+                       .arg(links.otherLinks.join(QStringLiteral(", ")));
+    if (text.isEmpty())
+        return;
+    appendLog(QStringLiteral("WARN"), text);
+    emit errorOccurred(text);
 }

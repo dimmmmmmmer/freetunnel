@@ -509,6 +509,7 @@ private:
     // in the log and a notice when they will not (BackendConnect.cpp).
     void checkSystemDnsAfterConnect();
     void checkResolvedLinks();
+    void reportResolvedLinks(const QString &output);
     // The connect TOML is built off the GUI thread: assembling it reads the
     // password out of the OS credential store, and that call blocks — on macOS
     // it can sit in securityd for as long as an authorization dialog is up.
