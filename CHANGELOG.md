@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The QR dialog stays below the window controls and enlarges the code when there is room.
+- With **DNS always through VPN** enabled, new DNS over TLS and DNS over QUIC connections on port 853 use the VPN. Explicit app rules still take priority.
+
 ## 1.3.3
 
 ### Highlights
