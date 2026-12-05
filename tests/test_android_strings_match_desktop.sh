@@ -77,6 +77,13 @@ cat > "$TMP/table.jsonl" <<'TABLE'
 ["import_certificate_note", "ConfigImport", "Extra data in the certificate was ignored."]
 ["subscription_bad_pin", "SubscriptionFetcher", "The config's certificate can't be read; ask your provider for a new link"]
 ["subscription_untrusted", "SubscriptionFetcher", "Certificate not trusted; ask your provider for a new link"]
+["subscription_title", "SubscriptionOverlay", "Subscription"]
+["subscription_url", "SubscriptionOverlay", "HTTPS subscription URL"]
+["subscription_fetch", "Main", "Fetch subscription from %1?"]
+["subscription_host_changed", "Main", "The subscription changes the server from %1 to %2. Apply?"]
+["subscription_refresh", "CreateConfigOverlay", "Refresh subscription"]
+["subscription_stop", "CreateConfigOverlay", "Stop updates"]
+["subscription_stop_question", "CreateConfigOverlay", "Stop subscription updates?"]
 ["text_tls_profile_unknown", "Backend", "The TLS profile is not one TrustTunnel knows"]
 ["import_confirm", "Main", "Import"]
 ["import_add_copy", "Main", "Add copy"]
@@ -324,16 +331,9 @@ logs_no_picker
 qr_scan
 qr_hint
 qr_unavailable
-subscription_title
-subscription_url
-subscription_fetch
 subscription_failed
 subscription_updating
 subscription_updated
-subscription_refresh
-subscription_stop
-subscription_stop_question
-subscription_host_changed
 subscription_review
 
 ## Logs and Settings: a log that cannot be read to copy, and a link with no browser to open it
