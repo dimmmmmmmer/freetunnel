@@ -398,7 +398,7 @@ setting is under the kill switch in Settings.
 
 Both switches under **Settings → Security** are off by default. You can change them while connected.
 
-- **DNS always through VPN** sends DNS lookups handled by FreeTunnel to the VPN resolver, including lookups for bypassed sites. It cannot change a browser’s own encrypted DNS or a resolver outside the tunnel.
+- **DNS always through VPN** sends DNS lookups handled by FreeTunnel to the VPN resolver, including lookups for bypassed sites. New connections on TCP or UDP port 853 (DNS over TLS or QUIC) also use the VPN, keeping the resolver chosen by the app. Explicit app rules take priority for these connections. DNS over HTTPS follows the same rules as other HTTPS traffic. The setting applies only to traffic that reaches FreeTunnel.
 - **Look up my IP through VPN for calls** sends new UDP address-discovery requests (STUN) over the VPN. During endpoint recovery these requests can fail until the tunnel returns. Apps explicitly set to bypass keep their route. Audio and video follow your usual split-tunnelling rules. Fully disconnecting FreeTunnel ends this protection.
 
 ## Global hotkeys

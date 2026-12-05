@@ -24,7 +24,8 @@
     "vendor/trusttunnel/22-stun-policy.patch",
     "vendor/trusttunnel/23-private-tun-address.patch",
     "vendor/trusttunnel/24-dns-through-vpn.patch",
-    "vendor/trusttunnel/25-android-privacy-routing.patch"
+    "vendor/trusttunnel/25-android-privacy-routing.patch",
+    "vendor/trusttunnel/26-encrypted-dns-through-vpn.patch"
   ],
   "abis": [
     "arm64-v8a",

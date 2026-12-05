@@ -1,0 +1,71 @@
+diff --git a/core/src/tunnel.cpp b/core/src/tunnel.cpp
+index 645e854..8b1f073 100644
+--- a/core/src/tunnel.cpp
++++ b/core/src/tunnel.cpp
+@@ -456,6 +456,9 @@ static bool is_stun_address_discovery(U8View data) {
+     return true;
+ }
+ 
++// DNS over TLS (TCP, RFC 7858) and DNS over QUIC (UDP, RFC 9250).
++static constexpr uint16_t ENCRYPTED_DNS_PORT = 853;
++
+ static bool is_domain_scannable_port(const Tunnel *self, uint16_t port) {
+     return self->vpn->exclusions_scannable_ports.contains(port);
+ }
+@@ -1122,6 +1125,11 @@ std::optional<VpnConnectAction> Tunnel::finalize_connect_action(ConnectRequestRe
+         conn->action = request_result.action;
+         conn->flags.set(CONNF_ROUTED_BY_APP,
+                 request_result.action.has_value() && request_result.action.value() != VPN_CA_DEFAULT);
++    } else if (this->vpn->dns_through_vpn && conn->addr.dstport() == ENCRYPTED_DNS_PORT) {
++        // Route the encrypted flow before considering the resolver's IP or domain rules.
++        // Explicit application decisions above still win. HTTPS on 443 keeps its normal route.
++        log_conn(this, conn, dbg, "Encrypted DNS port, routing through the VPN");
++        conn->action = VPN_CA_FORCE_REDIRECT;
+     } else if (const SocketAddress *dst = std::get_if<SocketAddress>(&conn->addr.dst); dst != nullptr) {
+         DomainFilterMatchResult filter_result = filter->match_tag(
+                 conn->make_tag(), is_domain_scannable_port(this, dst->port()), /*use_cached_domain=*/false);
+diff --git a/core/test/test_dns_routing.cpp b/core/test/test_dns_routing.cpp
+index c888963..b5361ff 100644
+--- a/core/test/test_dns_routing.cpp
++++ b/core/test/test_dns_routing.cpp
+@@ -1593,6 +1593,40 @@ TEST_P(FreeTunnelDnsThroughVpn, ResolvesEveryNameThroughTheVpn) {
+ INSTANTIATE_TEST_SUITE_P(FreeTunnel, FreeTunnelDnsThroughVpn,
+         testing::Combine(testing::Values(VPN_MODE_GENERAL, VPN_MODE_SELECTIVE), testing::Bool(), testing::Bool(), testing::Bool()));
+ 
++class FreeTunnelEncryptedDnsThroughVpn : public DnsRoutingBase,
++                                         public testing::WithParamInterface<std::tuple<VpnMode, int, bool>> {};
++
++TEST_P(FreeTunnelEncryptedDnsThroughVpn, GoesThroughTheVpn) {
++    const auto [mode, proto, through_vpn] = GetParam();
++    vpn.dns_through_vpn = through_vpn;
++    // The resolver's address is routed directly in either mode: excluded in general mode, unlisted in
++    // selective mode.
++    vpn.update_exclusions(mode, mode == VPN_MODE_GENERAL ? "192.0.2.53" : "vpn.example");
++    const TunnelAddress destination = SocketAddress("192.0.2.53:853");
++    for (auto app_action : {VPN_CA_DEFAULT, VPN_CA_FORCE_BYPASS, VPN_CA_REJECT}) {
++        const size_t vpn_connections = redirect_upstream->connections.size();
++        uint64_t id = vpn.listener_conn_id_generator.get();
++        ClientConnectRequest event = {id, proto, &src, &destination};
++        vpn.tunnel->listener_handler(client_listener, CLIENT_EVENT_CONNECT_REQUEST, &event);
++        const auto action =
++                vpn.tunnel->finalize_connect_action({.id = id, .action = app_action, .appname = "resolver"});
++        if (app_action != VPN_CA_DEFAULT) {
++            EXPECT_EQ(action, app_action);
++            continue;
++        }
++        EXPECT_EQ(through_vpn, action == VPN_CA_FORCE_REDIRECT) << magic_enum::enum_name(app_action);
++        if (through_vpn && proto == IPPROTO_TCP) {
++            vpn.tunnel->complete_connect_request(id, action);
++            run_event_loop_once();
++            EXPECT_EQ(vpn_connections + 1, redirect_upstream->connections.size());
++        }
++    }
++}
++
++INSTANTIATE_TEST_SUITE_P(FreeTunnel, FreeTunnelEncryptedDnsThroughVpn,
++        testing::Combine(testing::Values(VPN_MODE_GENERAL, VPN_MODE_SELECTIVE),
++                testing::Values(int(IPPROTO_TCP), int(IPPROTO_UDP)), testing::Bool()));
++
+ class FreeTunnelPendingDirectDns : public DnsRoutingBase, public testing::WithParamInterface<bool> {};
+ 
+ TEST_P(FreeTunnelPendingDirectDns, EndpointRecoveryPreservesPendingDirectQueryAndBlocksVpnQuery) {
