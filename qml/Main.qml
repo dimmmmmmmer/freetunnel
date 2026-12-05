@@ -957,8 +957,7 @@ Window {
         winQr.open()
     }
     // Above the page, below the resize grips, window controls and confirmations.
-    QrCodeDialog { id: winQr; objectName: "windowQr"; z: 50; theme: win.theme
-        safeTop: win.titlebarSafeTop
+    QrCodeDialog { id: winQr; objectName: "windowQr"; z: 50; theme: win.theme; shell: win
         escapeOwner: !winConfirm.visible }
 
     ConfirmDialog { id: winConfirm; objectName: "windowConfirm"; z: 2500; theme: win.theme

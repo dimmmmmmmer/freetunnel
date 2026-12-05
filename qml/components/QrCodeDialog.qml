@@ -13,7 +13,8 @@ import QtQuick.Window
 Item {
     id: qd
     required property var theme
-    required property int safeTop
+    required property var shell
+    readonly property int safeTop: shell.titlebarSafeTop
     // What the card says over the code: the config's name, quoted.
     property string title: ""
     // Modules a side, and the modules row by row, '1' dark (see QrMatrix.h).
