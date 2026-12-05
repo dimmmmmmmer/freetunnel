@@ -13,6 +13,7 @@ import QtQuick.Window
 Item {
     id: qd
     required property var theme
+    required property int safeTop
     // What the card says over the code: the config's name, quoted.
     property string title: ""
     // Modules a side, and the modules row by row, '1' dark (see QrMatrix.h).
@@ -47,24 +48,28 @@ Item {
 
     // Whole pixels a module, so that every module is the same size and its edges
     // are sharp: a scanner reads a blurred or uneven grid badly. As large as the
-    // window leaves room for, up to 8 px, including a compact code on a small window.
+    // window leaves room for, with the same title-bar and bottom insets as the editor.
     readonly property int quiet: 4
+    readonly property real cardRoom: height - safeTop - 12
+    readonly property real codeRoom: cardRoom - 24 - 2 * qrCol.spacing - qrHeader.height - qrHint.implicitHeight
     readonly property int modulePx: size <= 0 ? 0
-            : Math.max(1, Math.min(8, Math.floor(Math.min(qrCard.width - 28,
-                height - qrHeader.height - qrHint.implicitHeight - 72) / (size + 2 * quiet))))
+            : Math.max(1, Math.min(12, Math.floor(Math.min(qrCol.width, codeRoom) / (size + 2 * quiet))))
     readonly property int codePx: modulePx * (size + 2 * quiet)
 
     Rectangle { anchors.fill: parent; color: "#000000"; opacity: 0.45
-        MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: qd.close() } }
+        MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: qd.close()
+                    onWheel: function(wheel) { wheel.accepted = true } } }
     Rectangle {
         id: qrCard
         objectName: "qrCard"
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 24, 420)
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.max(qd.safeTop, Math.floor((parent.height - height) / 2))
+        // Allow three pixels per module even for the largest QR on a roomy window.
+        width: Math.min(parent.width - 28, Math.max(420, Math.min(qd.cardRoom, 584)))
         height: qrCol.implicitHeight + 24
-        radius: 12; color: theme.bg; border.color: theme.border; border.width: 1
+        radius: 14; color: theme.bg; border.color: theme.border; border.width: 1
         // A click on the card is not one on the dim behind it.
-        TapHandler {}
+        MouseArea { anchors.fill: parent }
         Column {
             id: qrCol; width: parent.width - 28; anchors.centerIn: parent; spacing: 12
             Item {
@@ -88,6 +93,7 @@ Item {
                     id: qrTitle; objectName: "qrTitle"
                     anchors.left: qrBack.right; anchors.leftMargin: 12; anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.Wrap
+                    textFormat: Text.PlainText; maximumLineCount: 2; elide: Text.ElideRight
                     text: qd.title; color: theme.text; font.pixelSize: 15; font.weight: Font.Medium
                 }
             }

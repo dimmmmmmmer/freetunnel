@@ -720,8 +720,9 @@ Window {
     // Not a binding: it has to still hold the old state when updateChanged runs.
     property string lastUpdateState: ""
     readonly property bool errorsGoToTray: !inView && trayActionWaiting
-    onInViewChanged: {
-        if (inView && toast.waiting) {
+    readonly property bool canShowToast: inView && !winQr.visible
+    onCanShowToastChanged: {
+        if (canShowToast && toast.waiting) {
             toast.waiting = false
             toastTimer.restart()
         }
@@ -744,7 +745,7 @@ Window {
             // Opaque: on Home a long one covers the speed tiles, which showed
             // through a toast that was not quite.
             opacity = 1
-            waiting = !win.inView
+            waiting = !win.canShowToast
             if (waiting)
                 toastTimer.stop()
             else
@@ -761,7 +762,7 @@ Window {
         width: Math.min(parent.width - 36, Math.max(80, Math.ceil(toastWrapped.contentWidth) + 24))
         height: Math.max(40, tmsg.contentHeight + 18)
         radius: 9; color: theme.surface; border.color: theme.border; border.width: 1
-        opacity: 0; visible: opacity > 0
+        opacity: 0; visible: opacity > 0 && !winQr.visible
         Text {
             id: tmsg; objectName: "toastText"; anchors.centerIn: parent; width: toast.width - 24
             text: toast.message; color: theme.text; font.pixelSize: 13
@@ -955,7 +956,9 @@ Window {
         winQr.modules = modules
         winQr.open()
     }
-    QrCodeDialog { id: winQr; objectName: "windowQr"; z: 2400; theme: win.theme
+    // Above the page, below the resize grips, window controls and confirmations.
+    QrCodeDialog { id: winQr; objectName: "windowQr"; z: 50; theme: win.theme
+        safeTop: win.titlebarSafeTop
         escapeOwner: !winConfirm.visible }
 
     ConfirmDialog { id: winConfirm; objectName: "windowConfirm"; z: 2500; theme: win.theme

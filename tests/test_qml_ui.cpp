@@ -4464,37 +4464,55 @@ void TestQmlUi::applicationSelectionsWaitForApplyAndSurviveFiltering()
 
 void TestQmlUi::qrDialogFitsAndClearsItsSecretOnClose()
 {
-    QQmlComponent component(&m_engine, QUrl(QStringLiteral("qrc:/components/QrCodeDialog.qml")));
+    QQmlComponent component(&m_engine, QUrl(QStringLiteral("qrc:/Main.qml")));
     QVERIFY2(component.isReady(), qPrintable(component.errorString()));
-    QObject *root = component.createWithInitialProperties({{"theme", QVariant::fromValue(static_cast<QObject *>(&m_theme))}});
-    QVERIFY(root);
-    QQuickWindow window;
-    auto *page = showInWindow(root, window, 400, 500);
+    std::unique_ptr<QObject> shell(component.create());
+    auto *win = qobject_cast<QQuickWindow *>(shell.get());
+    QVERIFY(win);
+    QQuickWindow &window = *win;
+    window.resize(400, 460);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto *page = window.findChild<QQuickItem *>(QStringLiteral("windowQr"));
     QVERIFY(page);
     QQuickItem opener(window.contentItem());
     opener.forceActiveFocus();
-    root->setProperty("title", QStringLiteral("A configuration"));
-    root->setProperty("size", 177);
-    root->setProperty("modules", QString(177 * 177, QLatin1Char('1')));
-    QVERIFY(QMetaObject::invokeMethod(root, "open"));
-    QCoreApplication::processEvents();
-    auto *card = root->findChild<QQuickItem *>(QStringLiteral("qrCard"));
-    auto *code = root->findChild<QQuickItem *>(QStringLiteral("qrCode"));
+    QVERIFY(QMetaObject::invokeMethod(win, "showQrCode",
+            Q_ARG(QVariant, QString(36, QLatin1Char('W'))),
+            Q_ARG(QVariant, 105), Q_ARG(QVariant, QString(105 * 105, QLatin1Char('1')))));
+    auto *card = page->findChild<QQuickItem *>(QStringLiteral("qrCard"));
+    auto *code = page->findChild<QQuickItem *>(QStringLiteral("qrCode"));
     QVERIFY(card && code);
-    QVERIFY(code->width() > 0 && code->width() <= card->width() - 28);
-    QVERIFY(card->height() <= page->height());
-    auto *back = root->findChild<QQuickItem *>(QStringLiteral("qrBack"));
+    // AppKit reports the controls after the window appears. Refit an open card.
+    win->setProperty("macControlsRect", QRectF(12, 18, 62, 18));
+    for (const QSize size : {QSize(400, 460), QSize(640, 740), QSize(400, 480)}) {
+        window.resize(size);
+        QTRY_COMPARE(page->height(), qreal(window.height()));
+        for (int modules : {105, 177}) {
+            page->setProperty("size", modules);
+            page->setProperty("modules", QString(modules * modules, QLatin1Char('1')));
+            QTest::qWait(30);
+            QVERIFY(card->y() >= win->property("titlebarSafeTop").toReal());
+            QVERIFY(card->y() + card->height() <= page->height() - 12);
+            QVERIFY(code->width() > 0 && code->width() <= card->width() - 28);
+        }
+    }
+    QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centreOf(code));
+    QVERIFY(page->isVisible());
+    auto *back = page->findChild<QQuickItem *>(QStringLiteral("qrBack"));
     QVERIFY(back);
     QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centreOf(back));
     QTRY_VERIFY(!page->isVisible());
     QCOMPARE(window.activeFocusItem(), &opener);
-    QCOMPARE(root->property("size").toInt(), 0);
-    QVERIFY(root->property("modules").toString().isEmpty());
-    QVERIFY(QMetaObject::invokeMethod(root, "open"));
+    QCOMPARE(page->property("size").toInt(), 0);
+    QVERIFY(page->property("modules").toString().isEmpty());
+    QVERIFY(QMetaObject::invokeMethod(page, "open"));
     QTest::keyClick(&window, Qt::Key_Escape);
     QTRY_VERIFY(!page->isVisible());
     QCOMPARE(window.activeFocusItem(), &opener);
-    delete root;
+    QVERIFY(QMetaObject::invokeMethod(page, "open"));
+    QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(9, 100));
+    QTRY_VERIFY(!page->isVisible());
 }
 
 void TestQmlUi::thePickerWaitsForTheScanWithoutFreezing()
