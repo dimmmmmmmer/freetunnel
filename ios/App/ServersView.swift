@@ -23,13 +23,15 @@ struct ServersView: View {
                     "server-add"
                 )
                 .popover(isPresented: $state.openAddMenu) { addMenu }
-                Button {
-                    Task { await state.pingServers() }
-                } label: {
-                    Image("ActionPing").resizable().scaledToFit().frame(width: 22, height: 22)
-                        .frame(width: 40, height: 32)
-                }.buttonStyle(.plain).disabled(state.pinging).accessibilityLabel("Check latency")
-            }.padding(.top, 8)
+                if !state.preferences.profiles.isEmpty {
+                    Button {
+                        Task { await state.pingServers() }
+                    } label: {
+                        Image("ActionPing").resizable().scaledToFit().frame(width: 22, height: 22)
+                            .frame(width: 40, height: 32)
+                    }.buttonStyle(.plain).disabled(state.pinging).accessibilityLabel("Check latency")
+                }
+            }.foregroundStyle(AppStyle.accent).padding(.top, 8)
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(state.preferences.profiles) { profile in serverRow(profile) }

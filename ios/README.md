@@ -1,7 +1,7 @@
 # FreeTunnel for iOS
 
 Native SwiftUI app and a separate Network Extension, targeting iOS 17+.
-Development branch: not released and not yet validated on a physical iPhone.
+The client is in development. Distribution awaits validation on a physical iPhone.
 
 The scope includes server management, batch link/file import and export,
 subscription refresh, manual domain/IP routing, preset/custom geo lists,
