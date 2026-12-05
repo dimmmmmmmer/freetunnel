@@ -12,37 +12,7 @@ struct ServersView: View {
     @State private var exporting = false
     @State private var exportName = "config"
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 16) {
-                Button {
-                    state.openAddMenu.toggle()
-                } label: {
-                    Image(systemName: "plus").font(.system(size: 21, weight: .light)).frame(
-                        width: 40, height: 32)
-                }.buttonStyle(.plain).accessibilityLabel("Add a config").accessibilityIdentifier(
-                    "server-add"
-                )
-                .popover(isPresented: $state.openAddMenu) { addMenu }
-                if !state.preferences.profiles.isEmpty {
-                    Button {
-                        Task { await state.pingServers() }
-                    } label: {
-                        Image("ActionPing").resizable().scaledToFit().frame(width: 22, height: 22)
-                            .frame(width: 40, height: 32)
-                    }.buttonStyle(.plain).disabled(state.pinging).accessibilityLabel("Check latency")
-                }
-            }.foregroundStyle(AppStyle.accent).padding(.top, 8)
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(state.preferences.profiles) { profile in serverRow(profile) }
-                    if state.preferences.profiles.isEmpty {
-                        Button("Add a config") { state.openAddMenu = true }.buttonStyle(.plain)
-                            .padding(
-                                .top, 20)
-                    }
-                }.padding(.horizontal, 18)
-            }
-        }.background(AppStyle.background)
+        serverList
             .task {
                 #if DEBUG
                     if state.isPreview
@@ -81,6 +51,41 @@ struct ServersView: View {
                 }
             }
     }
+
+    private var serverList: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 16) {
+                Button {
+                    state.openAddMenu.toggle()
+                } label: {
+                    Image(systemName: "plus").font(.system(size: 21, weight: .light)).frame(
+                        width: 40, height: 32)
+                }.buttonStyle(.plain).accessibilityLabel("Add a config").accessibilityIdentifier(
+                    "server-add"
+                )
+                .popover(isPresented: $state.openAddMenu) { addMenu }
+                if !state.preferences.profiles.isEmpty {
+                    Button {
+                        Task { await state.pingServers() }
+                    } label: {
+                        Image("ActionPing").resizable().scaledToFit().frame(width: 22, height: 22)
+                            .frame(width: 40, height: 32)
+                    }.buttonStyle(.plain).disabled(state.pinging).accessibilityLabel("Check latency")
+                }
+            }.foregroundStyle(AppStyle.accent).padding(.top, 8)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(state.preferences.profiles) { profile in serverRow(profile) }
+                    if state.preferences.profiles.isEmpty {
+                        Button("Add a config") { state.openAddMenu = true }.buttonStyle(.plain)
+                            .padding(
+                                .top, 20)
+                    }
+                }.padding(.horizontal, 18)
+            }
+        }.background(AppStyle.background)
+    }
+
     private var addMenu: some View {
         VStack(alignment: .leading, spacing: 0) {
             menuAction("Paste from clipboard") {

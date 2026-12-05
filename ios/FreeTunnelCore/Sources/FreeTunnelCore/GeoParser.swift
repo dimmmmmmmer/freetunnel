@@ -37,13 +37,12 @@ public enum GeoParser {
         else { return nil }
         guard let host = URL(string: "https://" + text)?.host, !host.isEmpty else { return nil }
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)
-        guard
-            labels.allSatisfy({ label in
-                !label.isEmpty && label.count <= 63 && label.first != "-" && label.last != "-"
-                    && label.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
-            })
-        else { return nil }
+        guard host.utf8.count <= 253, labels.allSatisfy(isDomainLabel) else { return nil }
         return prefix + host
+    }
+    private static func isDomainLabel(_ label: Substring) -> Bool {
+        !label.isEmpty && label.count <= 63 && label.first != "-" && label.last != "-"
+            && label.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
     }
     public static func ip(_ raw: String) -> String? {
         let parts = raw.split(separator: "/", omittingEmptySubsequences: false)
