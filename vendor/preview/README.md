@@ -16,6 +16,12 @@ monitor constructor and serializes the candidate's monitor callbacks with
 session updates on the Qt owner thread. The Linux job builds FreeTunnel
 against the candidate and runs the core tests.
 
+Two upstream early-ACK tests assume the IPv6 route is already known. Their
+FreeTunnel fixtures use an empty domain list to exercise that contract. A
+separate test uses two hostnames on the same IPv6 address with a working
+direct uplink and an IPv4-only endpoint. IPv4 gets the existing 650 ms head
+start. After SNI arrives only the excluded hostname may use the direct link.
+
 ## When the next client tag arrives
 
 - Compare it to the preview commit before moving a production pin. Run the

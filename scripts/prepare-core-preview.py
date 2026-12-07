@@ -52,6 +52,7 @@ def main():
             series = [staging / path for path in manifest["patches"]]
             if args.platform == "ios":
                 series.append(counters)
+        series.append(PREVIEW / "ipv6-hostname-routing.patch")
         for patch in series:
             print(f"Applying {patch.name}", flush=True)
             apply_patch(tree, patch)
