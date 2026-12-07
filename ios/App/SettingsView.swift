@@ -4,6 +4,14 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject var state: AppState
+    private static let coreVersion: String = {
+        struct Pin: Decodable { let version: String }
+        guard let url = Bundle.main.url(forResource: "core-source", withExtension: "json"),
+            let data = try? Data(contentsOf: url),
+            let pin = try? JSONDecoder().decode(Pin.self, from: data)
+        else { return "—" }
+        return pin.version
+    }()
     private var routes: Binding<String> {
         Binding(
             get: { state.preferences.excludedRoutes.joined(separator: "\n") },
@@ -118,7 +126,7 @@ struct SettingsView: View {
                         destination: URL(string: "https://github.com/dimmmmmmmer/freetunnel")!)
                     Text("·")
                     Link(
-                        String(localized: "TrustTunnel core ") + "1.3.0",
+                        String(localized: "TrustTunnel core ") + Self.coreVersion,
                         destination: URL(
                             string: "https://github.com/TrustTunnel/TrustTunnelClient")!)
                 }.font(AppStyle.caption).foregroundStyle(AppStyle.faint).buttonStyle(.plain)
