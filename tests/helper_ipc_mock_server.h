@@ -38,6 +38,7 @@ public:
     bool waitForClientData(int timeoutMs = 3000);
     bool processAvailable();
     bool authed() const { return m_authed; }
+    qsizetype bufferedCommandBytes() const { return m_buf.size(); }
     QString lastCmd() const { return m_lastCmd; }
     // The last WHOLE message received for a given command, empty if that command
     // has not arrived yet. lastCmd() alone only ever proved that a name went past

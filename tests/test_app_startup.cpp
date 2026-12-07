@@ -487,6 +487,14 @@ void TestAppStartup::guiWiringBuildsTheAppInAKnownOrder()
     // does not exist.
     QSKIP("the macOS window setup needs a real window server, not offscreen");
 #else
+    // Startup brands the process as FreeTunnel. Later tests must read the
+    // settings that initTestCase seeded, including its empty geo-list profile.
+    const QString organization = QCoreApplication::organizationName();
+    const QString application = QCoreApplication::applicationName();
+    const auto restoreNames = qScopeGuard([&] {
+        QCoreApplication::setOrganizationName(organization);
+        QCoreApplication::setApplicationName(application);
+    });
     // A name of our own. With the production one this drives the real
     // single-instance path against whatever is listening on the machine — a
     // FreeTunnel the developer is running, or a socket an earlier run of this very
@@ -752,8 +760,10 @@ void TestAppStartup::aForwardedLinkThatWouldDisconnectAsksInTheWindow()
                                               QStringLiteral("freetunnel://toggle"))));
     QTRY_COMPARE_WITH_TIMEOUT(asked.count(), 1, 10000);
     QTRY_VERIFY_WITH_TIMEOUT(!(window.windowStates() & Qt::WindowMinimized), 10000);
+    QCOMPARE(helper.countFor(QStringLiteral("disconnect")), 0);
+    QVERIFY2(helper.authed(), "the test helper lost its connection");
     QVERIFY2(backend.connected() && !backend.disconnecting(),
-             "a forwarded link turned the VPN off without asking");
+             "the VPN state changed while the forwarded link was awaiting confirmation");
     backend.prepareQuit();
 }
 
