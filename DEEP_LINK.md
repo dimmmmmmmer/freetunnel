@@ -214,13 +214,14 @@ A UTF-8 string of whole bytes in hex. The client derives its TLS client random
 from this key, and a server with an auth-key rule turns away a client that does
 not. TrustTunnel's core does this from version 1.3 on, so the desktop FreeTunnel
 that is built on it supports such a server. Older desktop versions refuse it.
-Android is built on the same core and still refuses a key: the app has no
-control that sets one.
+Android stores the imported key with the encrypted profile. iOS stores the
+profile in the Keychain. Both mobile clients include the key when sharing
+a configuration and preserve it when a subscription refresh omits the field.
 
 - An empty value means the server has no key, and the link imports as usual.
 - Any other value, if it is valid hex, is imported with the server. The key is a
-  secret: it goes to the OS credential store, like the password, and is never
-  written to the config file. It is not shown in the question before the import.
+  secret. On desktop it goes to the OS credential store alongside the password. The import
+  confirmation omits the key.
 - A value that is not whole bytes of hex fails the import as damaged ("malformed
   client_random_auth_key value"): the core would drop a key it cannot decode
   and connect without it, which the server turns away.

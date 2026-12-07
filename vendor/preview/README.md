@@ -14,7 +14,9 @@ counters around the upstream locking changes, and the verified BoringSSL
 recipe from NativeLibsCommon 8.2.2. The desktop adapter supports the stable
 monitor constructor and serializes the candidate's monitor callbacks with
 session updates on the Qt owner thread. The Linux job builds FreeTunnel
-against the candidate and runs the core tests.
+against the candidate and runs the core tests. It also checks the candidate's
+HTTP/2 tunnel to the RC by fetching 16 short responses during a 6 MiB transfer
+and verifying the received contents.
 
 Two upstream early-ACK tests assume the IPv6 route is already known. Their
 FreeTunnel fixtures use an empty domain list to exercise that contract. A
