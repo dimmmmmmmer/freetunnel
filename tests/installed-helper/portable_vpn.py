@@ -38,6 +38,15 @@ async def serve_probe(reader, writer, key):
         await writer.wait_closed()
 
 
+def connection_config(cert, address, password):
+    return ('vpn_mode = "general"\nkillswitch_enabled = false\n'
+            f'[endpoint]\nhostname = "vpn.invalid"\naddresses = ["{address}:29443"]\n'
+            f'username = "test"\npassword = "{password}"\nupstream_protocol = "http2"\nhas_ipv6 = false\n'
+            f'certificate = """{cert.read_text()}"""\n'
+            '[listener.tun]\nchange_system_dns = false\nmtu_size = 1500\n'
+            f'included_routes = ["{DEST[0]}/32"]\nexcluded_routes = []\n')
+
+
 def seed_profile(cert, address, password):
     base = Path.home() / ("Library/Preferences" if MAC else ".config") / "FreeTunnel/FreeTunnel"
     base.mkdir(parents=True, exist_ok=True)
@@ -45,12 +54,7 @@ def seed_profile(cert, address, password):
     assert not index.exists(), "Desktop probe requires an empty profile"
     profile = base / "probe.toml"
     profile.touch(mode=0o600, exist_ok=False)
-    profile.write_text('vpn_mode = "general"\nkillswitch_enabled = false\n'
-                       f'[endpoint]\nhostname = "vpn.invalid"\naddresses = ["{address}:29443"]\n'
-                       f'username = "test"\npassword = "{password}"\nupstream_protocol = "http2"\nhas_ipv6 = false\n'
-                       f'certificate = """{cert.read_text()}"""\n'
-                       '[listener.tun]\nchange_system_dns = false\nmtu_size = 1500\n'
-                       f'included_routes = ["{DEST[0]}/32"]\nexcluded_routes = []\n')
+    profile.write_text(connection_config(cert, address, password))
     index.write_text(json.dumps([str(profile)]))
 
 

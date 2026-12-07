@@ -54,7 +54,12 @@ def endpoint(socks_port=None, log_path="incoming-android-endpoint.log", address=
                                       'credentials_file = "credentials.toml"\n'
                                       '[listen_protocols.http2]\n' + forward)
         with Path(log_path).open("w") as log:
-            process = subprocess.Popen([str(executable), "vpn.toml", "hosts.toml", "-l", "debug"],  # nosec B603 - Verified private copy, fixed argv.
+            command = [str(executable), "vpn.toml", "hosts.toml", "-l", "debug"]
+            if sys.platform == "win32":
+                # Only the official Linux endpoint runs in WSL1. It shares the
+                # native Windows network stack with the Wintun client and fixture.
+                command = ["wsl.exe", "--cd", str(root), "--exec", "./trusttunnel_endpoint", *command[1:]]
+            process = subprocess.Popen(command,  # nosec B603 - Verified private copy, fixed argv.
                                        cwd=root, stdout=log, stderr=subprocess.STDOUT)
             try:
                 deadline = time.monotonic() + 10

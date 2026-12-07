@@ -1,0 +1,115 @@
+"""Connect through the real FreeTunnel helper on a disposable CI runner."""
+import asyncio
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).parent / "installed-helper"))
+from portable_vpn import DEST, connection_config, endpoint, serve_probe
+
+
+async def helper_connection(exe, token_file, port):
+    argv = [str(exe), "--helper", "--port", str(port), "--token-file", str(token_file)]
+    if os.name != "nt":
+        argv = ["sudo", "-n", *argv]
+    proc = await asyncio.create_subprocess_exec(*argv)
+    try:
+        async with asyncio.timeout(25):
+            while proc.returncode is None:
+                try:
+                    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+                    return proc, reader, writer
+                except OSError:
+                    await asyncio.sleep(.2)
+            raise RuntimeError(f"Helper exited with {proc.returncode}")
+    except BaseException:
+        if proc.returncode is None:
+            proc.terminate()
+            await proc.wait()
+        raise
+
+
+def send(writer, **message):
+    writer.write(json.dumps(message).encode() + b"\n")
+
+
+async def event(reader, kind, state=None):
+    async with asyncio.timeout(90):
+        while line := await reader.readline():
+            message = json.loads(line)
+            if message["ev"] == "error":
+                raise RuntimeError(message["msg"])
+            if message["ev"] == "state":
+                print("Helper:", message["state"], flush=True)
+            if message["ev"] == kind and (state is None or message.get("state") == state):
+                return message
+    raise RuntimeError("Helper closed the connection")
+
+
+async def run_session(exe, token_file, config, key):
+    token = token_file.read_text().encode()
+    with socket.socket() as reserve:
+        reserve.bind(("127.0.0.1", 0))
+        port = reserve.getsockname()[1]
+    proc, reader, writer = await helper_connection(exe, token_file, port)
+    try:
+        nonce = secrets.token_hex(16)
+        send(writer, cmd="hello", nonce=nonce)
+        challenge = await event(reader, "challenge")
+        proof = hmac.new(token, ("helper:" + nonce).encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(challenge["proof"], proof):
+            raise RuntimeError("Invalid helper proof")
+        send(writer, cmd="auth", proof=hmac.new(token, ("gui:" + challenge["nonce"]).encode(), hashlib.sha256).hexdigest())
+        await event(reader, "ready")
+        send(writer, cmd="connect", configToml=config, requestId="1", stagedRouting=True, domains=[], selective=False, rules=[], loggingEnabled=False)
+        await event(reader, "state", "Connected")
+        # No proxy. This address exists only behind the endpoint's test forwarder.
+        async with asyncio.timeout(20):
+            stream, peer = await asyncio.open_connection(*DEST)
+            try:
+                challenge = secrets.token_bytes(32)
+                peer.write(challenge)
+                await peer.drain()
+                if not hmac.compare_digest(await stream.readexactly(32), hmac.digest(key, challenge, "sha256")):
+                    raise RuntimeError("Incorrect tunnel response")
+            finally:
+                peer.close()
+                await peer.wait_closed()
+        send(writer, cmd="disconnect")
+        await event(reader, "state", "Disconnected")
+    finally:
+        writer.close()
+        await writer.wait_closed()
+        await asyncio.wait_for(proc.wait(), 20)
+    if proc.returncode:
+        raise RuntimeError(f"Helper exited with {proc.returncode}")
+    print("PASS authenticated TCP round trip through the native TUN and clean disconnect", flush=True)
+
+
+async def main():
+    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+        raise SystemExit("Run on a disposable GitHub-hosted runner")
+    exe = Path(sys.argv[1]).resolve(strict=True)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as uplink:
+        uplink.connect(("192.0.2.1", 9))
+        address = uplink.getsockname()[0]
+    key = secrets.token_bytes(32)
+    password = secrets.token_hex(24)
+    server = await asyncio.start_server(lambda r, w: serve_probe(r, w, key), "127.0.0.1", 0)
+    async with server:
+        with tempfile.TemporaryDirectory() as work:
+            token = Path(work) / ".fthelper-preview"
+            token.touch(mode=0o600)
+            token.write_text(secrets.token_hex(16))
+            with endpoint(server.sockets[0].getsockname()[1], "preview-endpoint.log", address, password) as cert:
+                await run_session(exe, token, connection_config(cert, address, password), key)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
