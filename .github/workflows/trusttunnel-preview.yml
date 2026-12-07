@@ -99,7 +99,7 @@ jobs:
 
   ios-config:
     name: iOS import, subscriptions and routing
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 10
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
