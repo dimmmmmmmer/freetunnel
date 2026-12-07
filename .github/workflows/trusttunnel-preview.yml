@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/trusttunnel-preview.yml'
       - 'vendor/**'
+      - 'src/vpn/**'
+      - 'include/vpn/**'
       - 'android/core-source.json'
       - 'ios/patches/**'
       - 'scripts/prepare-core-preview.py'
@@ -21,6 +23,7 @@ jobs:
     timeout-minutes: 90
     env:
       CONAN_VER: '2.31.1'
+      QT_VER: '6.9.3'
       CC: clang-18
       CXX: clang++-18
     steps:
@@ -35,10 +38,11 @@ jobs:
           for platform in desktop android ios; do
             python3 scripts/prepare-core-preview.py "$platform" upstream "$RUNNER_TEMP/$platform"
           done
+      - uses: ./.github/actions/qt
       - name: Bootstrap native dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y clang-18 ninja-build libbsd-dev
+          sudo apt-get install -y clang-18 ninja-build libbsd-dev libsecret-1-dev libxcb1-dev libgl1-mesa-dev libxkbcommon-dev
           python3 -m venv "$RUNNER_TEMP/tools"
           source "$RUNNER_TEMP/tools/bin/activate"
           echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
@@ -52,11 +56,13 @@ jobs:
           cd "$RUNNER_TEMP/desktop"
           RUSTUP_TOOLCHAIN="$(rustup show active-toolchain | cut -d ' ' -f 1)"
           export RUSTUP_TOOLCHAIN
+          ln -s "$GITHUB_WORKSPACE" FreeTunnel
+          echo 'add_subdirectory(FreeTunnel)' >> CMakeLists.txt
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
-            -DIPV6_UNAVAILABLE=ON -DCMAKE_EXE_LINKER_FLAGS=-Wl,--copy-dt-needed-entries
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DIPV6_UNAVAILABLE=ON -DCMAKE_EXE_LINKER_FLAGS=-Wl,--copy-dt-needed-entries
           targets=(test_tunnel test_domain_extractor_split test_http3_upstream_handoff test_upstream_multiplexer test_vpn_manager_fsm test_dns_routing)
-          cmake --build build --parallel 3 --target vpnlibs_trusttunnel "${targets[@]}"
+          cmake --build build --parallel 3 --target FreeTunnel "${targets[@]}"
           for target in "${targets[@]}"; do
             "build/core/$target"
           done

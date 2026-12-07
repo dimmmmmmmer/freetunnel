@@ -115,6 +115,7 @@ private slots:
 
     void cleanup()
     {
+        qunsetenv("FT_TEST_MONITOR_OFFLINE");
         mockcore::Controller::instance().blockEndpointPreparation(false);
         mockcore::Controller::instance().releaseConnect(); // unstick any blocked connect
         QPointer<QtTrustTunnelClient> guard(m_client);
@@ -169,6 +170,7 @@ private slots:
     void loggingOffFromTheFirstSessionWritesNowhere();
     void theCoreStartsOnTheAdapterItCallsActive();
     void aSessionFollowsTheNetworkToAnotherAdapter();
+    void startupMonitorEventReachesAdoptedClient();
     void uplinkLossIsReportedAndSoIsItsReturn();
     void uplinkBlipIsNotAMove();
     void uplinkMoveGoesAheadWhenItsDnsCannotBeRead();
@@ -1528,6 +1530,16 @@ void TestQtTrustTunnelClient::theCoreStartsOnTheAdapterItCallsActive()
     beginConnect();
     QTRY_VERIFY(ctl.connectCallCount() >= 1);
     QCOMPARE(mockcore::Controller::outboundInterface(), 4242u);
+}
+
+void TestQtTrustTunnelClient::startupMonitorEventReachesAdoptedClient()
+{
+    auto &ctl = mockcore::Controller::instance();
+    qputenv("FT_TEST_MONITOR_OFFLINE", "1");
+    beginConnect();
+    QTRY_VERIFY(ctl.connectCallCount() > 0);
+    QTRY_COMPARE(ctl.networkChanges(ctl.lastClientId()).size(), std::size_t{1});
+    QCOMPARE(ctl.networkChanges(ctl.lastClientId()).front().state, ag::VPN_NS_NOT_CONNECTED);
 }
 
 // The cable the session started on is unplugged and Wi-Fi is up. On Windows the

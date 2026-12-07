@@ -13,7 +13,7 @@ PREVIEW = ROOT / "vendor/preview"
 
 def apply_patch(checkout, patch):
     with patch.open("rb") as source:
-        subprocess.run(["patch", "-p1", "--batch", "--forward", "--fuzz=0"],
+        subprocess.run(["patch", "-p1", "--no-backup-if-mismatch", "--batch", "--forward", "--fuzz=0"],
                        cwd=checkout, stdin=source, check=True)
 
 

@@ -280,6 +280,8 @@ private:
 
     std::unique_ptr<ag::TrustTunnelClient> m_client;
     std::unique_ptr<ag::AutoNetworkMonitor> m_networkMonitor;
+    // Latest monitor event received while the worker still owns this session.
+    std::optional<ag::VpnNetworkState> m_pendingNetworkState;
     // What m_client routes by: what it was built with, then every live update.
     // Read only while m_client is set, and set whenever it is adopted.
     Routing m_sessionRouting;

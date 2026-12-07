@@ -11,7 +11,10 @@ To prepare a candidate from a local upstream clone containing that commit, run
 The destination must be new. Use `android` or `ios` for the corresponding
 patch series. The overlay includes the migration error path, Apple packet
 counters around the upstream locking changes, and the verified BoringSSL
-recipe from NativeLibsCommon 8.2.2.
+recipe from NativeLibsCommon 8.2.2. The desktop adapter supports the stable
+monitor constructor and serializes the candidate's monitor callbacks with
+session updates on the Qt owner thread. The Linux job builds FreeTunnel
+against the candidate and runs the core tests.
 
 ## When the next client tag arrives
 

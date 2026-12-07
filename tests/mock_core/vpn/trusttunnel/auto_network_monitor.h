@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdlib>
+#include <functional>
 #include <string>
 #include <utility>
 
@@ -10,15 +11,10 @@
 
 namespace ag {
 
-class TrustTunnelClient;
-
 class AutoNetworkMonitor {
 public:
-    // explicit, and takes bound_if BY VALUE — same as the real core. A mock that
-    // is more permissive than the thing it stands in for lets code compile here
-    // and fail the real build; that already cost one red CI run.
-    explicit AutoNetworkMonitor(TrustTunnelClient *, std::string boundIf)
-        : m_boundIf(std::move(boundIf))
+    explicit AutoNetworkMonitor(std::function<void(VpnNetworkState)> notify, std::string boundIf)
+        : m_notify(std::move(notify)), m_boundIf(std::move(boundIf))
     {
     }
 
@@ -33,11 +29,14 @@ public:
                 : static_cast<uint32_t>(std::strtoul(m_boundIf.c_str(), nullptr, 10));
         if (idx != 0)
             vpn_network_manager_set_outbound_interface(idx);
+        if (std::getenv("FT_TEST_MONITOR_OFFLINE"))
+            m_notify(VPN_NS_NOT_CONNECTED);
         return true;
     }
     void stop() {}
 
 private:
+    std::function<void(VpnNetworkState)> m_notify;
     std::string m_boundIf;
 };
 
