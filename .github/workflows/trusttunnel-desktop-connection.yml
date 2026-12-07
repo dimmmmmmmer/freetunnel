@@ -34,8 +34,6 @@ jobs:
       run:
         shell: bash
     steps:
-      - if: runner.os == 'Windows'
-        run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -44,6 +42,16 @@ jobs:
         with:
           arch: x64
       - uses: ./.github/actions/qt
+      - name: Prepare Windows sources and assembler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Restore the normal Windows Qt SDK before switching patch inputs to LF.
+          git config --global core.autocrlf false
+          git checkout-index --force --all
+          choco install nasm --version 3.2.0 --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "$env:ProgramFiles\NASM" >> $env:GITHUB_PATH
       - name: Prepare candidate client
         run: |
           git init -q upstream
