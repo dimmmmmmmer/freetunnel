@@ -45,14 +45,14 @@ jobs:
       - name: Verify the official endpoint before building
         env:
           GH_TOKEN: ${{ github.token }}
-          PLATFORM: ${{ matrix.endpoint }}
-          DIGEST: ${{ matrix.digest }}
+          FT_ENDPOINT_PLATFORM: ${{ matrix.endpoint }}
+          FT_ENDPOINT_DIGEST: ${{ matrix.digest }}
         run: |
-          name="trusttunnel-v1.3.1-$PLATFORM"
+          name="trusttunnel-v1.3.1-$FT_ENDPOINT_PLATFORM"
           gh release download v1.3.1 -R TrustTunnel/TrustTunnel -p "$name.tar.gz"
-          python -c 'import hashlib, os, sys; assert hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest() == os.environ["DIGEST"]' "$name.tar.gz"
-          tar -xf "$name.tar.gz"
-          INCOMING_ENDPOINT_BIN="$(python -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve())' "$name/trusttunnel_endpoint")"
+          python -c 'import hashlib, os, sys; assert hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest() == os.environ["FT_ENDPOINT_DIGEST"]' "$name.tar.gz"
+          tar -xf "$name.tar.gz" "$name/trusttunnel_endpoint"
+          INCOMING_ENDPOINT_BIN="$(python -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve())' "$name/trusttunnel_endpoint" | tr -d '\r')"
           echo "INCOMING_ENDPOINT_BIN=$INCOMING_ENDPOINT_BIN" >> "$GITHUB_ENV"
       - name: Prepare Windows sources and assembler
         if: runner.os == 'Windows'
@@ -116,7 +116,7 @@ jobs:
             macOS) args+=(-DCMAKE_OSX_ARCHITECTURES=arm64) ;;
             Linux) args+=("-DCMAKE_EXE_LINKER_FLAGS=-Wl,--copy-dt-needed-entries") ;;
           esac
-          tree=$(python -c 'from pathlib import Path; print(Path("candidate").resolve().as_posix())')
+          tree=$(python -c 'from pathlib import Path; print(Path("candidate").resolve().as_posix())' | tr -d '\r')
           cmake -S candidate -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DIPV6_UNAVAILABLE=ON \
             -DTT_CLIENT_VERSION="0.0.0-preview.$(git -C candidate rev-parse --short=12 HEAD)" \
             -DTRUSTTUNNEL_REPO_ROOT="$tree" -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" "${args[@]}"
