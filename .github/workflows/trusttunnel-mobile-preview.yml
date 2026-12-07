@@ -1,0 +1,107 @@
+name: TrustTunnel mobile preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/prepare-trusttunnel-update]
+    paths:
+      - '.github/workflows/trusttunnel-mobile-preview.yml'
+      - 'scripts/prepare-mobile-preview.sh'
+      - 'vendor/preview/**'
+      - 'vendor/trusttunnel/*.patch'
+      - 'android/**'
+      - 'ios/**'
+      - 'scripts/build-trusttunnel-android.sh'
+      - 'scripts/export-patched-boringssl.sh'
+permissions:
+  contents: read
+
+env:
+  CONAN_VER: '2.31.1'
+
+jobs:
+  android:
+    name: Android APK with all four native ABIs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash scripts/prepare-mobile-preview.sh "$RUNNER_TEMP/preview"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          cache-provider: basic
+          cache-read-only: true
+      - name: Install Android toolchains
+        run: |
+          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -delete
+          sudo apt-get update -qq
+          sudo apt-get install -y clang-18 ninja-build pkg-config autoconf automake libtool
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install "conan==${CONAN_VER}"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865" "platforms;android-37.0" "build-tools;36.0.0"
+          rustup toolchain install 1.95 --profile minimal
+          cargo +1.95 install cargo-ndk --version 4.1.2 --locked
+      - name: Build candidate AAR and the app
+        run: |
+          cd "$RUNNER_TEMP/preview"
+          bash scripts/build-trusttunnel-android.sh
+          ./android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest --max-workers=3 --no-daemon
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: android-preview-apk
+          path: |
+            ${{ runner.temp }}/preview/android/app/build/outputs/apk/debug/*.apk
+            ${{ runner.temp }}/preview/android/app/libs/*-preview.*.json
+          if-no-files-found: error
+          retention-days: 7
+
+  ios:
+    name: iPhone and simulator apps with Packet Tunnel extension
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash scripts/prepare-mobile-preview.sh "$RUNNER_TEMP/preview"
+      - name: Install Apple build tools
+        run: |
+          brew install xcodegen ninja
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install "conan==${CONAN_VER}" pyyaml==6.0.3
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.conan2
+          key: ios-preview-deps-${{ hashFiles('vendor/preview/**') }}
+          restore-keys: ios-core-${{ runner.os }}-
+      - name: Build and link the candidate framework on both SDKs
+        run: |
+          cd "$RUNNER_TEMP/preview"
+          bash ios/scripts/build-core.sh
+          xcodegen generate --spec ios/project.yml
+          resolution=ios/FreeTunnel.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+          mkdir -p "$resolution"
+          cp ios/FreeTunnelCore/Package.resolved "$resolution"
+          for sdk in iphonesimulator iphoneos; do
+            xcodebuild -project ios/FreeTunnel.xcodeproj -scheme FreeTunnel -sdk "$sdk" -configuration Release \
+              -derivedDataPath "ios/build-$sdk" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
+            product="ios/build-$sdk/Build/Products/Release-$sdk/FreeTunnel.app"
+            test -f "$product/PlugIns/FreeTunnelTunnel.appex/FreeTunnelTunnel"
+            test -d "$product/Frameworks/VpnClientFramework.framework"
+            ditto -c -k --keepParent "$product" "$RUNNER_TEMP/FreeTunnel-$sdk.zip"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ios-preview-unsigned
+          path: ${{ runner.temp }}/FreeTunnel-*.zip
+          if-no-files-found: error
+          retention-days: 7

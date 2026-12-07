@@ -28,7 +28,7 @@ assert re.fullmatch(r'[0-9a-f]{40}', pin['commit'])
 assert pin['version'] == '1.3.0'
 assert pin['commit'] == Path('scripts/upstream_ref.txt').read_text().strip()
 gradle = Path('android/app/build.gradle').read_text()
-assert "def coreAar = 'trusttunnel-client-android-" + pin['version'] + ".aar'" in gradle
+assert "parse(rootProject.file('core-source.json')).version" in gradle
 assert pin['patches'] and all(Path(p).is_file() for p in pin['patches'])
 assert sorted(pin['abis']) == ['arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64']
 assert "apply from: rootProject.file('verify-core.gradle')" in gradle

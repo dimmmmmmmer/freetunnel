@@ -11,13 +11,12 @@ plugins {
 def appVersion = '1.3.3'
 def appVersionCode = appVersion.tokenize('.').collect { it as int }.with { it[0] * 10000 + it[1] * 100 + it[2] }
 
-// The TrustTunnel core the app is built on: one source-built AAR, checked against core-source.json and its build manifest. Its version
-// is read from that name (BuildConfig.CORE_VERSION), for the footer of Settings: "TrustTunnel core 1.3.0", as the desktop's
-// says which core it carries.
-def coreAar = 'trusttunnel-client-android-1.3.0.aar'
-def coreVersionMatch = coreAar =~ /^trusttunnel-client-android-(\d+(?:\.\d+)*)\.aar$/
-if (!coreVersionMatch.matches()) throw new GradleException("The core AAR's name must be trusttunnel-client-android-<version>.aar, not ${coreAar}")
-def coreVersion = coreVersionMatch.group(1)
+// The build manifest, the dependency and the Settings footer use the same source pin.
+def coreVersion = new groovy.json.JsonSlurper().parse(rootProject.file('core-source.json')).version
+if (!(coreVersion ==~ /[0-9]+(?:\.[0-9]+){2}(?:-preview\.[0-9a-f]{12})?/)) {
+    throw new GradleException("Invalid Android core version: ${coreVersion}")
+}
+def coreAar = "trusttunnel-client-android-${coreVersion}.aar"
 
 dependencies {
     implementation files("libs/${coreAar}")

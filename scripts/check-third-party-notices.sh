@@ -80,9 +80,8 @@ while IFS= read -r coordinate; do
   [ -n "$coordinate" ] || continue
   need "an Android dependency (android/app/build.gradle)" "$coordinate"
 done <<< "$coordinates"
-# (its name is the one line `def coreAar = '...'`, from which build.gradle also reads the core's version)
-need "the TrustTunnel AAR (android/app/build.gradle)" \
-  "$(sed -nE "s/^def coreAar = '([^']+\.aar)'.*/\1/p" android/app/build.gradle | head -n 1)"
+core_version="$(python3 -c 'import json; print(json.load(open("android/core-source.json"))["version"])')"
+need "the TrustTunnel AAR (android/core-source.json)" "trusttunnel-client-android-${core_version}.aar"
 
 if [ "$fail" -ne 0 ]; then
   echo "third-party-notices: update $notices (and licenses/) for the change" >&2
