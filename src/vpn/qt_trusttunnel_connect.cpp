@@ -356,6 +356,7 @@ QtTrustTunnelClient::AttemptPtr QtTrustTunnelClient::prepareAttempt(quint64 atte
     // adopting the tail only on success discarded them.
     startCoreLogTail();
     ctx->callbacks = makeCallbacks(m_guard);
+    m_connectedBeforeAdoption = false;
     m_firstConnectFailuresSaid.clear(); // a new session has said nothing yet
     // The previous session goes with the attempt: retiring it blocks, and the
     // worker is where blocking belongs.
@@ -508,6 +509,10 @@ void QtTrustTunnelClient::adoptAttempt(const AttemptPtr &ctx)
         // over here or not at all.
         m_sessionRouting = ctx->routing;
         applyRoutingToSession();
+        if (m_connectedBeforeAdoption) {
+            m_connectedBeforeAdoption = false;
+            handleCoreConnected();
+        }
         break;
     case ConnectAttempt::Outcome::Retry:
         scheduleReconnect(ctx->error);
