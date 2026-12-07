@@ -146,15 +146,10 @@ void TestHelperIpcFuzz::oversizedLinesCloseConnection()
     QTcpSocket client;
     QVERIFY(authenticateClient(server, client, QStringLiteral("fuzz-big")));
 
-    client.write(QByteArray(vpn_helper::kMaxIpcLineBytes + 1, 'x'));
+    client.write(QByteArray(vpn_helper::kMaxAuthedIpcLineBytes + 1, 'x'));
     client.flush();
     QVERIFY(server.waitForClientData(3000));
-    for (int i = 0; i < 300; ++i) {
-        if (client.state() == QAbstractSocket::UnconnectedState)
-            break;
-        QTest::qWait(10);
-    }
-    QCOMPARE(client.state(), QAbstractSocket::UnconnectedState);
+    QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::UnconnectedState, 10000);
 }
 
 QTEST_MAIN(TestHelperIpcFuzz)

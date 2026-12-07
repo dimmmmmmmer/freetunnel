@@ -134,24 +134,24 @@ void MockHelperServer::onReadyRead()
     if (!m_sock)
         return;
     m_buf += m_sock->readAll();
-    // Mirror the real server: drain complete lines first and cap the LINE, not
-    // the accumulated buffer. Capping the buffer killed legitimate pipelined
-    // bursts, and a mock with the old policy would keep passing after production
-    // was fixed.
-    int nl;
-    while ((nl = m_buf.indexOf('\n')) >= 0) {
-        const QByteArray line = m_buf.left(nl);
-        m_buf.remove(0, nl + 1);
-        const auto doc = QJsonDocument::fromJson(line);
-        if (!doc.isObject())
-            continue;
-        handle(doc.object());
-        if (!m_sock)
-            break;
-    }
-    if (m_sock && m_buf.size() > vpn_helper::kMaxIpcLineBytes) {
-        m_buf.clear();
-        m_sock->abort();
+    // The handshake caps the pending buffer. Once authenticated, each routing
+    // command gets the larger per-line allowance, even across several reads.
+    while (m_sock) {
+        const qsizetype newline = m_buf.indexOf('\n');
+        const qsizetype bytes = m_authed && newline >= 0 ? newline : m_buf.size();
+        const int limit = m_authed ? vpn_helper::kMaxAuthedIpcLineBytes
+                                   : vpn_helper::kMaxIpcLineBytes;
+        if (bytes > limit) {
+            m_buf.clear();
+            m_sock->abort();
+            return;
+        }
+        if (newline < 0)
+            return;
+        const auto doc = QJsonDocument::fromJson(m_buf.left(newline));
+        m_buf.remove(0, newline + 1);
+        if (doc.isObject())
+            handle(doc.object());
     }
 }
 

@@ -3,6 +3,7 @@
 
 #include <QEventLoop>
 #include <QHostAddress>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTcpSocket>
@@ -22,6 +23,7 @@ private slots:
     void rejectsSecondClientAfterAuth();
     void preAuthSquatterDoesNotBlock();
     void oversizedBufferClosesConnection();
+    void acceptsFragmentedRoutingAfterAuth();
     void connectDisconnectFlow();
     void pathOnlyConnectIsRefusedAsByTheRealHelper();
     void preAuthCommandsRejected();
@@ -155,6 +157,37 @@ void TestHelperIpc::oversizedBufferClosesConnection()
         QTest::qWait(10);
     }
     QCOMPARE(client.state(), QAbstractSocket::UnconnectedState);
+}
+
+void TestHelperIpc::acceptsFragmentedRoutingAfterAuth()
+{
+    const QString token = QStringLiteral("routing-token");
+    MockHelperServer server(token);
+    QVERIFY(server.listen());
+    QTcpSocket client;
+    client.connectToHost(QHostAddress::LocalHost, server.port());
+    QVERIFY(client.waitForConnected(3000));
+    server.acceptPending();
+    QVERIFY(mockHelperHandshake(server, client, token));
+
+    QJsonArray domains;
+    for (int i = 0; i < 25000; ++i)
+        domains.append(QStringLiteral("route%1.example.test").arg(i));
+    const QString command = QStringLiteral("setSplitRouting");
+    const QJsonObject routing{{"cmd", command}, {"domains", domains}, {"selective", false},
+                              {"rules", QJsonArray{}}};
+    const QByteArray frame = QJsonDocument(routing).toJson(QJsonDocument::Compact) + '\n';
+    const qsizetype first = vpn_helper::kMaxIpcLineBytes + 1;
+    QVERIFY(frame.size() > first);
+    QVERIFY(frame.size() < vpn_helper::kMaxAuthedIpcLineBytes);
+    QCOMPARE(client.write(frame.constData(), first), first);
+    // Wait until the helper has consumed the fragment before sending the newline.
+    QTRY_VERIFY(server.bufferedCommandBytes() == first || !server.authed());
+    QVERIFY2(server.authed(), "the mock dropped a valid authenticated routing update");
+    QCOMPARE(server.countFor(command), 0);
+    QCOMPARE(client.write(frame.mid(first)), frame.size() - first);
+    QTRY_COMPARE(server.countFor(command), 1);
+    QVERIFY(server.lastMessageFor(command) == routing);
 }
 
 void TestHelperIpc::connectDisconnectFlow()
