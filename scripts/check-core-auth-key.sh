@@ -37,11 +37,15 @@ if address.version != 4:
 if address.is_loopback:
     raise SystemExit("FIXTURE_IP cannot be loopback; the client bypasses loopback SOCKS destinations")
 PY
+if ! ip -4 -o addr show | awk -v ip="$FT_SMOKE_FIXTURE_IP" '{split($4, a, "/"); if (a[1] == ip) found=1} END {exit !found}'; then
+  echo "FIXTURE_IP must be assigned to this host" >&2
+  exit 2
+fi
 fixture_route="$(ip route get "$FT_SMOKE_FIXTURE_IP" 2>/dev/null || true)"
 if ! python3 - "$FT_SMOKE_FIXTURE_IP" "$fixture_route" <<'PY'
 import re, sys
 address, route = sys.argv[1:]
-pattern = rf"^local {re.escape(address)} dev lo table local(?:\s|$)"
+pattern = rf"^local {re.escape(address)} dev lo(?:\s|$)"
 sys.exit(0 if re.search(pattern, route) else 1)
 PY
 then

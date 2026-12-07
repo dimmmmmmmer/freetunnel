@@ -277,8 +277,8 @@ class RoutingConfigTest {
     }
     private fun withEndpointKey(line: String) = source.replace("has_ipv6 = false", "has_ipv6 = false\n$line")
 
-    @Test fun anEmptyOrMissingAuthKeyIsImportedAsWritten() {
-        for (text in listOf(source, withEndpointKey("client_random_auth_key = \"\""))) {
+    @Test fun anAuthKeyIsImportedAsWritten() {
+        for (text in listOf(source, withEndpointKey("client_random_auth_key = \"\""), withEndpointKey("client_random_auth_key = \"AAbb\""))) {
             val imported = RoutingConfig.cleanImport(text)
             assertEquals(text, imported.toml)
             assertFalse(imported.subscriptionNotKept)
@@ -298,26 +298,26 @@ class RoutingConfigTest {
         }
         assertEquals(R.string.text_tls_profile_unknown, refused.messageResource)
     }
-    @Test fun aRealAuthKeyIsRefusedWithItsOwnMessage() {
+    @Test fun anInvalidAuthKeyIsRefusedWithItsOwnMessage() {
         // Only the empty string is no key. TrustTunnel's client reads the key as a
         // string, untrimmed, so a blank one or one of another type is not read as none.
-        for (value in listOf("\"aabbccdd\"", "\" \"", "'00'", "5", "[\"aa\"]")) {
+        for (value in listOf("\"aabbccdg\"", "\" \"", "'0'", "5", "[\"aa\"]")) {
             val refused = assertThrows(RoutingConfig.ImportRefused::class.java) {
                 RoutingConfig.cleanImport(withEndpointKey("client_random_auth_key = $value"))
             }
-            assertEquals(R.string.text_this_server_needs_a_newer_trusttunnel_core, refused.messageResource)
-            assertFalse(refused.message!!.contains("aabbccdd"))
+            assertEquals(R.string.text_invalid_auth_key, refused.messageResource)
+            assertFalse(refused.message!!.contains("aabbccdg"))
         }
         // Refused before anything is dropped: the subscription changes nothing.
         assertThrows(RoutingConfig.ImportRefused::class.java) {
             RoutingConfig.cleanImport("subscription_url = \"https://a:b@vpn.example.com/s\"\n" +
-                withEndpointKey("client_random_auth_key = \"aabbccdd\""))
+                withEndpointKey("client_random_auth_key = \"aabbccdg\""))
         }
         // A dotted key at the top sets the same [endpoint] key.
         val dotted = assertThrows(RoutingConfig.ImportRefused::class.java) {
-            RoutingConfig.cleanImport("endpoint.hostname = \"vpn.example.com\"\nendpoint.client_random_auth_key = \"aabbccdd\"\n")
+            RoutingConfig.cleanImport("endpoint.hostname = \"vpn.example.com\"\nendpoint.client_random_auth_key = \"aabbccdg\"\n")
         }
-        assertEquals(R.string.text_this_server_needs_a_newer_trusttunnel_core, dotted.messageResource)
+        assertEquals(R.string.text_invalid_auth_key, dotted.messageResource)
     }
     @Test fun subscriptionAddressesAreDroppedBeforeSaving() {
         val url = "https://alice:s3cret@vpn.example.com/subscription"
@@ -457,11 +457,11 @@ class RoutingConfigTest {
             assertFalse(imported.certificateIgnored)
             assertFalse(imported.subscriptionNotKept)
         }
-        // A real auth key, then a missing server, are what is said first, as for a link.
+        // An invalid auth key, then a missing server, are what is said first, as for a link.
         val keyed = assertThrows(RoutingConfig.ImportRefused::class.java) {
-            RoutingConfig.cleanImport(withCertificate(key).replace("has_ipv6 = false", "has_ipv6 = false\nclient_random_auth_key = \"aa\""))
+            RoutingConfig.cleanImport(withCertificate(key).replace("has_ipv6 = false", "has_ipv6 = false\nclient_random_auth_key = \"az\""))
         }
-        assertEquals(R.string.text_this_server_needs_a_newer_trusttunnel_core, keyed.messageResource)
+        assertEquals(R.string.text_invalid_auth_key, keyed.messageResource)
         val onlySubscription = assertThrows(RoutingConfig.ImportRefused::class.java) {
             RoutingConfig.cleanImport(withCertificate(key, "\nsubscription_url = \"https://a:b@vpn.example.com/s\"")
                 .replace("hostname = \"vpn.example.com\"", "hostname = \"\""))
@@ -505,12 +505,12 @@ class RoutingConfigTest {
         // Without a subscription such a file is only incomplete, and validation says so.
         val incomplete = source.replace("hostname = \"vpn.example.com\"", "hostname = \"\"")
         assertEquals(incomplete, RoutingConfig.cleanImport(incomplete).toml)
-        // A real auth key is what is said first, as for a link.
+        // An invalid auth key is what is said first, as for a link.
         val both = assertThrows(RoutingConfig.ImportRefused::class.java) {
             RoutingConfig.cleanImport(source.replace("[listener.tun]", table)
-                .replace("hostname = \"vpn.example.com\"", "hostname = \"\"\nclient_random_auth_key = \"aa\""))
+                .replace("hostname = \"vpn.example.com\"", "hostname = \"\"\nclient_random_auth_key = \"az\""))
         }
-        assertEquals(R.string.text_this_server_needs_a_newer_trusttunnel_core, both.messageResource)
+        assertEquals(R.string.text_invalid_auth_key, both.messageResource)
     }
     @Test fun aSubscriptionSavedByAnEarlierVersionNeverReachesTheCore() {
         val url = "https://alice:s3cret@vpn.example.com/subscription"
@@ -610,8 +610,8 @@ class RoutingConfigTest {
     }
     @Test fun anEndpointExportIsRefusedForWhatItsLinkWouldBe() {
         for ((text, message) in listOf(
-            endpointExport().replace("client_random_auth_key = \"\"", "client_random_auth_key = \"aabbccdd\"") to
-                R.string.text_this_server_needs_a_newer_trusttunnel_core,
+            endpointExport().replace("client_random_auth_key = \"\"", "client_random_auth_key = \"zz\"") to
+                R.string.text_invalid_auth_key,
             endpointExport().replace("hostname = \"vpn.example.com\"", "hostname = \"\"") to
                 R.string.text_subscription_links_are_not_supported_yet,
             endpointExport("\"\"\"\n$key\"\"\"") to R.string.text_the_configuration_contains_an_invalid_certificate,

@@ -45,7 +45,7 @@ jobs:
           cd "$RUNNER_TEMP/desktop"
           pip install "conan==${CONAN_VER}" -r requirements.txt
           python3 scripts/bootstrap_conan_deps.py
-          bash "$GITHUB_WORKSPACE/scripts/export-patched-boringssl.sh" --preview
+          bash scripts/export-freetunnel-boringssl.sh
           conan profile detect
       - name: Build patched core and exercise both upstream and FreeTunnel regressions
         run: |
@@ -96,3 +96,15 @@ jobs:
           ref: 908ff1a0f2aeee5e73c0437cf3e7abd16e886065
           persist-credentials: false
       - run: cargo test --locked -p trusttunnel --test subscription -- --test-threads=1
+
+  ios-config:
+    name: iOS import, subscriptions and routing
+    runs-on: macos-15
+    timeout-minutes: 10
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: swift test --package-path ios/FreeTunnelCore

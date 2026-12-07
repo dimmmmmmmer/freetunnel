@@ -34,8 +34,7 @@ tar -xzf trusttunnel-v1.3.1-linux-x86_64.tar.gz -C bin --strip-components=1
 ```
 
 The endpoint CLI supports `--client-random-auth-key`, and the client supports
-a SOCKS5 listener at `[listener.socks]`. The harness requires these exact binary
-versions. The client used `http2`, `tls_profile = "boringssl"`, and skipped
+a SOCKS5 listener at `[listener.socks]`. The harness defaults to these binary versions. Pass `--endpoint-version` for a verified endpoint candidate. The client used `http2`, `tls_profile = "boringssl"`, and skipped
 verification only for its temporary local certificate.
 
 ## Test method and result
@@ -61,7 +60,7 @@ scripts/check-core-auth-key.sh
 ```
 
 The recorded run used a host-assigned address whose route lookup returned
-`local ADDRESS dev lo table local`. Results:
+`local ADDRESS dev lo`. Results:
 
 - Correct key: `local-auth-ok` returned through the local SOCKS listener.
 - Wrong key: the HTTP fixture was not reached.

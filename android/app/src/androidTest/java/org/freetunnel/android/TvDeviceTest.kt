@@ -3082,8 +3082,8 @@ class TvDeviceTest {
         onMain { method("refuseImport", Int::class.javaPrimitiveType).invoke(a, R.string.text_subscription_links_are_not_supported_yet) }
         assertEquals(listOf(context.getString(R.string.text_subscription_links_are_not_supported_yet)), toastTexts(a))
         assertNull("and no overlay is up", overlayTag(a, "confirm"))
-        onMain { method("refuseImport", Int::class.javaPrimitiveType).invoke(a, R.string.text_this_server_needs_a_newer_trusttunnel_core) }
-        assertEquals("a new one replaces the old", listOf(context.getString(R.string.text_this_server_needs_a_newer_trusttunnel_core)), toastTexts(a))
+        onMain { method("refuseImport", Int::class.javaPrimitiveType).invoke(a, R.string.text_invalid_auth_key) }
+        assertEquals("a new one replaces the old", listOf(context.getString(R.string.text_invalid_auth_key)), toastTexts(a))
     }
 
     // ---- Split: profiles, each config's profile, geo defaults (qml/pages/SplitPage.qml) ----

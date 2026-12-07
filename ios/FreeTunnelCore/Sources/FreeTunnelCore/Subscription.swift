@@ -48,14 +48,13 @@ public enum Subscription {
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
             let version = object["version"] as? NSNumber,
             CFGetTypeID(version) != CFBooleanGetTypeID(),
-            version.doubleValue == 1, object["skip_verification"] as? Bool != true,
-            (object["client_random_auth_key"] as? String ?? "").isEmpty
+            version.doubleValue == 1, object["skip_verification"] as? Bool != true
         else {
             throw ClientError.unsupportedFormat
         }
         let stringFields = [
             "hostname", "address", "username", "password", "name", "certificate", "custom_sni",
-            "client_random_prefix", "client_random_auth_key", "upstream_protocol"
+            "client_random_prefix", "client_random_auth_key", "upstream_protocol", "tls_profile"
         ]
         for key in stringFields {
             if let value = object[key], !(value is String) { throw ClientError.invalidConfig }
@@ -96,6 +95,16 @@ public enum Subscription {
         if let proto = object["upstream_protocol"] as? String {
             guard ["http2", "http3"].contains(proto) else { throw ClientError.invalidConfig }
             endpoint["upstream_protocol"] = proto
+        }
+        if let value = object["client_random_auth_key"] {
+            let key = try Configuration.authKey(value)
+            if key.isEmpty { endpoint.removeValue(forKey: "client_random_auth_key") }
+            else { endpoint["client_random_auth_key"] = key }
+        }
+        if let value = object["tls_profile"] as? String {
+            guard let profile = TlsProfiles.canonical(value) else { throw ClientError.invalidConfig }
+            if profile == TlsProfiles.defaultProfile { endpoint.removeValue(forKey: "tls_profile") }
+            else { endpoint["tls_profile"] = profile }
         }
         endpoint["custom_sni"] = object["custom_sni"] as? String ?? ""
         endpoint["certificate"] = try certificates(object["certificate"] as? String ?? "")

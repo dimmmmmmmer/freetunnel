@@ -41,6 +41,9 @@ def main():
         counters = staging / "ios/patches/packet-counters.patch"
         counters.parent.mkdir(parents=True)
         shutil.copyfile(ROOT / "ios/patches/packet-counters.patch", counters)
+        recipe = staging / "scripts/export-patched-boringssl.sh"
+        recipe.parent.mkdir()
+        shutil.copyfile(ROOT / "scripts/export-patched-boringssl.sh", recipe)
         apply_patch(staging, PREVIEW / "client-series.diff")
         if args.platform == "desktop":
             series = sorted(patches.glob("*.patch"))
@@ -52,6 +55,7 @@ def main():
         for patch in series:
             print(f"Applying {patch.name}", flush=True)
             apply_patch(tree, patch)
+        recipe.rename(tree / "scripts/export-freetunnel-boringssl.sh")
         tree.rename(destination)
 
 

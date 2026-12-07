@@ -88,3 +88,15 @@
 +     std::lock_guard lock(_native_client_mutex);
       _native_client->notify_sleep();
 - }
+--- a/scripts/export-patched-boringssl.sh
++++ b/scripts/export-patched-boringssl.sh
+@@ -28,7 +28,6 @@
+ set -euo pipefail
+ 
+-# NativeLibsCommon v8.2.1 — annotated tag v8.2.1 peeled to its commit
+-# (git ls-remote https://github.com/AdguardTeam/NativeLibsCommon 'v8.2.1^{}').
+-NLC_COMMIT="9d05accbe1f22764350fd5dcd6726244be0b2b96"
++# NativeLibsCommon v8.2.2 uses the same BoringSSL recipe digest.
++NLC_COMMIT="1d0934365eb9a15042312caa4dd6d2d690e1ba10"
+ # Digest of conan/recipes/boringssl at that commit (see recipe_digest below).
+ # Verified unchanged from NLC 8.2.0: the 8.2.1 update changes the TLS factory, not this recipe.

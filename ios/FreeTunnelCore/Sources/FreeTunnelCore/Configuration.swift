@@ -44,9 +44,13 @@ public struct Configuration {
                 throw ClientError.invalidConfig
             }
         }
-        if let key = server["client_random_auth_key"] as? String, !key.isEmpty {
-            throw ClientError.unsupportedFormat  // Stable core; do not silently omit an auth key.
-        }
+        if let key = server["client_random_auth_key"] { _ = try Self.authKey(key) }
+    }
+    static func authKey(_ value: Any) throws -> String {
+        guard let text = value as? String, text.utf8.count.isMultiple(of: 2),
+            text.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) })
+        else { throw ClientError.invalidConfig }
+        return text
     }
     private static func validAddress(_ text: String) -> Bool {
         guard !text.isEmpty, !text.contains(where: { $0.isWhitespace }),

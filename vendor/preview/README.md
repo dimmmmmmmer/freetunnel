@@ -1,0 +1,43 @@
+# TrustTunnel compatibility preview
+
+The workflow tests the client revision in `client-ref.txt`, the official endpoint
+`v1.3.2-rc.1` binary with the stable 1.3.0 CLI, and post-RC endpoint commit
+`908ff1a0f2aeee5e73c0437cf3e7abd16e886065`. The client revision is an
+unreleased commit. Production builds use `scripts/upstream_ref.txt` and
+`android/core-source.json`.
+
+To prepare a candidate from a local upstream clone containing that commit, run
+`python3 scripts/prepare-core-preview.py desktop /path/to/TrustTunnelClient /tmp/tt-desktop`.
+The destination must be new. Use `android` or `ios` for the corresponding
+patch series. The overlay includes the migration error path, Apple packet
+counters around the upstream locking changes, and the verified BoringSSL
+recipe from NativeLibsCommon 8.2.2.
+
+## When the next client tag arrives
+
+- Compare it to the preview commit before moving a production pin. Run the
+  migration, IPv6 early ACK, split TLS record, QUIC handoff and DNS routing
+  tests with the FreeTunnel patches. Check the Android and Apple SDK builds.
+- The HTTP/2 defaults change from eight sessions of five connections to three
+  sessions of eight. FreeTunnel inherits the defaults. Exercise concurrent
+  short requests and a long transfer together before changing any pool size.
+- FreeTunnel owns subscription consent, credential storage, refresh and local
+  routing preferences. Any future switch to the upstream subscription fetch
+  API must preserve those behaviours.
+- Follow the upstream core checklist in [CONTRIBUTING.md](../../CONTRIBUTING.md),
+  including recipe pins, notices, the public API and platform smoke tests.
+
+## Endpoint upgrade
+
+`v1.3.2-rc.1` exempts dedicated ping, speed-test, reverse-proxy and subscription
+hosts from `rules.toml`. Before upgrading a server, review its dedicated hosts.
+Move hosts requiring those rules to `main_hosts`, remove unused hosts or
+restrict access at the network layer. Clients still need valid subscription
+credentials. The RC supports `tls_profile` and `client_random_auth_key` in
+subscription responses.
+
+The post-RC endpoint includes the HTTP/2 flow-control crash fix, the h2
+security update and an HTTP/3 end-of-response fix under packet loss. Confirm
+all three in a tagged server release before recommending that version.
+See the [endpoint changelog](https://github.com/TrustTunnel/TrustTunnel/blob/908ff1a0f2aeee5e73c0437cf3e7abd16e886065/CHANGELOG.md)
+and [client changelog](https://github.com/TrustTunnel/TrustTunnelClient/blob/9ec0345f3bbb8a396be7c5040f6f458b57751c91/CHANGELOG.md).

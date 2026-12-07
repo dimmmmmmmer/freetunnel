@@ -17,15 +17,12 @@ import java.util.regex.Pattern;
 /**
  * Decodes TrustTunnel's version 0-2 QUIC-varint TLV share links, and reads the TOML
  * file a TrustTunnel endpoint exports by the same rules. It also writes a share link for
- * a config, as the desktop does (encodeDeepLink in src/core/DeepLink.cpp): version 1, no
- * subscription address and no auth key, so that older readers take it.
+ * a config using version 1 for ordinary profiles and version 2 when the server
+ * requires tag 0x0F. The subscription address is private to the importing app.
  */
 final class DeepLinkImport {
     private static final int MAX_LINK_CHARS = 131072;
     private static final int MAX_PAYLOAD_BYTES = 65536;
-    // TrustTunnel endpoint 1.3.0 writes version 2 into every link, even one without
-    // a version 2 field, so stopping at 1 refused all of them. This app never writes
-    // links; the desktop's share links stay at version 1, which older readers accept.
     static final long MAX_READ_VERSION = 2;
     // A subscription address is a short https URL. This and the rest of the rule
     // for one are the desktop's (DEEP_LINK.md, tag 0x0E), so that both apps refuse
@@ -38,9 +35,7 @@ final class DeepLinkImport {
         // other TOML file: after the file, or as pasted from the clipboard.
         final String name;
         final String toml;
-        // The link also named a subscription. Only its static settings are imported:
-        // this version cannot follow a subscription, and its address, which carries
-        // the VPN password, is not kept anywhere.
+        // A static import omits the subscription URL. SubscriptionData handles it separately.
         final boolean subscriptionNotKept;
         // The link's certificate held more than certificates, and only those were kept.
         final boolean certificateIgnored;
@@ -102,7 +97,6 @@ final class DeepLinkImport {
         if (bytes.length == 0 || bytes.length > MAX_PAYLOAD_BYTES) throw new ParseException(R.string.text_unsupported_link_size);
         if (declaredVersion(bytes) > MAX_READ_VERSION) throw new ParseException(R.string.text_unsupported_link_version);
         Fields fields = decode(bytes);
-        if (!fields.authKey.isEmpty()) throw new ParseException(R.string.text_this_server_needs_a_newer_trusttunnel_core);
         if (fields.subscriptionUrl == null) return null;
         Certificates.Kept certificate = Certificates.fromDer(fields.certificate);
         return new SubscriptionData.Offer(fields.subscriptionUrl, new SubscriptionData.Trust(
@@ -135,15 +129,12 @@ final class DeepLinkImport {
      * a link's unknown tags are, and a value of the wrong type counts as missing.
      */
     static Imported fromEndpointExport(TomlTable root) throws ParseException {
-        // As in any TOML file: the endpoint writes an empty key into every export,
-        // and only that is no key. Anything else is refused, blank or not a string,
-        // since no core would read it as none. The desktop is more lenient here: it
-        // trims the key and reads one that is not a string as none. The endpoint
-        // writes only an empty key or a hex one, so the two differ only on a file
-        // edited by hand, and Android keeps one rule for every TOML file it imports.
-        Object auth = root.get("client_random_auth_key");
-        if (auth != null && !"".equals(auth)) throw new ParseException(R.string.text_this_server_needs_a_newer_trusttunnel_core);
         Fields fields = new Fields();
+        Object auth = root.get("client_random_auth_key");
+        if (auth != null) {
+            if (!validAuthKey(auth)) throw new ParseException(R.string.text_invalid_auth_key);
+            fields.authKey = (String) auth;
+        }
         fields.hostname = string(root, "hostname");
         fields.addresses.addAll(strings(root, "addresses"));
         fields.customSni = string(root, "custom_sni");
@@ -173,10 +164,6 @@ final class DeepLinkImport {
     // auth key, then the server's own settings, then whether the certificate holds
     // any certificate. Damage to a link's certificate was refused while decoding.
     private static Imported finish(Fields fields, boolean subscription, boolean link) throws ParseException {
-        // An empty key is how a server without one is exported. A real key needs
-        // TrustTunnel 1.3: core 1.1.7 would ignore it, and the server would then
-        // refuse every connection without saying why.
-        if (!fields.authKey.isEmpty()) throw new ParseException(R.string.text_this_server_needs_a_newer_trusttunnel_core);
         String hostname = fields.hostname == null ? "" : clean(fields.hostname).trim();
         if (hostname.isEmpty() || fields.addresses.isEmpty()
                 || fields.username == null || fields.username.isEmpty()
@@ -288,6 +275,10 @@ final class DeepLinkImport {
         String name = TlsProfiles.fromByte(bytes[start] & 0xff);
         if (name == null) throw new ParseException(R.string.text_the_link_is_damaged);
         return "chrome".equals(name) ? "" : name;
+    }
+
+    static boolean validAuthKey(Object value) {
+        return value instanceof String && isHex((String) value);
     }
 
     private static String authKey(String key) throws ParseException {
@@ -544,6 +535,7 @@ final class DeepLinkImport {
         out.append("skip_verification = ").append(f.skipVerification).append('\n');
         out.append("upstream_protocol = ").append(quoted(f.protocol == 2 ? "http3" : "http2")).append('\n');
         out.append("anti_dpi = ").append(f.antiDpi).append('\n');
+        if (!f.authKey.isEmpty()) out.append("client_random_auth_key = ").append(quoted(f.authKey)).append('\n');
         if (!f.tlsProfile.isEmpty()) out.append("tls_profile = ").append(quoted(f.tlsProfile)).append('\n');
         if (pem.isEmpty()) out.append("certificate = \"\"\n");
         else out.append("certificate = \"\"\"\n").append(pem).append("\"\"\"\n");
@@ -575,9 +567,10 @@ final class DeepLinkImport {
         final List<String> dnsUpstreams = new ArrayList<>();
         // Empty means chrome. "default" is stored as boringssl.
         String tlsProfile = "";
+        String authKey = "";
     }
 
-    /** The version this app writes: not the newest it reads, which is MAX_READ_VERSION. See the desktop's kDeepLinkWriteVersion. */
+    /** Share link version for a server without an auth key. */
     static final int WRITE_VERSION = 1;
 
     private static final Pattern CLIENT_RANDOM = Pattern.compile("(?:[0-9a-fA-F]{2}){1,32}(?:/(?:[0-9a-fA-F]{2}){1,32})?");
@@ -663,17 +656,18 @@ final class DeepLinkImport {
 
     /**
      * The link for a server, as the desktop's encodeDeepLink writes it, in this order: the version
-     * (always 1), the host name, each address, the user name and the password; then what differs from the
+     * (2 with an auth key, otherwise 1), the host name, each address, the user name and the password; then what differs from the
      * defaults: IPv6 off, certificate checking skipped, anti-DPI, a custom SNI, the certificates, HTTP/3,
      * the client random, the name and the DNS servers. Without padding, in the URL-safe alphabet.
      */
     static String encode(Link link) {
         ByteArrayOutputStream p = new ByteArrayOutputStream();
-        writeTlv(p, 0x00, varintBytes(WRITE_VERSION));
+        writeTlv(p, 0x00, varintBytes(link.authKey.isEmpty() ? WRITE_VERSION : 2));
         writeText(p, 0x01, link.hostname);
         for (String address : link.addresses) writeText(p, 0x02, address);
         writeText(p, 0x05, link.username);
         writeText(p, 0x06, link.password);
+        if (!link.authKey.isEmpty()) writeText(p, 0x0F, link.authKey);
         if (!link.hasIpv6) writeTlv(p, 0x04, new byte[]{0});
         if (link.skipVerification) writeTlv(p, 0x07, new byte[]{1});
         if (link.antiDpi) writeTlv(p, 0x0A, new byte[]{1});
@@ -711,6 +705,11 @@ final class DeepLinkImport {
         link.antiDpi = flag(endpoint, "anti_dpi", false);
         link.protocol = "http3".equals(endpoint.get("upstream_protocol")) ? 2 : 1;
         link.clientRandom = string(endpoint, "client_random");
+        Object key = endpoint.get("client_random_auth_key");
+        if (key != null) {
+            if (!validAuthKey(key)) return null;
+            link.authKey = (String) key;
+        }
         // An unknown name is not a link this core can write. Import and connect refuse it first.
         String stored = TlsProfiles.canonical(string(endpoint, "tls_profile"));
         if (stored == null) return null;

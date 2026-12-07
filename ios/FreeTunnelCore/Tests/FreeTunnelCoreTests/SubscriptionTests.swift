@@ -39,13 +39,29 @@ final class SubscriptionTests: XCTestCase {
             ("version", true), ("version", 2), ("skip_verification", true),
             ("skip_verification", "false"), ("certificate", 12),
             ("client_random_auth_key", "key"), ("client_random_auth_key", 123),
-            ("has_ipv6", "true"), ("address", "example.com/path")
+            ("tls_profile", "unknown"), ("tls_profile", 42), ("has_ipv6", "true"), ("address", "example.com/path")
         ] {
             var value = document
             value[pair.0] = pair.1
             XCTAssertThrowsError(
                 try Subscription.apply(JSONSerialization.data(withJSONObject: value)), pair.0)
         }
+    }
+    func testSubscriptionUpdatesKeyAndProfileOnlyWhenPresent() throws {
+        func apply(_ fields: [String: Any], to previous: String? = nil) throws -> Configuration {
+            let data = try JSONSerialization.data(withJSONObject: document.merging(fields) { _, value in value })
+            return try Configuration(Subscription.apply(data, previous: previous))
+        }
+        let key = "client_random_auth_key"
+        let first = try apply([key: "AABB", "tls_profile": "default"])
+        let kept = try apply([:], to: first.serialized())
+        XCTAssertEqual(kept.endpoint[key] as? String, "AABB")
+        XCTAssertEqual(kept.endpoint["tls_profile"] as? String, "boringssl")
+        let rotated = try apply([key: "00ff"], to: kept.serialized())
+        XCTAssertEqual(rotated.endpoint[key] as? String, "00ff")
+        let cleared = try apply([key: "", "tls_profile": ""], to: rotated.serialized())
+        XCTAssertNil(cleared.endpoint[key])
+        XCTAssertNil(cleared.endpoint["tls_profile"])
     }
     func testClientRandomPrefixConversion() throws {
         var value = document

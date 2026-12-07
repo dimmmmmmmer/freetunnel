@@ -18,6 +18,19 @@ public class SubscriptionDataTest {
         assertEquals("changed", result.password); assertEquals("1.1.1.1", result.dns);
         assertEquals("http3", result.protocol); assertTrue(result.antiDpi); assertFalse(result.allowIpv6);
     }
+    @Test public void refreshPreservesRotatesAndClearsAuthKey() throws Exception {
+        String field = "client_random_auth_key";
+        JSONObject document = doc().put(field, "ff00");
+        String first = SubscriptionData.apply(document.toString().getBytes(StandardCharsets.UTF_8), null).toml;
+        assertEquals("ff00", ConfigForm.read(first).authKey);
+        String kept = SubscriptionData.apply(doc().toString().getBytes(StandardCharsets.UTF_8), first).toml;
+        assertEquals("ff00", ConfigForm.read(kept).authKey);
+        String rotated = SubscriptionData.apply(document.put(field, "AAbb").toString().getBytes(StandardCharsets.UTF_8), kept).toml;
+        assertEquals("AAbb", ConfigForm.read(rotated).authKey);
+        String cleared = SubscriptionData.apply(document.put(field, "").toString().getBytes(StandardCharsets.UTF_8), rotated).toml;
+        assertFalse(cleared.contains(field));
+    }
+
     @Test public void eachConnectionKeepsItsOwnTlsProfile() throws Exception {
         JSONObject firefox = doc().put("tls_profile", "firefox");
         String created = SubscriptionData.apply(firefox.toString().getBytes(StandardCharsets.UTF_8), null).toml;
@@ -33,7 +46,7 @@ public class SubscriptionDataTest {
         assertThrows(Exception.class, () -> SubscriptionData.apply(doc().put("tls_profile", "netscape").toString().getBytes(StandardCharsets.UTF_8), null));
     }
     @Test public void badTypesAndSecurityDowngradesAreRejected() throws Exception {
-        for (Object[] value : new Object[][]{{"version",true},{"version",2},{"skip_verification",true},{"has_ipv6","false"},{"password",23},{"client_random_auth_key","aabb"},{"address","example.org/path"}}) {
+        for (Object[] value : new Object[][]{{"version",true},{"version",2},{"skip_verification",true},{"has_ipv6","false"},{"password",23},{"client_random_auth_key","aab"},{"client_random_auth_key",4},{"address","example.org/path"}}) {
             JSONObject invalid = doc().put((String)value[0],value[1]);
             assertThrows(Exception.class, () -> SubscriptionData.apply(invalid.toString().getBytes(StandardCharsets.UTF_8), null));
         }
@@ -259,7 +272,7 @@ public class SubscriptionDataTest {
         assertEquals("https://vpn.example.com/s", SubscriptionData.offer("subscription_url = \"https://vpn.example.com/s\"\n").url);
         assertEquals("https://vpn.example.com/s", SubscriptionData.offer("[endpoint.subscription]\nurl = \"https://vpn.example.com/s\"\n").url);
         assertThrows(Exception.class, () -> SubscriptionData.offer("[endpoint]\nsubscription_url = \"http://vpn.example.com/s\"\n"));
-        assertThrows(Exception.class, () -> SubscriptionData.offer("[endpoint]\nclient_random_auth_key = \"aa\"\nsubscription_url = \"https://vpn.example.com/s\"\n"));
+        assertThrows(Exception.class, () -> SubscriptionData.offer("[endpoint]\nclient_random_auth_key = \"az\"\nsubscription_url = \"https://vpn.example.com/s\"\n"));
     }
 
     @Test public void aConfigTrustsItsOwnHostnameAddressesAndCertificate() throws Exception {

@@ -261,9 +261,7 @@ alias of boringssl.
   FreeTunnel 1.2.3 and earlier, like TrustTunnel's clients up to 1.1.11, refuse
   a version 2 link outright. A link made from a config with a key is version 2
   and carries the key (`0x0F`), because a link without it could not connect to
-  that server anyway. FreeTunnel for Android reads version 2 on TrustTunnel
-  1.3.0 and still refuses a server with a key ("This server uses an auth key,
-  which this version of FreeTunnel does not accept").
+  that server anyway. Android and iOS also preserve this key in shared links.
 - The version is read before any field, so a link of a newer version is
   refused for its version, not for a field that version may spell differently.
 - Every version record counts, as in TrustTunnel's own decoder. A link with
