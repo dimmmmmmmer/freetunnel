@@ -25,9 +25,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, endpoint: linux-x86_64, digest: 29fd330eafab37eb8ab668dcbd57aa8f99b416a483fadca97, exe: build/FreeTunnel/FreeTunnel.exe }
+          - { os: windows-latest, endpoint: linux-x86_64, digest: 29fd330eafab37eb8ab668dcbd57aa8f99b46e26b268e5dc9b416a483fadca97, exe: build/FreeTunnel/FreeTunnel.exe }
           - { os: macos-15, endpoint: macos-universal, digest: d99f7ec8f363835469e658c2120e9b17190928bb525093504592896c1756f652, exe: build/FreeTunnel/FreeTunnel.app/Contents/MacOS/FreeTunnel }
-          - { os: ubuntu-24.04, endpoint: linux-x86_64, digest: 29fd330eafab37eb8ab668dcbd57aa8f99b416a483fadca97, exe: build/FreeTunnel/FreeTunnel }
+          - { os: ubuntu-24.04, endpoint: linux-x86_64, digest: 29fd330eafab37eb8ab668dcbd57aa8f99b46e26b268e5dc9b416a483fadca97, exe: build/FreeTunnel/FreeTunnel }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults:
@@ -42,6 +42,18 @@ jobs:
         with:
           arch: x64
       - uses: ./.github/actions/qt
+      - name: Verify the official endpoint before building
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ matrix.endpoint }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          name="trusttunnel-v1.3.1-$PLATFORM"
+          gh release download v1.3.1 -R TrustTunnel/TrustTunnel -p "$name.tar.gz"
+          python -c 'import hashlib, os, sys; assert hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest() == os.environ["DIGEST"]' "$name.tar.gz"
+          tar -xf "$name.tar.gz"
+          INCOMING_ENDPOINT_BIN="$(python -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve())' "$name/trusttunnel_endpoint")"
+          echo "INCOMING_ENDPOINT_BIN=$INCOMING_ENDPOINT_BIN" >> "$GITHUB_ENV"
       - name: Prepare Windows sources and assembler
         if: runner.os == 'Windows'
         shell: pwsh
@@ -73,7 +85,6 @@ jobs:
       - name: Configure Apple build
         if: runner.os == 'macOS'
         run: |
-          iconutil -c icns assets/icon.iconset -o assets/logo.icns
           echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
       - name: Configure MSVC build
         if: runner.os == 'Windows'
@@ -81,7 +92,18 @@ jobs:
           echo "CC=cl" >> "$GITHUB_ENV"
           echo "CXX=cl" >> "$GITHUB_ENV"
           sed -i 's/subprocess\.run(\[os\.path\.join(/subprocess.run(["sh", os.path.join(/g' candidate/scripts/bootstrap_conan_deps.py
+      # Keep the real binary available if a connection fixture needs another run.
+      # Only accept a cache built from the same app, core, Qt and build inputs.
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: client-cache
+        with:
+          path: |
+            build/FreeTunnel/FreeTunnel
+            build/FreeTunnel/FreeTunnel.exe
+            build/FreeTunnel/FreeTunnel.app
+          key: preview-tun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/trusttunnel-desktop-connection.yml', 'candidate/CMakeLists.txt', 'CMakeLists.txt', 'main.cpp', 'include/**', 'src/**', 'cmake/**', 'win/**', 'macos/**', 'qml*', 'qml/**', 'i18n/**', 'assets/**', 'data/**', 'vendor/**', 'ios/patches/**', 'scripts/prepare-core-preview.py', 'scripts/export-patched-boringssl.sh', 'scripts/build-qt.py', '.github/actions/qt/**') }}
       - name: Configure and build FreeTunnel with candidate core
+        if: steps.client-cache.outputs.cache-hit != 'true'
         run: |
           python -m pip install "conan==${CONAN_VER}" -r candidate/requirements.txt
           (cd candidate && python scripts/bootstrap_conan_deps.py)
@@ -99,6 +121,14 @@ jobs:
             -DTT_CLIENT_VERSION="0.0.0-preview.$(git -C candidate rev-parse --short=12 HEAD)" \
             -DTRUSTTUNNEL_REPO_ROOT="$tree" -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" "${args[@]}"
           cmake --build build --parallel 3 --target FreeTunnel
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        if: steps.client-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            build/FreeTunnel/FreeTunnel
+            build/FreeTunnel/FreeTunnel.exe
+            build/FreeTunnel/FreeTunnel.app
+          key: ${{ steps.client-cache.outputs.cache-primary-key }}
       - name: Prepare WSL1 for the endpoint only
         if: runner.os == 'Windows'
         uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
@@ -114,17 +144,7 @@ jobs:
           if ((Get-FileHash wintun.zip).Hash -ne '07C256185D6EE3652E09FA55C0B673E2624B565E02C4B9091C79CA7D2F24EF51') { throw 'Wintun checksum mismatch' }
           Expand-Archive wintun.zip wintun_extract
           Copy-Item wintun_extract/wintun/bin/amd64/wintun.dll build/FreeTunnel/
-      - name: Run a native TUN session against an official endpoint
+      - name: Run a native TUN session against the verified endpoint
         env:
-          GH_TOKEN: ${{ github.token }}
-          PLATFORM: ${{ matrix.endpoint }}
-          DIGEST: ${{ matrix.digest }}
           EXE: ${{ matrix.exe }}
-        run: |
-          name="trusttunnel-v1.3.1-$PLATFORM"
-          gh release download v1.3.1 -R TrustTunnel/TrustTunnel -p "$name.tar.gz"
-          python -c 'import hashlib, os, sys; assert hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest() == os.environ["DIGEST"]' "$name.tar.gz"
-          tar -xf "$name.tar.gz"
-          INCOMING_ENDPOINT_BIN="$(python -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve())' "$name/trusttunnel_endpoint")"
-          export INCOMING_ENDPOINT_BIN
-          python tests/preview_desktop_connection.py "$EXE"
+        run: python tests/preview_desktop_connection.py "$EXE"
