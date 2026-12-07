@@ -1,0 +1,98 @@
+name: TrustTunnel preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/prepare-trusttunnel-update]
+    paths:
+      - '.github/workflows/trusttunnel-preview.yml'
+      - 'vendor/**'
+      - 'android/core-source.json'
+      - 'ios/patches/**'
+      - 'scripts/prepare-core-preview.py'
+      - 'scripts/check-core-auth-key.sh'
+      - 'scripts/export-patched-boringssl.sh'
+permissions:
+  contents: read
+
+jobs:
+  client:
+    name: Patched client and routing tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CONAN_VER: '2.31.1'
+      CC: clang-18
+      CXX: clang++-18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Apply each platform's series
+        run: |
+          git init -q upstream
+          git -C upstream fetch --depth 1 https://github.com/TrustTunnel/TrustTunnelClient.git "$(cat vendor/preview/client-ref.txt)"
+          git -C upstream checkout --detach FETCH_HEAD
+          for platform in desktop android ios; do
+            python3 scripts/prepare-core-preview.py "$platform" upstream "$RUNNER_TEMP/$platform"
+          done
+      - name: Bootstrap native dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang-18 ninja-build libbsd-dev
+          python3 -m venv "$RUNNER_TEMP/tools"
+          source "$RUNNER_TEMP/tools/bin/activate"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+          cd "$RUNNER_TEMP/desktop"
+          pip install "conan==${CONAN_VER}" -r requirements.txt
+          python3 scripts/bootstrap_conan_deps.py
+          bash "$GITHUB_WORKSPACE/scripts/export-patched-boringssl.sh" --preview
+          conan profile detect
+      - name: Build patched core and exercise both upstream and FreeTunnel regressions
+        run: |
+          cd "$RUNNER_TEMP/desktop"
+          RUSTUP_TOOLCHAIN="$(rustup show active-toolchain | cut -d ' ' -f 1)"
+          export RUSTUP_TOOLCHAIN
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
+            -DIPV6_UNAVAILABLE=ON -DCMAKE_EXE_LINKER_FLAGS=-Wl,--copy-dt-needed-entries
+          targets=(test_tunnel test_domain_extractor_split test_http3_upstream_handoff test_upstream_multiplexer test_vpn_manager_fsm test_dns_routing)
+          cmake --build build --parallel 3 --target vpnlibs_trusttunnel "${targets[@]}"
+          for target in "${targets[@]}"; do
+            "build/core/$target"
+          done
+
+  endpoint-rc:
+    name: Stable client against endpoint 1.3.2-rc.1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify the release binaries and connect to a local fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP"
+          client=trusttunnel_client-v1.3.0-linux-x86_64.tar.gz
+          server=trusttunnel-v1.3.2-rc.1-linux-x86_64.tar.gz
+          gh release download v1.3.0 -R TrustTunnel/TrustTunnelClient -p "$client"
+          gh release download v1.3.2-rc.1 -R TrustTunnel/TrustTunnel -p "$server"
+          echo "99e764bb2c080f7a60c441b51ad75fa7ec00e6c8a80afe36030af37201ba32f7  $client" | sha256sum -c
+          echo "ae325ef0701ee936f478aaea281976394f965438d155edb5a1de6d208211f54d  $server" | sha256sum -c
+          for archive in "$client" "$server"; do tar -xzf "$archive" -C bin --strip-components=1; done
+          fixture=$(ip -4 -o addr show scope global | awk 'NR == 1 {split($4, a, "/"); print a[1]}')
+          bash "$GITHUB_WORKSPACE/scripts/check-core-auth-key.sh" --bin-dir bin --fixture-ip "$fixture" --endpoint-version 1.3.2-rc.1
+
+  endpoint-next:
+    name: Post-RC endpoint subscription over HTTP/1, HTTP/2 and HTTP/3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: TrustTunnel/TrustTunnel
+          ref: 908ff1a0f2aeee5e73c0437cf3e7abd16e886065
+          persist-credentials: false
+      - run: cargo test --locked -p trusttunnel --test subscription -- --test-threads=1

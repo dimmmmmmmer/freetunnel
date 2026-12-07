@@ -1,0 +1,90 @@
+--- a/vendor/trusttunnel/01-tunnel-stats-handler.patch
++++ b/vendor/trusttunnel/01-tunnel-stats-handler.patch
+@@ -11,5 +11,5 @@
+  };
+  
+- class TrustTunnelClient {
++ // Not thread-safe: callers must serialize calls to the public methods.
+ diff --git a/trusttunnel/src/client.cpp b/trusttunnel/src/client.cpp
+ index 97e7156..17cefe0 100644
+--- a/vendor/trusttunnel/02-connect-request-handler.patch
++++ b/vendor/trusttunnel/02-connect-request-handler.patch
+@@ -45,5 +45,5 @@
+  };
+  
+- class TrustTunnelClient {
++ // Not thread-safe: callers must serialize calls to the public methods.
+ diff --git a/trusttunnel/src/client.cpp b/trusttunnel/src/client.cpp
+ index 17cefe0..d7aaefb 100644
+--- a/vendor/trusttunnel/19-bypass-tcp-handshake.patch
++++ b/vendor/trusttunnel/19-bypass-tcp-handshake.patch
+@@ -128,5 +128,5 @@
+              const vpn_client::Handler &handler = tunnel->vpn->parameters.handler;
+              handler.func(handler.arg, vpn_client::EVENT_CONNECTION_CLOSED, &event);
+-@@ -585,10 +585,21 @@ static void schedule_send_buffered_data(Tunnel *tunnel, VpnConnection *conn) {
++@@ -585,10 +585,26 @@ static void schedule_send_buffered_data(Tunnel *tunnel, VpnConnection *conn) {
+                          delete (Ctx *) arg;
+                      },
+@@ -141,5 +141,10 @@
+ +    if (auto *source = vpn_connection_get_by_id(self->connections.by_client_id, client_id);
+ +            source && source->state == CONNS_CONNECTED_MIGRATING) {
+-+        close_client_side_connection(self, source, utils::AG_ECONNREFUSED, false);
+++        source->migration_peer_id = NON_ID;
+++        if (auto owner = source->upstream.lock()) {
+++            owner->close_connection(source->server_id, false, true);
+++        } else {
+++            close_client_side_connection(self, source, utils::AG_ECONNREFUSED, false);
+++        }
+ +    }
+ +}
+@@ -188,5 +193,5 @@
+              vpn_connection_remove(this->connections.by_server_id, conn->server_id);
+              listener->turn_read(conn->client_id, false);
+-@@ -852,49 +867,36 @@ void Tunnel::upstream_handler(const std::shared_ptr<ServerUpstream> &upstream, S
++@@ -852,51 +872,36 @@ void Tunnel::upstream_handler(const std::shared_ptr<ServerUpstream> &upstream, S
+          if (conn == nullptr) {
+              destroy_connection(this, NON_ID, event->id);
+@@ -206,10 +211,12 @@
+                      event->error.code);
+  
+--            VpnConnection *src_conn =
+--                    vpn_connection_get_by_id(this->connections.by_client_id, conn->migrating_client_id);
+--            if (src_conn == nullptr) {
+--                // do nothing
+--            } else {
+--                upstream->close_connection(src_conn->server_id, false, true);
++-            // Close the source connection through its own upstream, not through the one that reported
++-            // the error. Then the source upstream reports the closure, and the client side is closed too.
++-            if (VpnConnection *src_conn =
++-                            vpn_connection_get_by_id(this->connections.by_client_id, conn->migrating_client_id);
++-                    src_conn != nullptr) {
++-                if (std::shared_ptr<ServerUpstream> src_upstream = src_conn->upstream.lock(); src_upstream != nullptr) {
++-                    src_upstream->close_connection(src_conn->server_id, false, true);
++-                }
+ -            }
+ -
+--- a/ios/patches/packet-counters.patch
++++ b/ios/patches/packet-counters.patch
+@@ -12,13 +12,12 @@
+ --- a/platform/apple/VpnClient/VpnClient.mm
+ +++ b/platform/apple/VpnClient/VpnClient.mm
+-@@ -13,6 +13,8 @@
+- #import <netinet/in.h>
++@@ -14,6 +14,7 @@
+  #import <ifaddrs.h>
+  #import <os/log.h>
+-+
++ 
+ +#include <atomic>
++ #import <mutex>
+  
+  static ag::Logger g_logger("VPN_CLIENT");
+- 
+ @@ -156,6 +158,8 @@
+      std::unique_ptr<ag::TrustTunnelClient> _native_client;
+@@ -66,4 +65,4 @@
+ +
+  - (void)notify_sleep {
++     std::lock_guard lock(_native_client_mutex);
+      _native_client->notify_sleep();
+- }

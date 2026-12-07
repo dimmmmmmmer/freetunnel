@@ -3,11 +3,13 @@ set -euo pipefail
 
 FT_SMOKE_BIN_DIR="${BIN_DIR:-}"
 FT_SMOKE_FIXTURE_IP="${FIXTURE_IP:-}"
+FT_SMOKE_ENDPOINT_VERSION=1.3.1
 while (($#)); do
   case "$1" in
     --bin-dir) (($# >= 2)) || { echo 'Missing value for --bin-dir' >&2; exit 2; }; FT_SMOKE_BIN_DIR="$2"; shift 2 ;;
     --fixture-ip) (($# >= 2)) || { echo 'Missing value for --fixture-ip' >&2; exit 2; }; FT_SMOKE_FIXTURE_IP="$2"; shift 2 ;;
-    -h|--help) echo 'Usage: scripts/check-core-auth-key.sh --bin-dir DIR --fixture-ip HOST_LOCAL_IPV4'; exit 0 ;;
+    --endpoint-version) (($# >= 2)) || { echo 'Missing value for --endpoint-version' >&2; exit 2; }; FT_SMOKE_ENDPOINT_VERSION="$2"; shift 2 ;;
+    -h|--help) echo 'Usage: scripts/check-core-auth-key.sh --bin-dir DIR --fixture-ip HOST_LOCAL_IPV4 [--endpoint-version VERSION]'; exit 0 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -109,7 +111,7 @@ action = "deny"
 EOF2
 
 cd "$FT_SMOKE_DIR"
-[[ "$("$FT_SMOKE_ENDPOINT" --version)" == '1.3.1' ]] || { echo 'Unexpected endpoint binary version' >&2; exit 2; }
+[[ "$("$FT_SMOKE_ENDPOINT" --version)" == "$FT_SMOKE_ENDPOINT_VERSION" ]] || { echo 'Unexpected endpoint binary version' >&2; exit 2; }
 [[ "$("$FT_SMOKE_CLIENT" --version)" == 'trusttunnel_client 1.3.0' ]] || { echo 'Unexpected client binary version' >&2; exit 2; }
 "$FT_SMOKE_ENDPOINT" --loglvl debug endpoint.toml tls_hosts.toml > endpoint.log 2>&1 &
 FT_SMOKE_ENDPOINT_PID=$!
