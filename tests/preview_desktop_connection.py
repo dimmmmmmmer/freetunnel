@@ -67,6 +67,21 @@ async def selected_interface():
     return output.strip().decode("ascii")
 
 
+async def verify_payload(key):
+    # No proxy. This address exists only behind the endpoint's test forwarder.
+    async with asyncio.timeout(20):
+        stream, peer = await asyncio.open_connection(*DEST)
+        try:
+            challenge = secrets.token_bytes(32)
+            peer.write(challenge)
+            await peer.drain()
+            if not hmac.compare_digest(await stream.readexactly(32), hmac.digest(key, challenge, "sha256")):
+                raise RuntimeError("Incorrect tunnel response")
+        finally:
+            peer.close()
+            await peer.wait_closed()
+
+
 async def run_session(exe, token_file, config, key):
     direct = await selected_interface()
     token = token_file.read_text().encode()
@@ -85,24 +100,16 @@ async def run_session(exe, token_file, config, key):
         await event(reader, "ready")
         send(writer, cmd="connect", configToml=config, requestId="1", stagedRouting=True, domains=[], selective=False, rules=[], loggingEnabled=False)
         await event(reader, "state", "Connected")
-        # Connected is a transport event. Wait for the OS to select the TUN route
-        # before creating a TCP socket, otherwise it may keep the previous route.
-        async with asyncio.timeout(30):
-            while (tunnel := await selected_interface()) == direct:
-                await asyncio.sleep(.25)
-        print(f"Test route {DEST[0]} moved from {direct} to {tunnel}", flush=True)
-        # No proxy. This address exists only behind the endpoint's test forwarder.
-        async with asyncio.timeout(20):
-            stream, peer = await asyncio.open_connection(*DEST)
-            try:
-                challenge = secrets.token_bytes(32)
-                peer.write(challenge)
-                await peer.drain()
-                if not hmac.compare_digest(await stream.readexactly(32), hmac.digest(key, challenge, "sha256")):
-                    raise RuntimeError("Incorrect tunnel response")
-            finally:
-                peer.close()
-                await peer.wait_closed()
+        # Issue a real request at the same instant a GUI would announce Connected.
+        # Independently confirm the winning route and a second application request.
+        async with asyncio.TaskGroup() as requests:
+            requests.create_task(verify_payload(key))
+            async with asyncio.timeout(30):
+                while (tunnel := await selected_interface()) == direct:
+                    await asyncio.sleep(.25)
+            print(f"Test route {DEST[0]} moved from {direct} to {tunnel}", flush=True)
+            await verify_payload(key)
+        print("PASS first TCP request immediately after Connected and second request on the selected route", flush=True)
         send(writer, cmd="disconnect")
         await event(reader, "state", "Disconnected")
         async with asyncio.timeout(30):
