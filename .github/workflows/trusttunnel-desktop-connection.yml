@@ -105,6 +105,12 @@ jobs:
       - name: Configure and build FreeTunnel with candidate core
         if: steps.client-cache.outputs.cache-hit != 'true'
         run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            # Detours invokes link by name from nmake. Git Bash also ships a POSIX link.
+            msvc_bin=$(dirname "$(command -v cl)")
+            export PATH="$msvc_bin:$PATH"
+            [[ "$(dirname "$(command -v link)")" == "$msvc_bin" ]]
+          fi
           python -m pip install "conan==${CONAN_VER}" -r candidate/requirements.txt
           (cd candidate && python scripts/bootstrap_conan_deps.py)
           bash candidate/scripts/export-freetunnel-boringssl.sh
