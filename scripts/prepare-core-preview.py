@@ -2,8 +2,9 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - Fixed Git and patch commands with argument lists.
 import tempfile
 
 
@@ -13,7 +14,7 @@ PREVIEW = ROOT / "vendor/preview"
 
 def apply_patch(checkout, patch):
     with patch.open("rb") as source:
-        subprocess.run(["patch", "-p1", "--no-backup-if-mismatch", "--batch", "--forward", "--fuzz=0"],
+        subprocess.run(["patch", "-p1", "--no-backup-if-mismatch", "--batch", "--forward", "--fuzz=0"],  # nosec B603 - Repository patch on stdin.
                        cwd=checkout, stdin=source, check=True)
 
 
@@ -24,15 +25,17 @@ def main():
     parser.add_argument("destination", type=Path, help="New directory for the patched checkout")
     args = parser.parse_args()
     commit = (PREVIEW / "client-ref.txt").read_text().strip()
+    if not re.fullmatch(r"[a-f0-9]{40}", commit):
+        parser.error("expected a full preview commit SHA")
     destination = args.destination.resolve()
     if destination.exists():
         parser.error("destination must be a new directory")
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
         staging = Path(temp)
         tree = staging / "checkout"
-        subprocess.run(["git", "clone", "--quiet", "--no-checkout", "--no-hardlinks",
+        subprocess.run(["git", "clone", "--quiet", "--no-checkout", "--no-hardlinks", "--",  # nosec B603 - Absolute paths after the option terminator.
                         str(args.source.resolve()), str(tree)], check=True)
-        subprocess.run(["git", "-c", "advice.detachedHead=false", "checkout", "--quiet",
+        subprocess.run(["git", "-c", "advice.detachedHead=false", "checkout", "--quiet",  # nosec B603 - Validated full commit SHA.
                         "--detach", commit], cwd=tree, check=True)
         patches = staging / "vendor/trusttunnel"
         patches.mkdir(parents=True)

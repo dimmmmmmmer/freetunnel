@@ -567,7 +567,8 @@ final class DeepLinkImport {
         final List<String> dnsUpstreams = new ArrayList<>();
         // Empty means chrome. "default" is stored as boringssl.
         String tlsProfile = "";
-        String authKey = "";
+        // Empty until the user's profile supplies a key.
+        String authKey = ""; // nosemgrep: codacy.java.security.hard-coded-password
     }
 
     /** Share link version for a server without an auth key. */

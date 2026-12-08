@@ -98,13 +98,19 @@ public enum Subscription {
         }
         if let value = object["client_random_auth_key"] {
             let key = try Configuration.authKey(value)
-            if key.isEmpty { endpoint.removeValue(forKey: "client_random_auth_key") }
-            else { endpoint["client_random_auth_key"] = key }
+            if key.isEmpty {
+                endpoint.removeValue(forKey: "client_random_auth_key")
+            } else {
+                endpoint["client_random_auth_key"] = key
+            }
         }
         if let value = object["tls_profile"] as? String {
             guard let profile = TlsProfiles.canonical(value) else { throw ClientError.invalidConfig }
-            if profile == TlsProfiles.defaultProfile { endpoint.removeValue(forKey: "tls_profile") }
-            else { endpoint["tls_profile"] = profile }
+            if profile == TlsProfiles.defaultProfile {
+                endpoint.removeValue(forKey: "tls_profile")
+            } else {
+                endpoint["tls_profile"] = profile
+            }
         }
         endpoint["custom_sni"] = object["custom_sni"] as? String ?? ""
         endpoint["certificate"] = try certificates(object["certificate"] as? String ?? "")
