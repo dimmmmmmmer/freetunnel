@@ -181,7 +181,7 @@ jobs:
 
       - name: Prepare disposable Linux test image
         if: needs.changes.outputs.desktop != 'false' && runner.os == 'Linux'
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: |
           . /etc/os-release
           docker build --build-arg UBUNTU_MIRROR=http://azure.archive.ubuntu.com/ubuntu --build-arg "UBUNTU_VERSION=$VERSION_ID" \

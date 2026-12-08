@@ -2,7 +2,7 @@ name: TrustTunnel mobile preview
 on:
   workflow_dispatch:
   push:
-    branches: [codex/prepare-trusttunnel-update]
+    branches: [main]
     paths:
       - '.github/workflows/trusttunnel-mobile-preview.yml'
       - 'scripts/prepare-mobile-preview.sh'

@@ -2,7 +2,7 @@ name: TrustTunnel desktop connection
 on:
   workflow_dispatch:
   push:
-    branches: [codex/prepare-trusttunnel-update]
+    branches: [main]
     paths:
       - '.github/workflows/trusttunnel-desktop-connection.yml'
       - 'tests/preview_desktop_connection.py'

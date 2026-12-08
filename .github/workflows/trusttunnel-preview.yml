@@ -2,7 +2,7 @@ name: TrustTunnel preview
 on:
   workflow_dispatch:
   push:
-    branches: [codex/prepare-trusttunnel-update]
+    branches: [main]
     paths:
       - '.github/workflows/trusttunnel-preview.yml'
       - 'vendor/**'
