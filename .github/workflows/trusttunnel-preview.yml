@@ -9,6 +9,7 @@ on:
       - 'src/vpn/**'
       - 'include/vpn/**'
       - 'android/core-source.json'
+      - 'ios/FreeTunnelCore/**'
       - 'ios/patches/**'
       - 'scripts/prepare-core-preview.py'
       - 'scripts/check-core-auth-key.sh'
