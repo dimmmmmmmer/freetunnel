@@ -79,8 +79,8 @@ def endpoint(socks_port=None, log_path="incoming-android-endpoint.log", address=
                     # Terminating wsl.exe alone leaves the Linux child holding the directory.
                     pid = int((root / "endpoint.pid").read_text())
                     if pid > 1:
-                        subprocess.run(["wsl.exe", "--cd", "/", "--exec", "/bin/kill", "-TERM", str(pid)],  # nosec B603 - Positive child PID in the private fixture directory.
-                                       check=False, timeout=10)
+                        command = ["wsl.exe", "--cd", "/", "--exec", "/bin/kill", "-TERM", str(pid)]
+                        subprocess.run(command, check=False, timeout=10)  # nosec B603 - Positive child PID, no shell.
                 else:
                     process.terminate()
                 try:
