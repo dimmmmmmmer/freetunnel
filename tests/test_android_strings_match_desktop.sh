@@ -311,8 +311,8 @@ text_the_link_is_damaged
 text_the_link_contains_invalid_text
 text_the_link_contains_an_invalid_certificate
 text_the_link_contains_an_invalid_subscription_address
-## This refusal is Android-only: Android bundles TrustTunnel 1.1.7, while desktop core 1.3 supports client-random auth keys; Android refuses these rather than importing an unusable configuration.
-text_this_server_needs_a_newer_trusttunnel_core
+## Android describes the expected format of the configuration key.
+text_invalid_auth_key
 text_the_configuration_contains_an_invalid_certificate
 text_the_configuration_is_missing_required_server_settings
 text_storage_is_unavailable_saved_data_has_been_preserved

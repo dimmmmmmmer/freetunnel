@@ -162,6 +162,7 @@ void QtTrustTunnelClient::teardownClient() {
     // "Disconnected" state.
     ++m_sessionGen;
     ++m_guard->attemptGen;
+    m_connectedBeforeAdoption = false;
 
     if (m_networkMonitor) {
         m_networkMonitor->stop();
@@ -733,9 +734,13 @@ void QtTrustTunnelClient::handleCoreStateChanged(ag::VpnSessionState coreState, 
     if (m_stopRequested)
         return;
 
+    // connect() first establishes the transport, then installs the listener and
+    // its routes. Either the callback or the worker's result can arrive first.
+    m_connectedBeforeAdoption = coreState == ag::VPN_SS_CONNECTED && !m_client;
     switch (coreState) {
     case ag::VPN_SS_CONNECTED:
-        handleCoreConnected();
+        if (m_client)
+            handleCoreConnected();
         break;
     case ag::VPN_SS_CONNECTING:
         handleCoreConnecting();

@@ -40,7 +40,15 @@ final class ImportDocumentTests: XCTestCase {
             try ImportDocument.parse("subscription_url = \"http://example.com/sub\""))
         XCTAssertThrowsError(
             try ImportDocument.parse(
-                "subscription_url = \"https://example.com/sub\"\nclient_random_auth_key = \"aa\""))
+                "subscription_url = \"https://example.com/sub\"\nclient_random_auth_key = \"zz\""))
+    }
+    func testDesktopAuthKeySurvivesMobileShareAndImport() throws {
+        let link = "tt://?AAECAQ92cG4uZXhhbXBsZS5jb20FBWFsaWNlBgZzZWNyZXQCCzEuMi4zLjQ6NDQzDwhhYWJiY2NkZA"
+        let config = try Configuration(XCTUnwrap(ImportDocument.parse(link).toml))
+        XCTAssertEqual(config.endpoint["client_random_auth_key"] as? String, "aabbccdd")
+        let shared = try DeepLinkEncoder.encode(config)
+        let imported = try Configuration(XCTUnwrap(ImportDocument.parse(shared).toml))
+        XCTAssertEqual(imported.endpoint["client_random_auth_key"] as? String, "aabbccdd")
     }
     func testBatchAndWrappedLink() throws {
         let link = try DeepLinkEncoder.encode(Configuration(source))
@@ -55,10 +63,6 @@ final class ImportDocumentTests: XCTestCase {
             try ImportDocument.split(Array(repeating: link, count: 101).joined(separator: "\n")))
     }
     func testInvalidAndUnsupportedFieldsAreNotSilentlyLost() throws {
-        XCTAssertThrowsError(
-            try ImportDocument.parse(
-                "tt://?AAECAQ92cG4uZXhhbXBsZS5jb20FBWFsaWNlBgZzZWNyZXQCCzEuMi4zLjQ6NDQzDwhhYWJiY2NkZA"
-            ))
         XCTAssertThrowsError(try ImportDocument.parse(source + "\nclient_random_prefix = \"zz\""))
         XCTAssertThrowsError(try ImportDocument.parse(source + "\ncertificate = \"PRIVATE KEY\""))
         XCTAssertThrowsError(try ImportDocument.parse("tt://?%%%"))

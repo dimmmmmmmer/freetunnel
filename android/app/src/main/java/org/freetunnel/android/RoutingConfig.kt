@@ -242,13 +242,8 @@ object RoutingConfig {
         val parsed = Toml.parse(source, TomlVersion.V1_0_0)
         if (parsed.hasErrors()) return Import(source, false)
         val endpoint = parsed.get(listOf("endpoint")) as? TomlTable ?: return endpointExport(parsed) ?: Import(source, false)
-        // A non-empty client_random_auth_key is still refused. TrustTunnel 1.3.0
-        // reads it, and the desktop accepts it; this app has no control that sets
-        // one. The endpoint writes an empty one into every export, so only a key
-        // with something in it is refused. Anything else that is there, blank or
-        // not a string, is refused too: no core would read it as no key.
         val authKey = endpoint.get(listOf("client_random_auth_key"))
-        if (authKey != null && authKey != "") throw ImportRefused(R.string.text_this_server_needs_a_newer_trusttunnel_core)
+        if (authKey != null && !DeepLinkImport.validAuthKey(authKey)) throw ImportRefused(R.string.text_invalid_auth_key)
         rejectUnknownTlsProfile(endpoint)
         val subscription = subscriptionKeys.any { lookup(parsed, it) != null }
         // With a subscription the server's own settings are optional, as in a link,

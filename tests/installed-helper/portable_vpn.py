@@ -26,9 +26,25 @@ async def serve_probe(reader, writer, key):
             version, count = await reader.readexactly(2)
             assert version == 5 and 0 in await reader.readexactly(count)
             writer.write(b"\x05\x00")
-            assert await reader.readexactly(4) == b"\x05\x01\x00\x01"
-            assert socket.inet_ntoa(await reader.readexactly(4)) == DEST[0]
-            assert int.from_bytes(await reader.readexactly(2), "big") == DEST[1]
+            version, command, reserved, addr_type = await reader.readexactly(4)
+            assert version == 5 and reserved == 0
+            if addr_type == 1:
+                host = socket.inet_ntop(socket.AF_INET, await reader.readexactly(4))
+            elif addr_type == 4:
+                address = ipaddress.IPv6Address(await reader.readexactly(16))
+                host = str(address.ipv4_mapped or address)
+            elif addr_type == 3:
+                size = (await reader.readexactly(1))[0]
+                host = (await reader.readexactly(size)).decode("ascii")
+            else:
+                raise ValueError(f"Unknown SOCKS address type {addr_type}")
+            port = int.from_bytes(await reader.readexactly(2), "big")
+            if command != 1 or (host, port) != DEST:
+                # The OS can also send DNS or adapter probes through the tunnel.
+                # This responder serves only our one synthetic TCP destination.
+                writer.write(b"\x05\x02\x00\x01" + b"\0" * 6)
+                await writer.drain()
+                return
             writer.write(b"\x05\x00\x00\x01" + b"\0" * 6)
             nonce = await reader.readexactly(32)
             writer.write(hmac.digest(key, nonce, hashlib.sha256))
@@ -38,6 +54,15 @@ async def serve_probe(reader, writer, key):
         await writer.wait_closed()
 
 
+def connection_config(cert, address, password):
+    return ('vpn_mode = "general"\nkillswitch_enabled = false\n'
+            f'[endpoint]\nhostname = "vpn.invalid"\naddresses = ["{address}:29443"]\n'
+            f'username = "test"\npassword = "{password}"\nupstream_protocol = "http2"\nhas_ipv6 = false\n'
+            f'certificate = """{cert.read_text()}"""\n'
+            '[listener.tun]\nchange_system_dns = false\nmtu_size = 1500\n'
+            f'included_routes = ["{DEST[0]}/32"]\nexcluded_routes = []\n')
+
+
 def seed_profile(cert, address, password):
     base = Path.home() / ("Library/Preferences" if MAC else ".config") / "FreeTunnel/FreeTunnel"
     base.mkdir(parents=True, exist_ok=True)
@@ -45,12 +70,7 @@ def seed_profile(cert, address, password):
     assert not index.exists(), "Desktop probe requires an empty profile"
     profile = base / "probe.toml"
     profile.touch(mode=0o600, exist_ok=False)
-    profile.write_text('vpn_mode = "general"\nkillswitch_enabled = false\n'
-                       f'[endpoint]\nhostname = "vpn.invalid"\naddresses = ["{address}:29443"]\n'
-                       f'username = "test"\npassword = "{password}"\nupstream_protocol = "http2"\nhas_ipv6 = false\n'
-                       f'certificate = """{cert.read_text()}"""\n'
-                       '[listener.tun]\nchange_system_dns = false\nmtu_size = 1500\n'
-                       f'included_routes = ["{DEST[0]}/32"]\nexcluded_routes = []\n')
+    profile.write_text(connection_config(cert, address, password))
     index.write_text(json.dumps([str(profile)]))
 
 

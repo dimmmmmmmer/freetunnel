@@ -1,6 +1,6 @@
 import Foundation
 
-/// Same v1 TLV format emitted by the desktop (DEEP_LINK.md).
+/// Same TLV format emitted by the desktop (DEEP_LINK.md).
 public enum DeepLinkEncoder {
     public static func encode(_ config: Configuration) throws -> String {
         let fields = EditorFields(config)
@@ -11,11 +11,13 @@ public enum DeepLinkEncoder {
             output += data
         }
         func string(_ tag: Int, _ value: String) { entry(tag, Data(value.utf8)) }
-        entry(0, varint(1))
+        let key = config.endpoint["client_random_auth_key"] as? String ?? ""
+        entry(0, varint(key.isEmpty ? 1 : 2))
         string(1, fields.hostname)
         for address in config.endpoint["addresses"] as? [String] ?? [] { string(2, address) }
         string(5, fields.username)
         string(6, fields.password)
+        if !key.isEmpty { string(15, key) }
         for (tag, data) in try optionalFields(fields) { entry(tag, data) }
         if !config.dnsUpstreams.isEmpty {
             var data = Data()

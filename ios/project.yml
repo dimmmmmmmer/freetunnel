@@ -33,6 +33,7 @@ targets:
       - path: ../assets/fonts/inter/Inter-Medium.ttf
       - path: ../licenses/common
         type: folder
+      - path: ../android/core-source.json
       - path: ../THIRD_PARTY_NOTICES.md
       - path: ../data/geo/presets.json
       - path: ../data/split/recommended-russia.txt

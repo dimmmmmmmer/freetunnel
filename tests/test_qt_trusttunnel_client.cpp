@@ -115,6 +115,7 @@ private slots:
 
     void cleanup()
     {
+        qunsetenv("FT_TEST_MONITOR_OFFLINE");
         mockcore::Controller::instance().blockEndpointPreparation(false);
         mockcore::Controller::instance().releaseConnect(); // unstick any blocked connect
         QPointer<QtTrustTunnelClient> guard(m_client);
@@ -131,6 +132,8 @@ private slots:
     }
 
     void connectReachesConnectedAndDisconnects();
+    void earlyTransportConnectionWaitsForListener_data();
+    void earlyTransportConnectionWaitsForListener();
     void anAppRuleTakesItsOwnConnectionOutOfTheTunnel();
     void selectiveModeSendsAMatchedAppTheOtherWay();
     void aRuleAddedMidSessionDecidesTheNextConnection();
@@ -169,6 +172,7 @@ private slots:
     void loggingOffFromTheFirstSessionWritesNowhere();
     void theCoreStartsOnTheAdapterItCallsActive();
     void aSessionFollowsTheNetworkToAnotherAdapter();
+    void startupMonitorEventReachesAdoptedClient();
     void uplinkLossIsReportedAndSoIsItsReturn();
     void uplinkBlipIsNotAMove();
     void uplinkMoveGoesAheadWhenItsDnsCannotBeRead();
@@ -271,9 +275,7 @@ private:
         return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
     }
 
-    // Connected, and adopted: the first live edit is how a test knows the client
-    // holds the session, since a CONNECTED event can be handled before the
-    // finished attempt is. Returns the session's id.
+    // Return the connected session after its first live edit has been submitted.
     quint64 connectedWithLiveSession(const QString &toml = validConfigToml())
     {
         auto &ctl = mockcore::Controller::instance();
@@ -346,6 +348,53 @@ void TestQtTrustTunnelClient::connectReachesConnectedAndDisconnects()
     // to Error/Reconnecting from stray callbacks or timers.
     QTest::qWait(600);
     QCOMPARE(m_lastState, State::Disconnected);
+}
+
+void TestQtTrustTunnelClient::earlyTransportConnectionWaitsForListener_data()
+{
+    QTest::addColumn<bool>("listenerFails");
+    QTest::addColumn<bool>("losesTransport");
+    QTest::newRow("listener installed") << false << false;
+    QTest::newRow("listener failed") << true << false;
+    QTest::newRow("transport lost during setup") << false << true;
+}
+
+void TestQtTrustTunnelClient::earlyTransportConnectionWaitsForListener()
+{
+    QFETCH(bool, listenerFails);
+    QFETCH(bool, losesTransport);
+    auto &ctl = mockcore::Controller::instance();
+    QSignalSpy connected(m_client, &QtTrustTunnelClient::vpnConnected);
+    QSignalSpy presence(m_client, &QtTrustTunnelClient::sessionPresenceChanged);
+    ctl.setBlockConnect(true);
+    beginConnect();
+    QTRY_VERIFY(ctl.connectCallCount() == 1);
+    const auto id = ctl.lastClientId();
+    ctl.fireStateChanged(id, ag::VPN_SS_CONNECTED);
+    // Read the state on the owner thread, behind the queued transport callback.
+    State beforeListener;
+    QMetaObject::invokeMethod(m_client, [&]() { beforeListener = m_client->state(); },
+                              Qt::BlockingQueuedConnection);
+    QCOMPARE(beforeListener, State::Connecting);
+    QCOMPARE(connected.count(), 0);
+
+    if (losesTransport)
+        ctl.fireStateChanged(id, ag::VPN_SS_WAITING_RECOVERY);
+    if (listenerFails)
+        ctl.setConnectError("Failed to create listener");
+    ctl.releaseConnect();
+    if (listenerFails) {
+        QTRY_COMPARE(m_lastState, State::Error);
+        QCOMPARE(connected.count(), 0);
+    } else {
+        QTRY_VERIFY(!presence.isEmpty() && presence.last().at(0).toBool());
+        if (losesTransport) {
+            QCOMPARE(connected.count(), 0);
+            ctl.fireStateChanged(id, ag::VPN_SS_CONNECTED);
+        }
+        QTRY_COMPARE(m_lastState, State::Connected);
+        QCOMPARE(connected.count(), 1);
+    }
 }
 
 // End to end through the real decision path: this test binary opens a real
@@ -1528,6 +1577,16 @@ void TestQtTrustTunnelClient::theCoreStartsOnTheAdapterItCallsActive()
     beginConnect();
     QTRY_VERIFY(ctl.connectCallCount() >= 1);
     QCOMPARE(mockcore::Controller::outboundInterface(), 4242u);
+}
+
+void TestQtTrustTunnelClient::startupMonitorEventReachesAdoptedClient()
+{
+    auto &ctl = mockcore::Controller::instance();
+    qputenv("FT_TEST_MONITOR_OFFLINE", "1");
+    beginConnect();
+    QTRY_VERIFY(ctl.connectCallCount() > 0);
+    QTRY_COMPARE(ctl.networkChanges(ctl.lastClientId()).size(), std::size_t{1});
+    QCOMPARE(ctl.networkChanges(ctl.lastClientId()).front().state, ag::VPN_NS_NOT_CONNECTED);
 }
 
 // The cable the session started on is unplugged and Wi-Fi is up. On Windows the

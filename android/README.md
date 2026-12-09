@@ -21,13 +21,10 @@ certificate is not an official release or an update compatibility contract.
   app is open, subscriptions refresh when at least 24 hours old (failed requests
   retry no sooner than one hour). A changed server hostname needs confirmation;
   local routing, DNS and transport preferences are preserved. Automatic refresh is
-  suspended for configurations with custom SNI. Servers that need an auth key are
-  refused: this app has no control that sets one. The rules for each version 2 field are the
-  desktop's, in [DEEP_LINK.md](../DEEP_LINK.md); for TOML, only an empty
-  `client_random_auth_key` counts as no key. That is stricter than the
-  desktop, which also reads a blank key, or one that is not a string, as no
-  key. The endpoint writes only an empty key or a hex one, so the two differ
-  only on a file edited by hand. Of a server's certificate, only
+  suspended for configurations with custom SNI. Client random authentication keys from subscriptions, links and TOML
+  are stored with the encrypted configuration. Sharing a keyed profile includes the
+  key in the version 2 link. The key must contain whole bytes in hexadecimal.
+  See [DEEP_LINK.md](../DEEP_LINK.md) for the wire format. Of a server's certificate, only
   the certificates are kept: other PEM data is left out and the import says
   so. A whole chain in one block, as the desktop's
   FreeTunnel 1.1.9 and earlier wrote one, is kept as it is. A certificate

@@ -57,6 +57,8 @@ final class ConfigForm {
          * {@code default} is stored as {@code boringssl}.
          */
         String tlsProfile;
+        /** Null keeps the stored key. An explicit empty string clears it. */
+        String authKey;
     }
 
     /** The longest config name, in characters (code points), as the desktop's kMaxConfigNameLength: the name is a file's name there. */
@@ -97,6 +99,8 @@ final class ConfigForm {
         f.customSni = string(endpoint, "custom_sni");
         f.clientRandom = string(endpoint, "client_random");
         f.certificate = string(endpoint, "certificate");
+        Object key = endpoint.get("client_random_auth_key");
+        if (key instanceof String) f.authKey = (String) key;
         f.allowIpv6 = flag(endpoint, "has_ipv6", true);
         f.skipVerification = flag(endpoint, "skip_verification", false);
         f.antiDpi = flag(endpoint, "anti_dpi", false);
@@ -155,6 +159,7 @@ final class ConfigForm {
         for (String address : addressList(f.addresses)) if (!validAddress(address)) return R.string.editor_error_address;
         for (String server : dnsList(f.dns)) if (!validDns(server)) return R.string.editor_error_dns;
         if (!f.clientRandom.trim().isEmpty() && !CLIENT_RANDOM.matcher(f.clientRandom.trim()).matches()) return R.string.editor_error_random;
+        if (f.authKey != null && !DeepLinkImport.validAuthKey(f.authKey)) return R.string.text_invalid_auth_key;
         if (f.tlsProfile != null && TlsProfiles.canonical(f.tlsProfile) == null) return R.string.text_tls_profile_unknown;
         if (!f.certificate.trim().isEmpty() && Certificates.fromPem(f.certificate.trim()).pem.trim().isEmpty()) return R.string.editor_error_certificate;
         return 0;
@@ -234,19 +239,26 @@ final class ConfigForm {
             if (edited != null) return edited;
             if (parse(existing) != null) return rewrite(existing, f, certificate.pem);
         }
-        return withProfile(DeepLinkImport.configText(f.hostname.trim(), addressList(f.addresses), f.username.trim(), f.password, clientRandomForCore(f.clientRandom),
-                dnsList(f.dns), f.customSni, f.allowIpv6, f.skipVerification, "http3".equals(f.protocol), f.antiDpi, certificate.pem), f.tlsProfile);
+        return withTransport(DeepLinkImport.configText(f.hostname.trim(), addressList(f.addresses), f.username.trim(), f.password, clientRandomForCore(f.clientRandom),
+                dnsList(f.dns), f.customSni, f.allowIpv6, f.skipVerification, "http3".equals(f.protocol), f.antiDpi, certificate.pem), f);
     }
 
-    /** A new config's text with this connection's profile inside [endpoint]. Empty and null add no key. Null when the name is refused. */
-    private static String withProfile(String text, String profile) {
-        if (profile == null) return text;
-        String stored = TlsProfiles.canonical(profile);
-        if (stored == null) return null;
-        if (stored.isEmpty()) return text;
-        String line = "tls_profile = " + DeepLinkImport.quoted(stored) + "\n";
+    private static String withTransport(String text, Fields f) {
+        String profile = storedProfile(f.tlsProfile);
+        if (f.tlsProfile != null && profile == null) return null;
+        String lines = transportLines(f.authKey, profile);
+        if (lines.isEmpty()) return text;
         int at = text.indexOf("\n[listener.tun]\n");
-        return at < 0 ? text + line : text.substring(0, at) + "\n" + line + text.substring(at);
+        return at < 0 ? text + lines : text.substring(0, at) + "\n" + lines + text.substring(at);
+    }
+
+    private static String transportLines(String key, String profile) {
+        StringBuilder text = new StringBuilder();
+        if (profile != null && !profile.isEmpty())
+            text.append("tls_profile = ").append(DeepLinkImport.quoted(profile)).append('\n');
+        if (key != null && !key.isEmpty())
+            text.append("client_random_auth_key = ").append(DeepLinkImport.quoted(key)).append('\n');
+        return text.toString();
     }
 
     /** The endpoint's keys the form shows, which it writes: the rest of the endpoint is the file's. */
@@ -275,7 +287,9 @@ final class ConfigForm {
                 clientRandomForCore(f.clientRandom), dnsList(f.dns), f.customSni, f.allowIpv6, f.skipVerification, "http3".equals(f.protocol), f.antiDpi, pem));
         String storedProfile = storedProfile(f.tlsProfile);
         if (f.tlsProfile != null && storedProfile == null) return null;
-        Set<String> owned = storedProfile == null ? FORM_KEYS : ownedWithProfile();
+        Set<String> owned = new HashSet<>(FORM_KEYS);
+        if (storedProfile != null) owned.add("tls_profile");
+        if (f.authKey != null) owned.add("client_random_auth_key");
         TomlTable endpoint = old.getTable("endpoint");
         if (endpoint != null) {
             for (String key : sorted(endpoint)) {
@@ -285,8 +299,7 @@ final class ConfigForm {
                 text.append(keyText(key)).append(" = ").append(value).append('\n');
             }
         }
-        if (storedProfile != null && !storedProfile.isEmpty())
-            text.append("tls_profile = ").append(DeepLinkImport.quoted(storedProfile)).append('\n');
+        text.append(transportLines(f.authKey, storedProfile));
         boolean hadTunnel = old.get(Arrays.asList("listener", "tun")) instanceof TomlTable;
         if (!hadTunnel) text.append('\n').append(DeepLinkImport.tunnelText());
         String result = text.toString();
@@ -294,13 +307,6 @@ final class ConfigForm {
         if (written == null) return null;
         String before = signature(old, false, owned);
         return before != null && before.equals(signature(written, !hadTunnel, owned)) && same(read(result), f, pem) ? result : null;
-    }
-
-    /** The form's keys plus tls_profile, when this write is setting that key. */
-    private static Set<String> ownedWithProfile() {
-        Set<String> owned = new HashSet<>(FORM_KEYS);
-        owned.add("tls_profile");
-        return owned;
     }
 
     /** The profile to store, empty for chrome. Null when this write leaves the file's key, and null when the name is one the core refuses. */
@@ -416,6 +422,8 @@ final class ConfigForm {
         String storedProfile = storedProfile(f.tlsProfile);
         if (f.tlsProfile != null && storedProfile == null) return null;
         Set<List<String>> drop = new HashSet<>();
+        if (f.authKey != null && f.authKey.isEmpty()) drop.add(Arrays.asList("endpoint", "client_random_auth_key"));
+        else if (f.authKey != null) values.put("client_random_auth_key", DeepLinkImport.quoted(f.authKey));
         if (storedProfile != null && storedProfile.isEmpty()) drop.add(Arrays.asList("endpoint", "tls_profile"));
         else if (storedProfile != null) values.put("tls_profile", DeepLinkImport.quoted(storedProfile));
         Map<List<String>, String> replace = new LinkedHashMap<>();
@@ -447,7 +455,8 @@ final class ConfigForm {
                 && dnsList(read.dns).equals(dnsList(f.dns)) && read.customSni.equals(f.customSni)
                 && read.clientRandom.equals(clientRandomForCore(f.clientRandom)) && read.protocol.equals("http3".equals(f.protocol) ? "http3" : "http2")
                 && read.allowIpv6 == f.allowIpv6 && read.skipVerification == f.skipVerification && read.antiDpi == f.antiDpi
-                && read.certificate.trim().equals(pem.trim()) && sameProfile(read, f);
+                && read.certificate.trim().equals(pem.trim()) && sameProfile(read, f)
+                && (f.authKey == null || f.authKey.equals(read.authKey == null ? "" : read.authKey));
     }
 
     /** A null profile on the form leaves the file's key, so it is not compared. Empty matches a key the write removed. */

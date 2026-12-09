@@ -1,0 +1,111 @@
+name: TrustTunnel preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/trusttunnel-preview.yml'
+      - 'vendor/**'
+      - 'src/vpn/**'
+      - 'include/vpn/**'
+      - 'android/core-source.json'
+      - 'ios/FreeTunnelCore/**'
+      - 'ios/patches/**'
+      - 'scripts/prepare-core-preview.py'
+      - 'scripts/check-core-auth-key.sh'
+      - 'scripts/export-patched-boringssl.sh'
+permissions:
+  contents: read
+
+jobs:
+  client:
+    name: Patched client and routing tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CONAN_VER: '2.31.1'
+      QT_VER: '6.9.3'
+      CC: clang-18
+      CXX: clang++-18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Apply each platform's series
+        run: |
+          git init -q upstream
+          git -C upstream fetch --depth 1 https://github.com/TrustTunnel/TrustTunnelClient.git "$(cat vendor/preview/client-ref.txt)"
+          git -C upstream checkout --detach FETCH_HEAD
+          for platform in desktop android ios; do
+            python3 scripts/prepare-core-preview.py "$platform" upstream "$RUNNER_TEMP/$platform"
+          done
+      - uses: ./.github/actions/qt
+      - name: Bootstrap native dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang-18 ninja-build libbsd-dev libsecret-1-dev libxcb1-dev libgl1-mesa-dev libxkbcommon-dev
+          python3 -m venv "$RUNNER_TEMP/tools"
+          source "$RUNNER_TEMP/tools/bin/activate"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+          cd "$RUNNER_TEMP/desktop"
+          pip install "conan==${CONAN_VER}" -r requirements.txt
+          python3 scripts/bootstrap_conan_deps.py
+          bash scripts/export-freetunnel-boringssl.sh
+          conan profile detect
+      - name: Build patched core and exercise both upstream and FreeTunnel regressions
+        run: |
+          cd "$RUNNER_TEMP/desktop"
+          RUSTUP_TOOLCHAIN="$(rustup show active-toolchain | cut -d ' ' -f 1)"
+          export RUSTUP_TOOLCHAIN
+          printf '\nadd_subdirectory("%s" FreeTunnel)\n' "$GITHUB_WORKSPACE" >> CMakeLists.txt
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
+            -DTT_CLIENT_VERSION="0.0.0-preview.$(git rev-parse --short=12 HEAD)" -DTRUSTTUNNEL_REPO_ROOT="$PWD" -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DIPV6_UNAVAILABLE=ON -DCMAKE_EXE_LINKER_FLAGS=-Wl,--copy-dt-needed-entries
+          targets=(test_tunnel test_domain_extractor_split test_http3_upstream_handoff test_upstream_multiplexer test_vpn_manager_fsm test_dns_routing)
+          cmake --build build --parallel 3 --target FreeTunnel trusttunnel_client "${targets[@]}"
+          status=0
+          for target in "${targets[@]}"; do
+            "build/core/$target" || status=1
+          done
+          exit "$status"
+      - name: Concurrent transfers through the patched client's HTTP/2 pool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash vendor/preview/check-endpoint.sh "$RUNNER_TEMP/desktop/build/trusttunnel/trusttunnel_client"
+
+  endpoint-rc:
+    name: Stable client against endpoint 1.3.2-rc.1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify the release binaries and connect to a local fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash vendor/preview/check-endpoint.sh
+
+  endpoint-next:
+    name: Post-RC endpoint subscription over HTTP/1, HTTP/2 and HTTP/3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: TrustTunnel/TrustTunnel
+          ref: 908ff1a0f2aeee5e73c0437cf3e7abd16e886065
+          persist-credentials: false
+      - run: cargo test --locked -p trusttunnel --test subscription -- --test-threads=1
+
+  ios-config:
+    name: iOS import, subscriptions and routing
+    runs-on: macos-26
+    timeout-minutes: 10
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: swift test --package-path ios/FreeTunnelCore

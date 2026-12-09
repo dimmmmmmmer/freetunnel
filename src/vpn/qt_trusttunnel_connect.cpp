@@ -16,6 +16,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <type_traits>
 
 #ifndef _WIN32
 #include <unistd.h>
@@ -47,6 +48,18 @@ static uint32_t captureWindowsPhysicalOutbound()
 #endif
 
 namespace {
+
+// TrustTunnel 1.3.0 takes the client pointer. Its successor delivers changes
+// on the monitor thread and makes the caller responsible for serialization.
+template <class Monitor = ag::AutoNetworkMonitor>
+std::unique_ptr<Monitor> makeNetworkMonitor(ag::TrustTunnelClient *client, const std::string &boundIf,
+                                            std::function<void(ag::VpnNetworkState)> notify)
+{
+    if constexpr (std::is_constructible_v<Monitor, decltype(notify), std::string>)
+        return std::make_unique<Monitor>(std::move(notify), boundIf);
+    else
+        return std::make_unique<Monitor>(client, boundIf);
+}
 
 // Bring a core client/monitor pair down in the order the core expects. Both
 // calls block, so this must never run on the owner's event loop.
@@ -288,6 +301,7 @@ QtTrustTunnelClient::AttemptPtr QtTrustTunnelClient::prepareAttempt(quint64 atte
     // worker builds this session. Adoption submits any newer snapshot.
     applyRoutingToSession();
     auto ctx = std::make_shared<ConnectAttempt>();
+    m_pendingNetworkState.reset();
     ctx->owner = this;
     ctx->guard = m_guard;
     ctx->attemptGen = attemptGen;
@@ -342,6 +356,7 @@ QtTrustTunnelClient::AttemptPtr QtTrustTunnelClient::prepareAttempt(quint64 atte
     // adopting the tail only on success discarded them.
     startCoreLogTail();
     ctx->callbacks = makeCallbacks(m_guard);
+    m_connectedBeforeAdoption = false;
     m_firstConnectFailuresSaid.clear(); // a new session has said nothing yet
     // The previous session goes with the attempt: retiring it blocks, and the
     // worker is where blocking belongs.
@@ -426,7 +441,20 @@ void QtTrustTunnelClient::runAttempt(const AttemptPtr &ctx)
                                                               std::move(ctx->callbacks));
 
         progress(tr("Starting network monitor..."));
-        ctx->monitor = std::make_unique<ag::AutoNetworkMonitor>(ctx->client.get(), ctx->boundIf);
+        auto notify = [guard = ctx->guard, owner = ctx->owner, generation = ctx->attemptGen](ag::VpnNetworkState state) {
+            std::lock_guard lock(guard->mutex);
+            if (!guard->alive || generation != guard->attemptGen)
+                return;
+            QMetaObject::invokeMethod(owner, [owner, generation, state]() {
+                if (generation != owner->m_guard->attemptGen)
+                    return;
+                if (owner->m_client)
+                    owner->m_client->notify_network_change(state);
+                else
+                    owner->m_pendingNetworkState = state;
+            }, Qt::QueuedConnection);
+        };
+        ctx->monitor = makeNetworkMonitor(ctx->client.get(), ctx->boundIf, std::move(notify));
         if (!ctx->monitor->start()) {
             ctx->outcome = ConnectAttempt::Outcome::FatalKeepGoing;
             ctx->error = tr("Failed to start network monitor");
@@ -467,6 +495,10 @@ void QtTrustTunnelClient::adoptAttempt(const AttemptPtr &ctx)
     switch (ctx->outcome) {
     case ConnectAttempt::Outcome::Connected:
         m_client = std::move(ctx->client);
+        if (m_pendingNetworkState) {
+            m_client->notify_network_change(*m_pendingNetworkState);
+            m_pendingNetworkState.reset();
+        }
         setPrivacyRouting(m_dnsThroughVpn, m_stunThroughVpn);
         emit sessionPresenceChanged(true);
         m_networkMonitor = std::move(ctx->monitor);
@@ -477,6 +509,10 @@ void QtTrustTunnelClient::adoptAttempt(const AttemptPtr &ctx)
         // over here or not at all.
         m_sessionRouting = ctx->routing;
         applyRoutingToSession();
+        if (m_connectedBeforeAdoption) {
+            m_connectedBeforeAdoption = false;
+            handleCoreConnected();
+        }
         break;
     case ConnectAttempt::Outcome::Retry:
         scheduleReconnect(ctx->error);

@@ -54,7 +54,13 @@ def endpoint(socks_port=None, log_path="incoming-android-endpoint.log", address=
                                       'credentials_file = "credentials.toml"\n'
                                       '[listen_protocols.http2]\n' + forward)
         with Path(log_path).open("w") as log:
-            process = subprocess.Popen([str(executable), "vpn.toml", "hosts.toml", "-l", "debug"],  # nosec B603 - Verified private copy, fixed argv.
+            command = [str(executable), "vpn.toml", "hosts.toml", "-l", "debug"]
+            if sys.platform == "win32":
+                # Only the official Linux endpoint runs in WSL1. It shares the
+                # native Windows network stack with the Wintun client and fixture.
+                command = ["wsl.exe", "--cd", str(root), "--exec", "/bin/sh", "-c",
+                           'echo $$ > endpoint.pid && exec ./trusttunnel_endpoint "$@"', "endpoint", *command[1:]]
+            process = subprocess.Popen(command,  # nosec B603 - Verified private copy, fixed argv.
                                        cwd=root, stdout=log, stderr=subprocess.STDOUT)
             try:
                 deadline = time.monotonic() + 10
@@ -69,7 +75,14 @@ def endpoint(socks_port=None, log_path="incoming-android-endpoint.log", address=
                         time.sleep(0.1)
                 yield root / "cert.pem"
             finally:
-                process.terminate()
+                if sys.platform == "win32" and (root / "endpoint.pid").exists():
+                    # Terminating wsl.exe alone leaves the Linux child holding the directory.
+                    pid = int((root / "endpoint.pid").read_text())
+                    if pid > 1:
+                        command = ["wsl.exe", "--cd", "/", "--exec", "/bin/kill", "-TERM", str(pid)]
+                        subprocess.run(command, check=False, timeout=10)  # nosec B603 - Positive child PID, no shell.
+                else:
+                    process.terminate()
                 try:
                     process.wait(timeout=5)
                 except subprocess.TimeoutExpired:

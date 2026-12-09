@@ -66,10 +66,7 @@ public enum ImportDocument {
         return source
     }
     private static func normalizeEndpoint(_ endpoint: inout [String: Any]) throws {
-        if let key = endpoint["client_random_auth_key"],
-            !(key is String) || !(key as? String ?? "").isEmpty {
-            throw ClientError.unsupportedFormat
-        }
+        if let key = endpoint["client_random_auth_key"] { _ = try Configuration.authKey(key) }
         if endpoint["addresses"] == nil,
             let address = endpoint.removeValue(forKey: "address") as? String {
             endpoint["addresses"] = [address]
@@ -175,6 +172,7 @@ extension ImportDocument {
         for (tag, key) in strings {
             if let bytes = records[tag] { endpoint[key] = try string(bytes) }
         }
+        if let bytes = records[15] { endpoint["client_random_auth_key"] = try Configuration.authKey(string(bytes)) }
         try applyFlags(records, to: &endpoint)
         try applyTransport(records, to: &endpoint)
         if let bytes = records[8] { endpoint["certificate"] = try certificates(bytes) }
@@ -218,7 +216,7 @@ extension ImportDocument {
             guard tag > 15 || records[tag] == nil else { throw ClientError.invalidConfig }
             records[tag] = bytes
         }
-        try validateVersionAndAuth(records)
+        if let version = records[0], try number(version) > 2 { throw ClientError.unsupportedFormat }
         var endpoint = try fields(records)
         let source = try records[14].map(string)
         if let source { _ = try Subscription.request(source) }
@@ -232,12 +230,6 @@ extension ImportDocument {
         return Document(
             toml: try Configuration(text).serialized(), subscription: source,
             trust: source == nil ? nil : subscriptionTrust(endpoint))
-    }
-    private static func validateVersionAndAuth(_ records: [Int: [UInt8]]) throws {
-        if let version = records[0], try number(version) > 2 { throw ClientError.unsupportedFormat }
-        if let auth = records[15], !(try string(auth)).isEmpty {
-            throw ClientError.unsupportedFormat
-        }
     }
     private static func certificates(_ bytes: [UInt8]) throws -> String {
         var offset = 0

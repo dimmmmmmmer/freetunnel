@@ -367,10 +367,14 @@ public final class DeepLinkImportTest {
         assertEquals(imported.toml, DeepLinkImport.parse(link(twice.toByteArray())).toml);
     }
 
-    @Test public void refusesARealAuthKey() {
-        refused(V2_AUTH_KEY, R.string.text_this_server_needs_a_newer_trusttunnel_core);
-        refused(link(withStatic(2, 15, "AABBCCDD")), R.string.text_this_server_needs_a_newer_trusttunnel_core);
-        refused(link(withStatic(1, 15, "aabbccdd")), R.string.text_this_server_needs_a_newer_trusttunnel_core);
+    @Test public void authKeyRoundTripsThroughMobileShare() throws Exception {
+        for (String input : new String[]{V2_AUTH_KEY, link(withStatic(2, 15, "AABBCCDD")), link(withStatic(1, 15, "aabbccdd"))}) {
+            TomlParseResult stored = Toml.parse(DeepLinkImport.parse(input).toml);
+            assertTrue("aabbccdd".equalsIgnoreCase(stored.getString("endpoint.client_random_auth_key")));
+            String shared = DeepLinkImport.encode(DeepLinkImport.linkOf("test", stored));
+            TomlParseResult imported = Toml.parse(DeepLinkImport.parse(shared).toml);
+            assertEquals(stored.getString("endpoint.client_random_auth_key"), imported.getString("endpoint.client_random_auth_key"));
+        }
         // Not hex, as in upstream's own test, or an odd length: the link is damaged.
         for (String bad : new String[]{"nothexx", "nothex", "aabbccgg", "abc", "\u0430\u0430", "aa bb", "0x00"})
             refused(link(withStatic(2, 15, bad)), R.string.text_the_link_is_damaged);
@@ -379,12 +383,13 @@ public final class DeepLinkImportTest {
         broken.write(plain, 0, plain.length);
         field(broken, 15, new byte[]{'a', (byte) 0xff});
         refused(link(broken.toByteArray()), R.string.text_the_link_contains_invalid_text);
-        // A subscription link with a key would not work after a fetch either.
+        // A link without static settings still offers its subscription.
         ByteArrayOutputStream both = new ByteArrayOutputStream();
         field(both, 0, new byte[]{2});
         text(both, 14, SUBSCRIPTION);
         text(both, 15, "aabbccdd");
-        refused(link(both.toByteArray()), R.string.text_this_server_needs_a_newer_trusttunnel_core);
+        assertNotNull(DeepLinkImport.subscription(link(both.toByteArray())));
+        refused(link(both.toByteArray()), R.string.text_subscription_links_are_not_supported_yet);
         // Every copy is checked, as TrustTunnel's own decoder does: an empty copy
         // before or after a broken one does not excuse it.
         for (boolean brokenFirst : new boolean[]{true, false}) {
@@ -535,7 +540,7 @@ public final class DeepLinkImportTest {
         field(onlySubscription, 0, new byte[]{2});
         text(onlySubscription, 14, SUBSCRIPTION);
         Object[][] rows = {
-            {withStatic(2, 15, "aabbccdd"), R.string.text_this_server_needs_a_newer_trusttunnel_core},
+            {withStatic(2, 15, "aabbccdd"), R.string.text_the_link_contains_an_invalid_certificate},
             {noUsername.toByteArray(), R.string.text_the_link_is_missing_required_server_settings},
             {onlySubscription.toByteArray(), R.string.text_subscription_links_are_not_supported_yet},
         };
@@ -711,10 +716,10 @@ public final class DeepLinkImportTest {
                 CertificateVectors.pemBlock("CERTIFICATE", PKCS8_DER), "certificate line\n"})
             exportRefused(endpointExport("\"\"\"\n" + pem + "\"\"\""),
                     R.string.text_the_configuration_contains_an_invalid_certificate);
-        // A real auth key, of any type: only an empty one is none.
-        for (String value : new String[]{"\"aabbccdd\"", "\" \"", "5", "[\"aa\"]"})
+        // Reject malformed keys and values of the wrong type.
+        for (String value : new String[]{"\"aabbccdg\"", "\" \"", "5", "[\"aa\"]"})
             exportRefused(NO_CERTIFICATE.replace("client_random_auth_key = \"\"", "client_random_auth_key = " + value),
-                    R.string.text_this_server_needs_a_newer_trusttunnel_core);
+                    R.string.text_invalid_auth_key);
         // A subscription without the server's own settings.
         for (String missing : new String[]{"hostname = \"vpn.example.com\"", "username = \"alice\"",
                 "password = \"s3cret\"", "addresses = [\"1.2.3.4:443\", \"[2001:db8::1]:443\"]"})
@@ -724,8 +729,8 @@ public final class DeepLinkImportTest {
         // In the desktop's order, as for a link: the auth key, then the server's own
         // settings, then the certificate.
         String nothingToPin = endpointExport("\"\"\"\n" + CertificateVectors.keyPem() + "\"\"\"");
-        exportRefused(nothingToPin.replace("client_random_auth_key = \"\"", "client_random_auth_key = \"aa\""),
-                R.string.text_this_server_needs_a_newer_trusttunnel_core);
+        exportRefused(nothingToPin.replace("client_random_auth_key = \"\"", "client_random_auth_key = \"az\""),
+                R.string.text_invalid_auth_key);
         exportRefused(nothingToPin.replace("username = \"alice\"", ""), R.string.text_subscription_links_are_not_supported_yet);
         exportRefused(nothingToPin.replace("subscription_url = \"" + SUBSCRIPTION + "\"\n", "").replace("username = \"alice\"", ""),
                 R.string.text_the_configuration_is_missing_required_server_settings);

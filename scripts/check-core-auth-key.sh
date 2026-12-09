@@ -3,11 +3,18 @@ set -euo pipefail
 
 FT_SMOKE_BIN_DIR="${BIN_DIR:-}"
 FT_SMOKE_FIXTURE_IP="${FIXTURE_IP:-}"
+FT_SMOKE_ENDPOINT_VERSION=1.3.1
+FT_SMOKE_CLIENT_VERSION=1.3.0
+FT_SMOKE_PARALLEL=false
+FT_SMOKE_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 while (($#)); do
   case "$1" in
     --bin-dir) (($# >= 2)) || { echo 'Missing value for --bin-dir' >&2; exit 2; }; FT_SMOKE_BIN_DIR="$2"; shift 2 ;;
     --fixture-ip) (($# >= 2)) || { echo 'Missing value for --fixture-ip' >&2; exit 2; }; FT_SMOKE_FIXTURE_IP="$2"; shift 2 ;;
-    -h|--help) echo 'Usage: scripts/check-core-auth-key.sh --bin-dir DIR --fixture-ip HOST_LOCAL_IPV4'; exit 0 ;;
+    --endpoint-version) (($# >= 2)) || { echo 'Missing value for --endpoint-version' >&2; exit 2; }; FT_SMOKE_ENDPOINT_VERSION="$2"; shift 2 ;;
+    --client-version) (($# >= 2)) || { echo 'Missing value for --client-version' >&2; exit 2; }; FT_SMOKE_CLIENT_VERSION="$2"; shift 2 ;;
+    --parallel-transfers) FT_SMOKE_PARALLEL=true; shift ;;
+    -h|--help) echo 'Usage: scripts/check-core-auth-key.sh --bin-dir DIR --fixture-ip HOST_LOCAL_IPV4 [--endpoint-version VERSION] [--client-version VERSION] [--parallel-transfers]'; exit 0 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -35,11 +42,15 @@ if address.version != 4:
 if address.is_loopback:
     raise SystemExit("FIXTURE_IP cannot be loopback; the client bypasses loopback SOCKS destinations")
 PY
+if ! ip -4 -o addr show | awk -v ip="$FT_SMOKE_FIXTURE_IP" '{split($4, a, "/"); if (a[1] == ip) found=1} END {exit !found}'; then
+  echo "FIXTURE_IP must be assigned to this host" >&2
+  exit 2
+fi
 fixture_route="$(ip route get "$FT_SMOKE_FIXTURE_IP" 2>/dev/null || true)"
 if ! python3 - "$FT_SMOKE_FIXTURE_IP" "$fixture_route" <<'PY'
 import re, sys
 address, route = sys.argv[1:]
-pattern = rf"^local {re.escape(address)} dev lo table local(?:\s|$)"
+pattern = rf"^local {re.escape(address)} dev lo(?:\s|$)"
 sys.exit(0 if re.search(pattern, route) else 1)
 PY
 then
@@ -109,8 +120,8 @@ action = "deny"
 EOF2
 
 cd "$FT_SMOKE_DIR"
-[[ "$("$FT_SMOKE_ENDPOINT" --version)" == '1.3.1' ]] || { echo 'Unexpected endpoint binary version' >&2; exit 2; }
-[[ "$("$FT_SMOKE_CLIENT" --version)" == 'trusttunnel_client 1.3.0' ]] || { echo 'Unexpected client binary version' >&2; exit 2; }
+[[ "$("$FT_SMOKE_ENDPOINT" --version)" == "$FT_SMOKE_ENDPOINT_VERSION" ]] || { echo 'Unexpected endpoint binary version' >&2; exit 2; }
+[[ "$("$FT_SMOKE_CLIENT" --version)" == "trusttunnel_client $FT_SMOKE_CLIENT_VERSION" ]] || { echo 'Unexpected client binary version' >&2; exit 2; }
 "$FT_SMOKE_ENDPOINT" --loglvl debug endpoint.toml tls_hosts.toml > endpoint.log 2>&1 &
 FT_SMOKE_ENDPOINT_PID=$!
 python3 -m http.server "$HTTP_PORT" --bind "$FT_SMOKE_FIXTURE_IP" --directory "$FT_SMOKE_DIR/www" > http.log 2>&1 &
@@ -171,6 +182,9 @@ for _ in $(seq 1 100); do
 done
 [[ "$positive" == local-auth-ok ]] || { echo "positive auth-key request failed" >&2; cat endpoint.log "$FT_SMOKE_DIR/client-correct.log"; exit 1; }
 echo "PASS correct auth key: local HTTP fixture returned '$positive' through loopback SOCKS"
+if [[ "$FT_SMOKE_PARALLEL" == true ]]; then
+  python3 "$FT_SMOKE_ROOT/vendor/preview/check-http2-transfers.py" "$FT_SMOKE_FIXTURE_IP" "$SOCKS_PORT"
+fi
 stop_client
 
 for mode in wrong missing; do
@@ -214,5 +228,5 @@ if [[ "$get_count" -ne 1 ]]; then
 fi
 echo "PASS endpoint log confirms authenticated tunnel to ${FT_SMOKE_FIXTURE_IP}:${HTTP_PORT}"
 echo "PASS endpoint log confirms wrong-key and missing-key authentication denials"
-echo "PASS fixture received exactly one GET, from the correct-key request"
+echo "PASS fixture received exactly one GET for /, from the correct-key request"
 echo "All local auth-key checks passed."

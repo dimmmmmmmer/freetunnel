@@ -1,0 +1,76 @@
+--- a/core/src/fake_upstream.cpp
++++ b/core/src/fake_upstream.cpp
+@@ -55,9 +55,10 @@
+     if (proto == IPPROTO_TCP && is_global_ipv6_unicast(addr->dst) && vpn->bypass_upstream
+             && vpn->bypass_upstream->ip_version_availability.test(IPV4)
+             && (!vpn->bypass_upstream->ip_version_availability.test(IPV6) || vpn_network_manager_has_limited_ipv6()
++                    || !vpn->endpoint_upstream || !vpn->endpoint_upstream->ip_version_availability.test(IPV6)
+                     || std::chrono::steady_clock::now() >= vpn->direct_ipv6_confirmed_until)) {
+         // A synthetic ACK can cancel the application's IPv4 attempt before we know
+-        // whether the eventual direct peer is reachable. Only delay that ACK; the
++        // whether the route selected by the hostname can carry IPv6. Only delay that ACK; the
+         // application still controls which address to dial, including IPv6-only peers.
+         m_delayed_connections.emplace(id, event_loop::schedule(vpn->parameters.ev_loop, [this, id]() {
+             m_delayed_connections.at(id).release();
+--- a/core/test/test_tunnel.cpp
++++ b/core/test/test_tunnel.cpp
+@@ -1137,6 +1137,9 @@
+ // unreachable status at once, so that the application can fall back to IPv4. With early ACK, the client
+ // gets a successful connect result, and the connection fails only after the migration to the endpoint.
+ TEST_F(ExternalSecureDnsEarlyAckTest, Ipv6DestinationUnreachableWithoutEndpointIpv6) {
++    // Isolate unconditional early ACK. With a hostname exclusion FreeTunnel must
++    // wait for this flow's SNI before it can choose either route (covered below).
++    ASSERT_TRUE(vpn.domain_filter.update_exclusions(VPN_MODE_GENERAL, ""));
+     vpn.endpoint_upstream->update_ip_availability(IpVersionSet{1 << IPV4});
+     src = SocketAddress("[::1:1:1:1]:1000");
+     dst = SocketAddress("[::2:2:2:2]:443");
+@@ -1156,6 +1159,9 @@
+ // Early ACK does not apply to IPv6 destinations: the connection goes to the endpoint at once, and the
+ // client gets the connect result from the endpoint.
+ TEST_F(ExternalSecureDnsEarlyAckTest, Ipv6DestinationGoesToEndpointAtOnce) {
++    // Isolate unconditional early ACK. With a hostname exclusion FreeTunnel must
++    // wait for this flow's SNI before it can choose either route (covered below).
++    ASSERT_TRUE(vpn.domain_filter.update_exclusions(VPN_MODE_GENERAL, ""));
+     src = SocketAddress("[::1:1:1:1]:1000");
+     dst = SocketAddress("[::2:2:2:2]:443");
+     m_client_id = vpn.listener_conn_id_generator.get();
+@@ -1898,6 +1904,39 @@
+     auto v4 = request("192.0.2.1:443");
+     EXPECT_FALSE(client_listener->connections[v6].result);
+     EXPECT_EQ(client_listener->connections[v4].result, CCR_PASS);
++}
++
++// Both names can share this IPv6 address. Even a recently confirmed direct
++// uplink does not mean the IPv4-only endpoint can carry the other hostname.
++TEST_F(LimitedIpv6Test, Ipv4OnlyEndpointAllowsFallbackWithoutLosingIpv6Bypass) {
++    vpn.exclusions_tcp_early_ack_enabled = true;
++    vpn_network_manager_set_limited_ipv6_interface(0);
++    vpn.endpoint_upstream->update_ip_availability(IpVersionSet{1 << IPV4});
++    ASSERT_TRUE(vpn.domain_filter.update_exclusions(VPN_MODE_GENERAL, "*.localhost"));
++    const auto bypass = request("[2001:db8::1]:443");
++    const auto tunneled = request("[2001:db8::1]:443");
++    EXPECT_FALSE(client_listener->connections[bypass].result);
++    EXPECT_FALSE(client_listener->connections[tunneled].result);
++    const auto ipv4 = request("192.0.2.1:443");
++    EXPECT_EQ(client_listener->connections[ipv4].result, CCR_PASS);
++    EXPECT_TRUE(redirect_upstream->connections.empty());
++    EXPECT_TRUE(bypass_upstream->connections.empty());
++
++    vpn_event_loop_exit(ev_loop.get(), Millis{850});
++    vpn_event_loop_run(ev_loop.get());
++    for (auto id : {bypass, tunneled}) {
++        ASSERT_EQ(client_listener->connections[id].result, CCR_PASS);
++        tun.listener_handler(client_listener, CLIENT_EVENT_CONNECTION_ACCEPTED, &id);
++    }
++    ClientRead excluded = {bypass, CLIENT_HELLO_SUB_LOCALHOST, std::size(CLIENT_HELLO_SUB_LOCALHOST), 0};
++    tun.listener_handler(client_listener, CLIENT_EVENT_READ, &excluded);
++    ASSERT_EQ(bypass_upstream->connections.size(), 1u);
++    // The other ClientHello names localhost, which does not match *.localhost.
++    ClientRead included = {tunneled, CLIENT_HELLO, std::size(CLIENT_HELLO), 0};
++    tun.listener_handler(client_listener, CLIENT_EVENT_READ, &included);
++    EXPECT_TRUE(redirect_upstream->connections.empty());
++    EXPECT_EQ(bypass_upstream->connections.size(), 1u);
++    EXPECT_FALSE(client_listener->connections.contains(tunneled));
+ }
+ 
+ TEST_F(LimitedIpv6Test, ColdUplinkDelaysAckUntilDirectIpv6Succeeds) {

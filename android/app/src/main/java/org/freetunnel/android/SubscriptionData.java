@@ -174,7 +174,7 @@ final class SubscriptionData {
         TomlTable endpoint = root.getTable("endpoint");
         TomlTable table = endpoint == null ? root : endpoint;
         Object key = table.get("client_random_auth_key");
-        if (key != null && !"".equals(key)) throw new IOException("Newer core required");
+        if (key != null && !DeepLinkImport.validAuthKey(key)) throw new IOException("Invalid authentication key");
         String source = table.getString("subscription_url");
         if (source == null && table.getTable("subscription") != null)
             source = table.getTable("subscription").getString("url");
@@ -278,7 +278,7 @@ final class SubscriptionData {
         JSONObject json = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
         Object version = json.opt("version");
         if (!(version instanceof Number) || ((Number)version).doubleValue() != 1) throw new IOException("Unsupported subscription version");
-        if (flag(json, "skip_verification", false) || !text(json, "client_random_auth_key", "").isEmpty()) throw new IOException("Unsupported subscription security");
+        if (flag(json, "skip_verification", false)) throw new IOException("Unsupported subscription security");
         ConfigForm.Fields f = previous == null ? new ConfigForm.Fields() : ConfigForm.read(previous);
         f.hostname = required(json, "hostname"); f.addresses = required(json, "address");
         f.username = required(json, "username"); f.password = required(json, "password");
@@ -289,6 +289,7 @@ final class SubscriptionData {
         f.skipVerification = false;
         f.customSni = text(json, "custom_sni", ""); f.clientRandom = text(json, "client_random_prefix", "");
         f.certificate = text(json, "certificate", "");
+        if (json.has("client_random_auth_key")) f.authKey = text(json, "client_random_auth_key", "");
         if (json.has("tls_profile")) {
             String stored = TlsProfiles.canonical(text(json, "tls_profile", ""));
             if (stored == null) throw new IOException("Unsupported TLS profile");
