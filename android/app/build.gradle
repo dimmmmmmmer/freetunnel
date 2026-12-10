@@ -27,8 +27,8 @@ dependencies {
     implementation 'org.tomlj:tomlj:2.2.0'
     // Tomlj exposes these annotations in its API without a transitive dependency.
     // Kotlin 2.4 needs them on the compilation classpath.
-    compileOnly 'org.checkerframework:checker-qual:4.4.0'
-    androidTestCompileOnly 'org.checkerframework:checker-qual:4.4.0'
+    compileOnly 'org.checkerframework:checker-qual:4.5.0'
+    androidTestCompileOnly 'org.checkerframework:checker-qual:4.5.0'
     implementation 'org.bouncycastle:bcprov-jdk15to18:1.87'
     // The QR code a TV shows for Receive from phone (LinkReceiver). MIT, no
     // dependencies of its own, about 40 KB, where zxing's core is about 550 KB.
