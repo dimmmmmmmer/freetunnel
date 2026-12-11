@@ -1,7 +1,7 @@
 // Keep the Kotlin compiler used by AGP's built-in Kotlin at our tested version.
 buildscript {
     repositories { google(); mavenCentral() }
-    dependencies { classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21' }
+    dependencies { classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0' }
 }
 
 plugins {
