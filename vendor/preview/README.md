@@ -2,9 +2,10 @@
 
 The workflow tests the client revision in `client-ref.txt`, the official endpoint
 `v1.3.2-rc.1` binary with the stable 1.3.0 CLI, and post-RC endpoint commit
-`908ff1a0f2aeee5e73c0437cf3e7abd16e886065`. The client revision is an
-unreleased commit. Production builds use `scripts/upstream_ref.txt` and
-`android/core-source.json`.
+`908ff1a0f2aeee5e73c0437cf3e7abd16e886065`. The client revision is
+`v1.3.2-rc.2`. Production builds use `scripts/upstream_ref.txt` and
+`android/core-source.json`. The desktop backport for macOS DNS teardown
+is already in RC.2, so the desktop preview skips that patch.
 
 To prepare a candidate from a local upstream clone containing that commit, run
 `python3 scripts/prepare-core-preview.py desktop /path/to/TrustTunnelClient /tmp/tt-desktop`.
@@ -51,4 +52,4 @@ The post-RC endpoint includes the HTTP/2 flow-control crash fix, the h2
 security update and an HTTP/3 end-of-response fix under packet loss. Confirm
 all three in a tagged server release before recommending that version.
 See the [endpoint changelog](https://github.com/TrustTunnel/TrustTunnel/blob/908ff1a0f2aeee5e73c0437cf3e7abd16e886065/CHANGELOG.md)
-and [client changelog](https://github.com/TrustTunnel/TrustTunnelClient/blob/9ec0345f3bbb8a396be7c5040f6f458b57751c91/CHANGELOG.md).
+and [client changelog](https://github.com/TrustTunnel/TrustTunnelClient/blob/v1.3.2-rc.2/CHANGELOG.md).
