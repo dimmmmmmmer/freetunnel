@@ -754,10 +754,10 @@ Bundled and shaded inside Tomlj.
 
 Compile-time annotations for the Tomlj API; not packaged in the app.
 
-- Version: checker-qual 4.4.0 (`org.checkerframework:checker-qual:4.4.0`)
+- Version: checker-qual 4.5.0 (`org.checkerframework:checker-qual:4.5.0`)
 - License: MIT, [licenses/android/checker-qual.txt](licenses/android/checker-qual.txt)
 - Copyright: Copyright 2004-present by the Checker Framework developers
-- Source: <https://github.com/typetools/checker-framework/tree/checker-framework-4.4.0/checker-qual>
+- Source: <https://github.com/typetools/checker-framework/tree/checker-framework-4.5.0/checker-qual>
 
 #### Bouncy Castle
 
@@ -785,7 +785,7 @@ Compile-time annotations for the Tomlj API; not packaged in the app.
 
 #### Kotlin standard library and kotlinx.coroutines
 
-- Version: kotlin-stdlib 2.4.21, kotlinx-coroutines-core and
+- Version: kotlin-stdlib 2.5.0, kotlinx-coroutines-core and
   kotlinx-coroutines-android 1.9.0 (a dependency of AndroidX Lifecycle),
   JetBrains annotations 23.0.0
 - License: Apache-2.0, with the NOTICE files of Kotlin and kotlinx.coroutines
@@ -796,7 +796,7 @@ Compile-time annotations for the Tomlj API; not packaged in the app.
   no notice in compiled form.
 - Copyright: Copyright 2010-2024 JetBrains s.r.o and respective authors and
   developers; Copyright 2016-2024 JetBrains s.r.o and contributors (kotlinx.coroutines)
-- Source: <https://github.com/JetBrains/kotlin/tree/v2.4.21/libraries/stdlib>,
+- Source: <https://github.com/JetBrains/kotlin/tree/v2.5.0/libraries/stdlib>,
   <https://github.com/Kotlin/kotlinx.coroutines/tree/1.9.0>,
   <https://github.com/JetBrains/java-annotations>
 
