@@ -1,8 +1,11 @@
 # Android changes
 
-## Unreleased
+## 1.3.4
 
-- With **DNS always through VPN** enabled, new DNS over TLS and DNS over QUIC connections on port 853 use the VPN. Explicit app rules still take priority.
+### Fixed
+
+- **DNS always through VPN now covers encrypted DNS on port 853.** New DNS over TLS and DNS over QUIC connections follow this setting. Explicit app rules still take priority.
+- **Server authentication keys are preserved when you update a subscription or share its configuration by QR code.**
 
 ## 1.3.3
 
