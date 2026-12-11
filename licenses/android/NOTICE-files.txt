@@ -1,6 +1,6 @@
 NOTICE files of Apache-2.0 components (Apache License 2.0, section 4(d))
 
-[JetBrains/kotlin@v2.4.21: license/NOTICE.txt (Kotlin standard library)]
+[JetBrains/kotlin@v2.5.0: license/NOTICE.txt (Kotlin standard library)]
    =========================================================================
    ==  NOTICE file corresponding to the section 4 d of                    ==
    ==  the Apache License, Version 2.0,                                   ==
