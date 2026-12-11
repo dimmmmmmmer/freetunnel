@@ -1,0 +1,16 @@
+--- a/net/src/mac_dns_settings_manager.mm
++++ b/net/src/mac_dns_settings_manager.mm
+@@ -69,5 +69,4 @@
+     ~VpnMacDnsSettingsManagerImpl() {
+-        touch_prefs();
+         if (m_store) {
+             SCDynamicStoreSetDispatchQueue(m_store, nullptr);
+             // Detaching the queue does not cancel the callbacks that are already
+@@ -81,4 +80,7 @@
+             CFRelease(m_store);
+             m_store = nullptr;
+         }
++        // Reapply system preferences only after this manager can no longer
++        // receive a DNS change and write the tunnel servers back.
++        touch_prefs();
+     }

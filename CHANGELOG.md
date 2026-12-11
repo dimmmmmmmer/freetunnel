@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Fixed a possible macOS VPN helper crash when disconnecting while a system DNS change was pending.
+- On macOS, disconnecting restores the system DNS servers even when a DNS change is pending. This also fixes a possible VPN helper crash during disconnect.
 - The QR dialog stays below the window controls and enlarges the code when there is room.
 - With **DNS always through VPN** enabled, new DNS over TLS and DNS over QUIC connections on port 853 use the VPN. Explicit app rules still take priority.
 
