@@ -1,0 +1,19 @@
+Backport from https://github.com/TrustTunnel/TrustTunnelClient/commit/7ec2f6693b4c0a23e347f112d131f19b5badb2db
+
+--- a/net/src/mac_dns_settings_manager.mm
++++ b/net/src/mac_dns_settings_manager.mm
+@@ -70,6 +70,14 @@
+         touch_prefs();
+         if (m_store) {
+             SCDynamicStoreSetDispatchQueue(m_store, nullptr);
++            // Detaching the queue does not cancel the callbacks that are already
++            // scheduled on it. They capture `this` through `context.info`, so
++            // wait for them to finish before this object goes away, otherwise a
++            // late callback dereferences freed memory.
++            if (m_queue) {
++                dispatch_sync(m_queue, ^{
++                });
++            }
+             CFRelease(m_store);
+             m_store = nullptr;
+         }

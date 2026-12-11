@@ -11,7 +11,9 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).parent / "installed-helper"))
-from portable_vpn import DEST, connection_config, endpoint, interface, serve_probe
+from portable_vpn import (
+    DEST, MAC, TUN_DNS, connection_config, endpoint, initial_macos_dns, interface, serve_probe, wait_for_macos_dns,
+)
 
 
 async def helper_connection(exe, token_file, port):
@@ -84,6 +86,8 @@ async def verify_payload(key):
 
 async def run_session(exe, token_file, config, key):
     direct = await selected_interface()
+    if MAC:
+        original_dns = await initial_macos_dns()
     token = token_file.read_text().encode()
     with socket.socket() as reserve:
         reserve.bind(("127.0.0.1", 0))
@@ -110,11 +114,16 @@ async def run_session(exe, token_file, config, key):
             print(f"Test route {DEST[0]} moved from {direct} to {tunnel}", flush=True)
             await verify_payload(key)
         print("PASS first TCP request immediately after Connected and second request on the selected route", flush=True)
+        if MAC:
+            await wait_for_macos_dns(TUN_DNS)
         send(writer, cmd="disconnect")
         await event(reader, "state", "Disconnected")
         async with asyncio.timeout(30):
             while await selected_interface() != direct:
                 await asyncio.sleep(.25)
+        if MAC:
+            await wait_for_macos_dns(original_dns)
+            print("PASS macOS restored the pre-VPN default DNS servers", flush=True)
     finally:
         writer.close()
         await writer.wait_closed()
@@ -141,7 +150,10 @@ async def main():
             token.write_text(secrets.token_hex(16))
             with endpoint(server.sockets[0].getsockname()[1], "preview-endpoint.log", address, password) as cert:
                 try:
-                    await run_session(exe, token, connection_config(cert, address, password), key)
+                    config = connection_config(cert, address, password)
+                    await run_session(exe, token, config, key)
+                    if MAC:
+                        await run_session(exe, token, config, key)
                 except Exception:
                     evidence = [line for line in Path("preview-endpoint.log").read_text(errors="replace").splitlines()
                                 if DEST[0] in line and "password" not in line.lower()]

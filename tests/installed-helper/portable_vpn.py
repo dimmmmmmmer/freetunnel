@@ -16,6 +16,8 @@ from incoming_endpoint import endpoint
 
 DEST = ("192.0.2.77", 42857)
 MAC = sys.platform == "darwin"
+# VpnOsTunnel's default IPv4 resolvers when change_system_dns is enabled.
+TUN_DNS = ("46.243.231.30", "46.243.231.31")
 
 
 async def serve_probe(reader, writer, key):
@@ -59,7 +61,7 @@ def connection_config(cert, address, password):
             f'[endpoint]\nhostname = "vpn.invalid"\naddresses = ["{address}:29443"]\n'
             f'username = "test"\npassword = "{password}"\nupstream_protocol = "http2"\nhas_ipv6 = false\n'
             f'certificate = """{cert.read_text()}"""\n'
-            '[listener.tun]\nchange_system_dns = false\nmtu_size = 1500\n'
+            f'[listener.tun]\nchange_system_dns = {"true" if MAC else "false"}\nmtu_size = 1500\n'
             f'included_routes = ["{DEST[0]}/32"]\nexcluded_routes = []\n')
 
 
@@ -72,6 +74,33 @@ def seed_profile(cert, address, password):
     profile.touch(mode=0o600, exist_ok=False)
     profile.write_text(connection_config(cert, address, password))
     index.write_text(json.dumps([str(profile)]))
+
+
+async def macos_dns_servers():
+    proc = await asyncio.create_subprocess_exec("/usr/sbin/scutil", "--dns", stdout=asyncio.subprocess.PIPE)
+    output, _ = await proc.communicate()
+    if proc.returncode:
+        raise RuntimeError(f"scutil --dns exited with {proc.returncode}")
+    # Resolver #1 in the first section is the default, before per-domain and scoped resolvers.
+    primary = output.decode().partition("resolver #1\n")[2].split("\n\n", 1)[0]
+    return tuple(line.split()[-1] for line in primary.splitlines() if line.lstrip().startswith("nameserver["))
+
+
+async def initial_macos_dns():
+    servers = await macos_dns_servers()
+    if not servers or servers == TUN_DNS:
+        raise RuntimeError(f"Expected a distinct initial resolver, got {servers}")
+    return servers
+
+
+async def wait_for_macos_dns(expected):
+    observed = ()
+    try:
+        async with asyncio.timeout(30):
+            while (observed := await macos_dns_servers()) != expected:
+                await asyncio.sleep(.25)
+    except TimeoutError as exc:
+        raise RuntimeError(f"Expected macOS DNS servers {expected}, last saw {observed}") from exc
 
 
 async def interface():
@@ -108,6 +137,8 @@ async def tunnel_addresses(interface_name):
 
 
 async def desktop_session(exe, key, direct):
+    if MAC:
+        original_dns = await initial_macos_dns()
     process = await asyncio.create_subprocess_exec(str(exe), "freetunnel://connect", start_new_session=True)
     try:
         async with asyncio.timeout(150):
@@ -116,6 +147,8 @@ async def desktop_session(exe, key, direct):
                 await asyncio.sleep(0.25)
         print(f"Route to {DEST[0]} uses {tunnel} (previously {direct})", flush=True)
         addresses = await tunnel_addresses(tunnel)
+        if MAC:
+            await wait_for_macos_dns(TUN_DNS)
         async with asyncio.timeout(20):
             reader, writer = await asyncio.open_connection(*DEST)
             try:
@@ -130,6 +163,8 @@ async def desktop_session(exe, key, direct):
         async with asyncio.timeout(30):
             while await interface() != direct:
                 await asyncio.sleep(0.25)
+        if MAC:
+            await wait_for_macos_dns(original_dns)
     finally:
         if process.returncode is None:
             os.killpg(process.pid, signal.SIGTERM)
