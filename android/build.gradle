@@ -1,6 +1,13 @@
 // Keep the Kotlin compiler used by AGP's built-in Kotlin at our tested version.
 buildscript {
-    repositories { google(); mavenCentral() }
+    repositories {
+        google()
+        // The buildscript resolves the Kotlin compiler on its own classpath.
+        if (System.getenv('GITHUB_ACTIONS') == 'true') {
+            maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+        }
+        mavenCentral()
+    }
     dependencies { classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0' }
 }
 
