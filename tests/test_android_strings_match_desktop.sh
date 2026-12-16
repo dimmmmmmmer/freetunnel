@@ -124,6 +124,18 @@ cat > "$TMP/table.jsonl" <<'TABLE'
 ["picker_dns_hint", "AppPickerOverlay", "Shared system DNS follows domain rules. To send a domain’s DNS queries through the VPN, add it to this mode’s rules."]
 ["picker_scanning", "AppPickerOverlay", "Looking for installed applications…"]
 ["picker_nothing", "AppPickerOverlay", "Nothing matches that."]
+["profile_actions", "SplitPage", "Actions"]
+["profile_copy", "SplitPage", "Duplicate"]
+["profile_import", "SplitPage", "Import profile…"]
+["profile_export", "SplitPage", "Export profile…"]
+["profile_save", "SplitPage", "Export"]
+["profile_export_warning", "SplitPage", "The file includes geo list URLs. Check them for private tokens before sharing."]
+["profile_saved", "SplitPage", "Profile exported"]
+["profile_failed", "Backend", "Could not read the split profile"]
+["profile_confirm", "Backend", "Import “%1” as a new profile? Your connections will keep their current rules."]
+["profile_skip_apps", "Backend", "Apps from another platform will be skipped."]
+["profile_geo", "Backend", "Geo lists included (%1). Enabled lists will be fetched from their sources. Only import files you trust."]
+["last_session", "HomePage", "Last session  ·  %1"]
 ["split_profile", "SplitPage", "Profile"]
 ["split_profile_default", "SplitPage", "Default"]
 ["split_profile_name_hint", "SplitPage", "profile name, then Enter"]
@@ -325,6 +337,7 @@ text_could_not_save_configurations_data_on_disk_is_unchan
 picker_none
 split_apps_hint
 export_no_picker
+profile_no_picker
 logs_export
 logs_exported
 logs_no_picker
