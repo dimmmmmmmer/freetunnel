@@ -1501,7 +1501,7 @@ jobs:
           path: signed/
           if-no-files-found: error
 
-  # Package and exercise the uploaded installer on the same runner. The
+  # Package and exercise the same installer on one runner. The
   # release key stays in sign-bundled-helpers, which never runs an installer.
   portable:
     name: Package and test first connection (${{ matrix.platform }})
@@ -1588,12 +1588,15 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+      # The artifact listing can lag behind a successful upload. Test the
+      # identical file on disk and only download when replaying an older run.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: inputs.portable_test_run != ''
         with:
           name: freetunnel-portable-${{ matrix.platform }}
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.portable_test_run || github.run_id }}
-          path: installers
+          run-id: ${{ inputs.portable_test_run }}
+          path: out
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
@@ -1614,7 +1617,7 @@ jobs:
           set -eu
           echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
           volume=$(mktemp -d)
-          hdiutil attach -readonly -nobrowse -mountpoint "$volume" installers/freetunnel-macos-universal.dmg
+          hdiutil attach -readonly -nobrowse -mountpoint "$volume" out/freetunnel-macos-universal.dmg
           ditto "$volume/FreeTunnel.app" "$RUNNER_TEMP/FreeTunnel.app"
           hdiutil detach "$volume"
           codesign --verify --deep --strict "$RUNNER_TEMP/FreeTunnel.app"
@@ -1631,8 +1634,8 @@ jobs:
           # The privileged helper requires the standard root-owned system tree.
           stat -c %a /opt > "$RUNNER_TEMP/opt.mode"
           sudo chmod go-w /opt
-          chmod +x installers/freetunnel-x86_64.AppImage
-          echo "PORTABLE_EXE=$PWD/installers/freetunnel-x86_64.AppImage" >> "$GITHUB_ENV"
+          chmod +x out/freetunnel-x86_64.AppImage
+          echo "PORTABLE_EXE=$PWD/out/freetunnel-x86_64.AppImage" >> "$GITHUB_ENV"
           if [ ! -r /dev/fuse ]; then echo APPIMAGE_EXTRACT_AND_RUN=1 >> "$GITHUB_ENV"; fi
       - name: First install and reconnect with the release download host unavailable
         timeout-minutes: 10
