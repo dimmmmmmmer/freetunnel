@@ -123,6 +123,14 @@ permission, return to FreeTunnel to continue the prepared update.
 For platform-specific behavior and technical details, see the
 [Android documentation](android/README.md).
 
+### Connection statistics
+
+On desktop, hover over the graph to see peak download and upload speeds for the
+current connection. After disconnecting, the desktop and Android home screens
+show the last session's duration and totals until the app process exits. Android
+uses the system's counters for FreeTunnel, which include tunnel overhead and the
+app's own network requests. An unavailable counter is shown as a dash.
+
 ## System tray and closing the window
 
 The **system tray** (the menu bar on macOS) can connect or disconnect, switch
@@ -332,6 +340,16 @@ switched between without retyping either.
 
 Switching to another config while connected reconnects, with the new config's
 profile.
+
+On desktop and Android, open **Actions** next to **Profile** to duplicate,
+export or import a profile. A copy becomes the profile you are editing. Existing
+connections keep their assignments. Select the new profile in the config editor
+when you want to use it.
+
+The JSON file contains both modes, their application rules and geo list settings.
+Server configs and passwords stay on the device. Check geo list URLs for private
+tokens before sharing. Only import profiles you trust, as enabled lists contact
+their sources. Apps are skipped when moving between different operating systems.
 
 ### Excluded routes
 

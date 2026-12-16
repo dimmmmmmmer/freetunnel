@@ -1,5 +1,6 @@
 # Upstream source archives use LF; patches must stay identical on Windows too.
 vendor/qt/*.patch text eol=lf
+vendor/trusttunnel/*.patch text eol=lf whitespace=-blank-at-eol
 # A diff of patch files includes literal space-only context lines.
 vendor/preview/*.diff text eol=lf whitespace=-blank-at-eol
 vendor/preview/*.patch text eol=lf whitespace=-blank-at-eol

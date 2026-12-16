@@ -83,6 +83,24 @@ class AndroidCiTest(unittest.TestCase):
         self.assertIn('systemProp.org.gradle.internal.repository.max.tentatives=6', properties)
         self.assertIn('systemProp.org.gradle.internal.repository.initial.backoff=3000', properties)
 
+    def test_core_mirrors_plugins_and_dependencies_only_in_actions(self):
+        builder = (ROOT / 'scripts/build-trusttunnel-android.sh').read_text()
+        start = builder.index('if [[ "${GITHUB_ACTIONS:-}"')
+        setup = builder[start:builder.index('\nfi\n', start) + 3]
+        mirror = '        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }\n'
+        original = ('pluginManagement {\n    repositories {\n        google()\n        mavenCentral()\n'
+                    '        gradlePluginPortal()\n    }\n}\n'
+                    'dependencyResolutionManagement {\n    repositories {\n        mavenCentral()\n    }\n}\n')
+        with tempfile.TemporaryDirectory() as work:
+            settings = Path(work) / 'source/platform/android/settings.gradle.kts'
+            settings.parent.mkdir(parents=True)
+            for actions in ('false', 'true'):
+                settings.write_text(original)
+                env = dict(os.environ, GITHUB_ACTIONS=actions, work=work)
+                subprocess.run(['bash', '-eu', '-c', setup], env=env, check=True)  # nosec B603
+                expected = original.replace('        mavenCentral()', mirror + '        mavenCentral()')
+                self.assertEqual(settings.read_text(), expected if actions == 'true' else original)
+
     def test_instrumentation_exit_and_result_are_both_checked(self):
         with tempfile.TemporaryDirectory() as temporary:
             adb = Path(temporary) / 'adb'

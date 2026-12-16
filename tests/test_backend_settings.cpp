@@ -29,6 +29,8 @@ private slots:
     void init();
 
     void preferencesSurviveARestart();
+    void retriesPersistTheLatestSettings();
+    void lastSessionIncludesPartialTickAndSurvivesFailedConnect();
     void preferencesSurviveARestart_data();
     void settingTheSameValueIsSilent();
     void languageChangeAnnouncesTheNewLanguage();
@@ -67,6 +69,59 @@ void TestBackendSettings::init()
     QSettings s;
     s.clear();
     s.sync();
+}
+
+void TestBackendSettings::retriesPersistTheLatestSettings()
+{
+    const auto original = QSettings::defaultFormat();
+    const auto restore = qScopeGuard([&] { QSettings::setDefaultFormat(original); });
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temp.path());
+    const auto resetPath = qScopeGuard([&] {
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_home.path());
+    });
+    const auto target = QSettings().fileName();
+    // A directory in place of the destination file forces a real write failure
+    // even on CI accounts that ignore read-only permission bits.
+    QVERIFY(QDir().mkpath(target));
+    Backend backend;
+    QSignalSpy errors(&backend, &Backend::errorOccurred);
+    backend.setThemeMode("light");
+    QVERIFY(backend.m_saveRetry.isActive());
+    backend.setThemeMode("system");
+    QVERIFY(QDir().rmdir(target));
+    QTRY_VERIFY(!backend.m_saveRetry.isActive());
+    QVERIFY(QFileInfo(target).isFile());
+    QCOMPARE(loadAppSettings().theme_mode, "system");
+    QCOMPARE(errors.size(), 0);
+    QVERIFY(!backend.connected());
+}
+
+void TestBackendSettings::lastSessionIncludesPartialTickAndSurvivesFailedConnect()
+{
+    Backend backend;
+    using State = VpnHelperClient::State;
+    QVERIFY(backend.lastSession().isEmpty());
+    backend.applyVpnClientState(State::Connected);
+    emit backend.m_client.tunnelStats(1200000, 3200000);
+    backend.onStatsTick();
+    emit backend.m_client.tunnelStats(123, 456);
+    QCOMPARE(backend.peakDown(), "3.2");
+    QCOMPARE(backend.peakUp(), "1.2");
+    backend.applyVpnClientState(State::Disconnecting);
+    backend.applyVpnClientState(State::Disconnected);
+    const auto last = backend.lastSession();
+    QCOMPARE(last.value("up").toULongLong(), 1200123ULL);
+    QCOMPARE(last.value("down").toULongLong(), 3200456ULL);
+    QVERIFY(!last.value("duration").toString().isEmpty());
+    backend.applyVpnClientState(State::Connecting);
+    backend.applyVpnClientState(State::Error);
+    QCOMPARE(backend.lastSession(), last);
+    backend.applyVpnClientState(State::Connected);
+    QCOMPARE(backend.peakDown(), "0.0");
+    QVERIFY(backend.downHistory().isEmpty());
 }
 
 // A preference the app forgets is worse than one it never offered.

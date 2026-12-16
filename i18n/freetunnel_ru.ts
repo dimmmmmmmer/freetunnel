@@ -541,6 +541,30 @@
         <source>Several tunnel interfaces are present. FreeTunnel could not verify which one handles system DNS.</source>
         <translation>Найдено несколько туннелей. FreeTunnel не удалось определить, какой из них обслуживает системный DNS.</translation>
     </message>
+    <message>
+        <source>Could not export the profile</source>
+        <translation>Не удалось экспортировать профиль</translation>
+    </message>
+    <message>
+        <source>Could not read the split profile</source>
+        <translation>Не удалось прочитать профиль раздельного туннеля</translation>
+    </message>
+    <message>
+        <source>Import “%1” as a new profile? Your connections will keep their current rules.</source>
+        <translation>Импортировать «%1» как новый профиль? Правила текущих подключений сохранятся.</translation>
+    </message>
+    <message>
+        <source>Apps from another platform will be skipped.</source>
+        <translation>Приложения с другой платформы будут пропущены.</translation>
+    </message>
+    <message>
+        <source>Geo lists included (%1). Enabled lists will be fetched from their sources. Only import files you trust.</source>
+        <translation>Геосписков в файле — %1. Включённые списки загрузятся из своих источников. Импортируйте только проверенные файлы.</translation>
+    </message>
+    <message>
+        <source>Could not save settings. Changes may be lost when you quit.</source>
+        <translation>Не удалось сохранить настройки. При выходе изменения могут быть потеряны.</translation>
+    </message>
 </context>
 <context>
     <name>ConfigImport</name>
@@ -1080,6 +1104,34 @@
         <source>Add a config</source>
         <translation>Добавить конфиг</translation>
     </message>
+    <message>
+        <source> B</source>
+        <translation> Б</translation>
+    </message>
+    <message>
+        <source> KB</source>
+        <translation> КБ</translation>
+    </message>
+    <message>
+        <source> MB</source>
+        <translation> МБ</translation>
+    </message>
+    <message>
+        <source> GB</source>
+        <translation> ГБ</translation>
+    </message>
+    <message>
+        <source> TB</source>
+        <translation> ТБ</translation>
+    </message>
+    <message>
+        <source>Last session  ·  %1</source>
+        <translation>Последний сеанс  ·  %1</translation>
+    </message>
+    <message>
+        <source>Peak  ↓ %1  ↑ %2 MB/s</source>
+        <translation>Пик  ↓ %1  ↑ %2 МБ/с</translation>
+    </message>
 </context>
 <context>
     <name>HotkeyField</name>
@@ -1559,6 +1611,50 @@
     <message>
         <source>domains, comma-separated, then Enter</source>
         <translation>домены через запятую, затем Enter</translation>
+    </message>
+    <message>
+        <source>The file includes geo list URLs. Check them for private tokens before sharing.</source>
+        <translation>В файле будут ссылки на геосписки. Перед отправкой проверьте, нет ли в них личных ключей.</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Экспортировать</translation>
+    </message>
+    <message>
+        <source>Import profile</source>
+        <translation>Импорт профиля</translation>
+    </message>
+    <message>
+        <source>All files (*)</source>
+        <translation>Все файлы (*)</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Импортировать</translation>
+    </message>
+    <message>
+        <source>Export profile</source>
+        <translation>Экспорт профиля</translation>
+    </message>
+    <message>
+        <source>Profile exported</source>
+        <translation>Профиль экспортирован</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Действия</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Дублировать</translation>
+    </message>
+    <message>
+        <source>Import profile…</source>
+        <translation>Импорт профиля…</translation>
+    </message>
+    <message>
+        <source>Export profile…</source>
+        <translation>Экспорт профиля…</translation>
     </message>
 </context>
 <context>

@@ -278,7 +278,7 @@ AppSettings loadAppSettings() {
     return out;
 }
 
-void saveAppSettings(const AppSettings &cfg) {
+bool saveAppSettings(const AppSettings &cfg) {
     QSettings s;
     s.setValue("logs/path", cfg.log_path);
     s.setValue("logs/enabled", cfg.logging_enabled);
@@ -326,6 +326,8 @@ void saveAppSettings(const AppSettings &cfg) {
     s.setValue("hotkeys/disconnect", cfg.hotkey_disconnect);
     s.setValue("vpn/last_config_path", cfg.last_config_path);
     s.setValue("subscriptions/enabled", cfg.subscriptions_enabled);
+    s.sync();
+    return s.status() == QSettings::NoError;
 }
 
 void AppSettings::setVpnMode(const QString &mode) {

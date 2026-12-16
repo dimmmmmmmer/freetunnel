@@ -113,6 +113,7 @@ private slots:
     void aLongToastIsShownWholeAndForLonger();
     void aToastOnHomeKeepsOffTheSelectorAndTheTiles();
     void homeShowsTheSpeedGraphOverTheTiles();
+    void profileActionsAndLastSession();
     void theConfigPickerIsAsWideAsItsNames();
     void theActiveConfigNameUsesTheRoomItHas();
     void theConnectedConfigKeepsRoomForItsName();
@@ -475,6 +476,10 @@ void TestQmlUi::everyFileDialogActuallyOpens_data()
                                      << QStringLiteral("configImportDialog");
     QTest::newRow("export a config") << QStringLiteral("pages/ConfigsPage.qml")
                                      << QStringLiteral("configExportDialog");
+    QTest::newRow("import a profile") << QStringLiteral("pages/SplitPage.qml")
+                                      << QStringLiteral("profileImportDialog");
+    QTest::newRow("export a profile") << QStringLiteral("pages/SplitPage.qml")
+                                      << QStringLiteral("profileExportDialog");
     QTest::newRow("pick a certificate") << QStringLiteral("CreateConfigOverlay.qml")
                                         << QStringLiteral("certificateDialog");
 }
@@ -1888,6 +1893,17 @@ QPoint centreOf(QQuickItem *item)
     return item->mapToScene(QPointF(item->width() / 2.0, item->height() / 2.0)).toPoint();
 }
 
+// Points at `item` until `done` holds. An item that has just appeared may not be
+// laid out where it will be yet, and one move to its centre then points at where
+// it is not: re-aimed on each try, the pointer ends up over it.
+bool pointAtUntil(QQuickWindow &window, QQuickItem *item, const std::function<bool()> &done)
+{
+    return QTest::qWaitFor([&] {
+        QTest::mouseMove(&window, centreOf(item));
+        return done();
+    }, 5000);
+}
+
 } // namespace
 
 void TestQmlUi::customGeoListUsesAModalDialog()
@@ -2420,6 +2436,86 @@ void TestQmlUi::aToastOnHomeKeepsOffTheSelectorAndTheTiles()
 
 // The last minute of speeds sits over the tiles: as wide as both, as tall as one,
 // 8 px above them, and the logo block stays clear of it.
+void TestQmlUi::profileActionsAndLastSession()
+{
+    QTranslator russian;
+    QVERIFY(russian.load(QStringLiteral(":/i18n/freetunnel_ru.qm")));
+    QCoreApplication::installTranslator(&russian);
+    const auto restore = qScopeGuard([&] { QCoreApplication::removeTranslator(&russian); });
+    MockBackend backend;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+    engine.rootContext()->setContextProperty(QStringLiteral("desktop"), &m_desktop);
+    backend.setThemeMode("dark");
+    backend.setConfigs({QStringLiteral("Helsinki")});
+    backend.setSessionDetails("Helsinki", "00:08:42");
+    backend.setConnected(false);
+    backend.setSplitEnabled(true);
+    backend.setProfiles({"Default", QStringLiteral("Работа")});
+    backend.selectProfile("Default");
+    backend.setDomains({"example.org", "*.example.net"});
+    backend.setAppRules({"firefox", "music"}, {"Firefox", QStringLiteral("Музыка")});
+    backend.geoLists.clear();
+    for (const auto &name : {QStringLiteral("Российские сайты"), QStringLiteral("Российские IP-адреса")}) {
+        backend.geoLists.append(QVariantMap{{"id", name}, {"name", name}, {"enabled", true}, {"bypass", true},
+            {"busy", false}, {"entries", 0}, {"skipped", 0}, {"updated", QString{}}, {"error", QString{}}});
+    }
+    std::unique_ptr<QObject> root(createMainWindow(engine));
+    auto *window = qobject_cast<QQuickWindow *>(root.get());
+    QVERIFY(window);
+    window->resize(428, 690);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window));
+    const auto dir = qEnvironmentVariable("FT_PROFILE_PREVIEW_DIR");
+    auto capture = [&](const QString &name) {
+        if (dir.isEmpty()) return true;
+        QTest::qWait(280);
+        return QDir().mkpath(dir) && window->grabWindow().save(QDir(dir).filePath(name + ".png"));
+    };
+    root->setProperty("currentPage", 0);
+    auto *summary = root->findChild<QQuickItem *>("sessionSummary");
+    QVERIFY(summary && !summary->isVisible());
+    backend.setLastSession({{"duration", "01:15:25"}, {"down", 475000000}, {"up", 28000000}});
+    QTRY_VERIFY(summary->isVisible());
+    QVERIFY(summary->property("text").toString().contains("01:15:25"));
+    QVERIFY(capture("last-session"));
+    backend.setConnected(true);
+    QVariantList down, up;
+    for (int i = 0; i < 60; ++i) {
+        down << 1.e6 * (5 + 2.8 * std::sin(i / 4.0) + 1.0 * std::sin(i * 2.0) + 1.1 * std::sin(i / 1.4));
+        up << 1.e6 * (1.3 + .8 * std::sin(i / 3.0) + .3 * std::cos(i));
+    }
+    backend.setHistory(down, up);
+    auto *peaks = root->findChild<QQuickItem *>("sessionPeaks");
+    auto *graph = root->findChild<QQuickItem *>("speedGraph");
+    QVERIFY(peaks && graph && !summary->isVisible());
+    // Resizing and switching to the live graph both schedule layout. The
+    // screenshot path must not be what gives the graph time to reach its place.
+    QVERIFY(pointAtUntil(*window, graph, [peaks] { return peaks->isVisible(); }));
+    QVERIFY(capture("peak-speed"));
+    QTest::mouseMove(window, QPoint(10, 10));
+    QTRY_VERIFY(!peaks->isVisible());
+    backend.setConnected(false);
+    root->setProperty("currentPage", 2);
+    QQuickItem *actions = nullptr;
+    QTRY_VERIFY((actions = root->findChild<QQuickItem *>("profileActions")));
+    QTRY_VERIFY(actions->width() > 0);
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centreOf(actions));
+    QTRY_VERIFY(root->property("windowPopupOpen").toBool());
+    QVERIFY(capture("profile-actions"));
+    auto *popup = qobject_cast<QQuickItem *>(evaluateIn(root.get(), QStringLiteral("selectPopup")).value<QObject *>());
+    QVERIFY(popup);
+    QTRY_VERIFY(popup->opacity() > 0.99);
+    const auto bounds = sceneRect(popup);
+    QVERIFY(bounds.right() <= window->width());
+    const auto exportRow = QPointF(bounds.center().x(), bounds.bottom() - 24).toPoint();
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, exportRow);
+    auto *confirm = root->findChild<QQuickItem *>("windowConfirm");
+    QVERIFY(confirm);
+    QTRY_VERIFY(confirm->isVisible());
+    QVERIFY(capture("profile-export"));
+}
+
 void TestQmlUi::homeShowsTheSpeedGraphOverTheTiles()
 {
     QVariantList down, up;
@@ -3712,17 +3808,6 @@ QList<qreal> sampled(const std::function<qreal()> &valueNow, int forMs, int ever
         out << valueNow();
     }
     return out;
-}
-
-// Points at `item` until `done` holds. An item that has just appeared may not be
-// laid out where it will be yet, and one move to its centre then points at where
-// it is not: re-aimed on each try, the pointer ends up over it.
-bool pointAtUntil(QQuickWindow &window, QQuickItem *item, const std::function<bool()> &done)
-{
-    return QTest::qWaitFor([&] {
-        QTest::mouseMove(&window, centreOf(item));
-        return done();
-    }, 5000);
 }
 
 bool strays(const QList<qreal> &values, qreal from, qreal by)

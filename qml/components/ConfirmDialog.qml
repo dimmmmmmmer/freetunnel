@@ -46,7 +46,7 @@ Item {
     // newlines and all, so a two-line question was sized as both lines end to end,
     // and not the one-line width either, which left wide empty sides once a long
     // question wrapped. A Text of its own, not cdText, whose width is the card's.
-    Text { id: cdWrapped; visible: false; text: cd.text; font.pixelSize: 14
+    Text { id: cdWrapped; textFormat: Text.PlainText; visible: false; text: cd.text; font.pixelSize: 14
            wrapMode: Text.Wrap; width: cd.width - 56 - 28 }
 
     // Buttons cannot wrap the way text does. When the row is wider than the card
@@ -105,6 +105,7 @@ Item {
                 // end — on the one line of an import prompt the user can trust.
                 Text { id: cdText; objectName: "confirmText"; width: cdFlick.width
                        wrapMode: Text.Wrap
+                       textFormat: Text.PlainText
                        text: cd.text
                        color: theme.text; font.pixelSize: 14; horizontalAlignment: Text.AlignHCenter }
             }

@@ -9,6 +9,16 @@ Item {
     required property var theme
     // The speed tiles and the graph over them are one height.
     readonly property int tileHeight: 44
+    readonly property bool showTotals: !backend.connected && !backend.connecting && !backend.disconnecting
+                                       && !!backend.lastSession.duration
+
+    function volume(bytes) {
+        if (bytes < 1000) return bytes + qsTr(" B")
+        if (bytes < 1000000) return (bytes / 1000).toFixed(1) + qsTr(" KB")
+        if (bytes < 1000000000) return (bytes / 1000000).toFixed(1) + qsTr(" MB")
+        if (bytes < 1000000000000) return (bytes / 1000000000).toFixed(1) + qsTr(" GB")
+        return (bytes / 1000000000000).toFixed(1) + qsTr(" TB")
+    }
 
     // How far above the bottom the window's toast sits here. In the middle of the
     // gap between the config selector and the graph over the tiles when it fits
@@ -44,8 +54,30 @@ Item {
         height: homeRoot.tileHeight
         radius: 8; color: theme.tile
         readonly property int capacity: 60 // a minute, a reading a second
+        Text {
+            objectName: "sessionSummary"
+            anchors.centerIn: parent
+            visible: homeRoot.showTotals
+            text: visible ? qsTr("Last session  ·  %1").arg(backend.lastSession.duration) : ""
+            color: theme.textDim; font.pixelSize: 13
+        }
+        HoverHandler { id: graphHover; enabled: backend.connected }
+        Rectangle {
+            objectName: "sessionPeaks"
+            visible: graphHover.hovered && backend.connected && backend.downHistory.length > 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.top; anchors.bottomMargin: 5
+            width: parent.width; height: 28; radius: 8; color: theme.surface
+            Text {
+                anchors.centerIn: parent
+                text: qsTr("Peak  ↓ %1  ↑ %2 MB/s").arg(backend.peakDown).arg(backend.peakUp)
+                font.pixelSize: 12; color: theme.text
+            }
+        }
         Canvas {
             id: graphCanvas
+            visible: !homeRoot.showTotals
+            onVisibleChanged: if (visible) requestPaint()
             anchors.fill: parent
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
@@ -117,7 +149,9 @@ Item {
                            text: speedTile.modelData.a
                            color: speedTile.modelData.up ? theme.textDim : theme.success; font.pixelSize: 14 }
                     Text { anchors.verticalCenter: parent.verticalCenter
-                           text: (speedTile.modelData.up ? backend.upSpeed : backend.downSpeed) + qsTr(" MB/s")
+                           text: homeRoot.showTotals
+                                 ? homeRoot.volume(speedTile.modelData.up ? backend.lastSession.up : backend.lastSession.down)
+                                 : (speedTile.modelData.up ? backend.upSpeed : backend.downSpeed) + qsTr(" MB/s")
                            color: theme.text; font.pixelSize: 15; font.weight: Font.Medium }
                 }
             }

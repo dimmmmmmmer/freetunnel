@@ -43,7 +43,27 @@ void Backend::setAutoStart(bool v) {
     emit settingsChanged();
 }
 
-void Backend::persistSettings() { saveAppSettings(m_settings); }
+void Backend::persistSettings()
+{
+    // One retry chain only. Each attempt writes the latest snapshot, never an
+    // old copy of a profile or mode that may have changed in the meantime.
+    if (m_saveRetry.isActive()) return;
+    m_saveAttempt = 0;
+    trySaveSettings();
+}
+
+void Backend::trySaveSettings()
+{
+    if (saveAppSettings(m_settings)) {
+        m_saveErrorShown = false;
+    } else if (m_saveAttempt < 3) {
+        m_saveRetry.start(500 << m_saveAttempt);
+        ++m_saveAttempt;
+    } else if (!m_saveErrorShown) {
+        m_saveErrorShown = true;
+        emit errorOccurred(tr("Could not save settings. Changes may be lost when you quit."));
+    }
+}
 
 void Backend::setLanguage(const QString &v) {
     if (m_settings.language == v) return;

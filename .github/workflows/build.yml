@@ -698,7 +698,7 @@ jobs:
         run: |
           cmake --build build --target test_tunnel --config RelWithDebInfo -j 4
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./build/core/test_tunnel.exe '--gtest_filter=LimitedIpv6Test.*:HostnameRoutingTest.*:*/HostnameRecoveryTest.*'
+          ./build/core/test_tunnel.exe '--gtest_filter=UnreachableTest.*:LimitedIpv6Test.*:HostnameRoutingTest.*:*/HostnameRecoveryTest.*'
 
       - name: Verify core domain and DNS routing (Linux)
         if: needs.changes.outputs.desktop != 'false' && matrix.platform == 'linux'
@@ -1048,7 +1048,7 @@ jobs:
           # arm64 (native) and x86_64 (cross-compiled by Apple clang).
           retry_configure "${common[@]}" -B build-arm64 -DCMAKE_OSX_ARCHITECTURES=arm64
           cmake --build build-arm64 --target FreeTunnel test_tunnel -j3
-          build-arm64/core/test_tunnel --gtest_filter='LimitedIpv6Test.*:HostnameRoutingTest.*:*/HostnameRecoveryTest.*'
+          build-arm64/core/test_tunnel --gtest_filter='UnreachableTest.*:LimitedIpv6Test.*:HostnameRoutingTest.*:*/HostnameRecoveryTest.*'
           retry_configure "${common[@]}" -B build-x64 -DCMAKE_OSX_ARCHITECTURES=x86_64
           cmake --build build-x64 --target FreeTunnel -j3
 
@@ -1501,43 +1501,55 @@ jobs:
           path: signed/
           if-no-files-found: error
 
+  # Package and exercise the same installer on one runner. The
+  # release key stays in sign-bundled-helpers, which never runs an installer.
   portable:
-    name: Package portable installer (${{ matrix.platform }})
+    name: Package and test first connection (${{ matrix.platform }})
     needs: [changes, build, sign-bundled-helpers]
     if: >-
-      !cancelled() && needs.changes.outputs.desktop != 'false' && needs.build.result == 'success' &&
-      (needs.sign-bundled-helpers.result == 'success' || !startsWith(github.ref, 'refs/tags/v'))
+      !cancelled() && ((needs.changes.outputs.desktop != 'false' && needs.build.result == 'success' &&
+      (needs.sign-bundled-helpers.result == 'success' || !startsWith(github.ref, 'refs/tags/v'))) ||
+      (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') && inputs.portable_test_run != ''))
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { platform: linux, os: ubuntu-24.04, artifact: freetunnel-linux-x86_64 }
-          - { platform: macos, os: macos-15, artifact: freetunnel-macos-universal }
+          - { os: macos-15, platform: macos, artifact: freetunnel-macos-universal, endpoint: macos-universal, digest: d99f7ec8f363835469e658c2120e9b17190928bb525093504592896c1756f652 }
+          - { os: ubuntu-24.04, platform: linux, artifact: freetunnel-linux-x86_64, endpoint: linux-x86_64, digest: 29fd330eafab37eb8ab668dcbd57aa8f99b46e26b268e5dc9b416a483fadca97 }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: ${{ !inputs.portable_test_run }}
         with:
           name: ${{ matrix.artifact }}
           path: payload
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: ${{ !inputs.portable_test_run }}
         with:
           name: helper-manifest-${{ matrix.platform }}
           path: inputs/helper-manifest
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: runner.os == 'Linux'
+        if: ${{ !inputs.portable_test_run && runner.os == 'Linux' }}
         with:
           name: appimage-layout
           path: inputs
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: ${{ !inputs.portable_test_run && startsWith(github.ref, 'refs/tags/v') }}
         with:
           name: signed-helper-manifests
           path: signed
       - name: Install the SquashFS packager
-        if: runner.os == 'Linux'
+        if: ${{ !inputs.portable_test_run && runner.os == 'Linux' }}
         run: command -v mksquashfs || sudo apt-get install -y squashfs-tools
       - name: Build the self-contained installer
+        if: ${{ !inputs.portable_test_run }}
         env:
           PLATFORM: ${{ matrix.platform }}
         run: |
@@ -1570,36 +1582,21 @@ jobs:
             bash scripts/make-appimage.sh
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !inputs.portable_test_run }}
         with:
           name: freetunnel-portable-${{ matrix.platform }}
           path: out/*
           if-no-files-found: error
 
-  portable-vpn:
-    name: First connection (${{ matrix.os }})
-    needs: portable
-    if: >-
-      !cancelled() && (needs.portable.result == 'success' ||
-      (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') && inputs.portable_test_run != ''))
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: macos-15, platform: macos, endpoint: macos-universal, digest: d99f7ec8f363835469e658c2120e9b17190928bb525093504592896c1756f652 }
-          - { os: ubuntu-24.04, platform: linux, endpoint: linux-x86_64, digest: 29fd330eafab37eb8ab668dcbd57aa8f99b46e26b268e5dc9b416a483fadca97 }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # The artifact listing can lag behind a successful upload. Test the
+      # identical file on disk and only download when replaying an older run.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: inputs.portable_test_run != ''
         with:
           name: freetunnel-portable-${{ matrix.platform }}
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.portable_test_run || github.run_id }}
-          path: installers
+          run-id: ${{ inputs.portable_test_run }}
+          path: out
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
@@ -1620,7 +1617,7 @@ jobs:
           set -eu
           echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
           volume=$(mktemp -d)
-          hdiutil attach -readonly -nobrowse -mountpoint "$volume" installers/freetunnel-macos-universal.dmg
+          hdiutil attach -readonly -nobrowse -mountpoint "$volume" out/freetunnel-macos-universal.dmg
           ditto "$volume/FreeTunnel.app" "$RUNNER_TEMP/FreeTunnel.app"
           hdiutil detach "$volume"
           codesign --verify --deep --strict "$RUNNER_TEMP/FreeTunnel.app"
@@ -1637,10 +1634,11 @@ jobs:
           # The privileged helper requires the standard root-owned system tree.
           stat -c %a /opt > "$RUNNER_TEMP/opt.mode"
           sudo chmod go-w /opt
-          chmod +x installers/freetunnel-x86_64.AppImage
-          echo "PORTABLE_EXE=$PWD/installers/freetunnel-x86_64.AppImage" >> "$GITHUB_ENV"
+          chmod +x out/freetunnel-x86_64.AppImage
+          echo "PORTABLE_EXE=$PWD/out/freetunnel-x86_64.AppImage" >> "$GITHUB_ENV"
           if [ ! -r /dev/fuse ]; then echo APPIMAGE_EXTRACT_AND_RUN=1 >> "$GITHUB_ENV"; fi
       - name: First install and reconnect with the release download host unavailable
+        timeout-minutes: 10
         run: |
           set -eu
           cp /etc/hosts "$RUNNER_TEMP/hosts.before"
@@ -1700,7 +1698,7 @@ jobs:
     # core-pin refuses a tag whose core is not a stable release. The `if` below
     # has no status function, so a failed need skips this job: nothing is
     # checksummed, signed or published.
-    needs: [build, core-pin, portable, portable-vpn]
+    needs: [build, core-pin, portable]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
