@@ -51,6 +51,15 @@ bash "$repo_dir/scripts/export-patched-boringssl.sh"
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android --toolchain 1.95
 cargo ndk --version | grep -F '4.1.2'
 printf 'sdk.dir=%s\ncmake.dir=/usr\n' "$ANDROID_HOME" > "$work/source/platform/android/local.properties"
+# The adapter is a separate Gradle build. On shared runners use the same
+# Maven Central mirror as the app for both plugins and library dependencies.
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+    settings="$work/source/platform/android/settings.gradle.kts"
+    sed '/^[[:space:]]*mavenCentral()$/i\
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+' "$settings" > "$work/settings.gradle.kts"
+    mv "$work/settings.gradle.kts" "$settings"
+fi
 assemble_core() (
     cd "$work/source/platform/android"
     ./gradlew :lib:assembleRelease "-PttClientVersion=$version" --max-workers=4 --no-daemon
