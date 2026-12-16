@@ -103,6 +103,9 @@ public final class MainActivity extends Activity {
     private static final int EXPORT_CONFIG = 24;
     private static final int PICK_CERTIFICATE = 25;
     private static final int EXPORT_LOG = 26;
+    private static final int PICK_PROFILE = 27;
+    private static final int EXPORT_PROFILE = 28;
+    private String exportingProfile;
     private static final int SCAN_QR = 27;
     private static final String PREFS = "freetunnel";
     private String[] tabNames;
@@ -252,10 +255,12 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putInt("page", page);
+        state.putString("exportingProfile", exportingProfile);
     }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state != null) exportingProfile = state.getString("exportingProfile");
         if (state != null) page = Math.max(0, Math.min(4, state.getInt("page", 0)));
         tabNames = new String[] {getString(R.string.text_home), getString(R.string.text_configurations), getString(R.string.text_routing), getString(R.string.text_settings), getString(R.string.text_log)};
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
@@ -1421,7 +1426,15 @@ public final class MainActivity extends Activity {
         foot.setGravity(Gravity.CENTER_HORIZONTAL);
         SpeedGraphView graph = new SpeedGraphView(this, speedHistory, t.success, t.textDim);
         graph.setBackground(ui.shape(t.tile, 8));
-        foot.addView(graph, lp(116 + 12 + 116, HOME_GRAPH_HEIGHT));
+        SessionTotals last = vpnState == 0 ? FreeTunnelVpnService.lastSession() : null;
+        if (last == null) {
+            foot.addView(graph, lp(116 + 12 + 116, HOME_GRAPH_HEIGHT));
+        } else {
+            TextView summary = ui.label(getString(R.string.last_session, SessionTime.format(last.duration)), 13, t.textDim);
+            summary.setGravity(Gravity.CENTER);
+            summary.setBackground(ui.shape(t.tile, 8));
+            foot.addView(summary, lp(116 + 12 + 116, HOME_GRAPH_HEIGHT));
+        }
         gap(foot, 8);
         LinearLayout speeds = row();
         speeds.setGravity(Gravity.CENTER);
@@ -1440,8 +1453,8 @@ public final class MainActivity extends Activity {
         homeGraph = graph;
         homeDown = down[0];
         homeUp = up[0];
-        homeDown.setText(speedText(speedMeter.downBytesPerSecond()));
-        homeUp.setText(speedText(speedMeter.upBytesPerSecond()));
+        homeDown.setText(last == null ? speedText(speedMeter.downBytesPerSecond()) : sessionBytes(last.down));
+        homeUp.setText(last == null ? speedText(speedMeter.upBytesPerSecond()) : sessionBytes(last.up));
         // The toast's gap ends at the graph, the top of what is at the foot.
         homeSpeedRow = foot;
 
@@ -1557,6 +1570,10 @@ public final class MainActivity extends Activity {
             default: return "";
         }
     }
+    private String sessionBytes(long bytes) {
+        return bytes < 0 ? "—" : android.text.format.Formatter.formatShortFileSize(this, bytes);
+    }
+
     private String speedText(double bytesPerSecond) {
         return SpeedMeter.megabytes(bytesPerSecond) + getString(R.string.text_mb_per_s);
     }
@@ -2896,6 +2913,16 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_PROFILE || requestCode == EXPORT_PROFILE) {
+            String name = exportingProfile;
+            exportingProfile = null;
+            Uri uri = resultCode == RESULT_OK && data != null ? data.getData() : null;
+            if (uri == null) return;
+            if (!"content".equals(uri.getScheme())) { toast(getString(R.string.profile_failed)); return; }
+            if (requestCode == PICK_PROFILE) readProfile(uri);
+            else writeProfile(uri, name);
+            return;
+        }
         if (requestCode == PREPARE_VPN) {
             if (resultCode == RESULT_OK) startVpnWithPendingConfig();
             else { pendingConfig = null; toast(getString(R.string.text_vpn_permission_was_not_granted)); }
@@ -2973,7 +3000,12 @@ public final class MainActivity extends Activity {
             body.addView(ui.notice(notice), lp(-1, -2));
         }
         gap(body, 6);
-        body.addView(ui.sectionLabel(getString(R.string.split_profile)), lp(-1, -2));
+        LinearLayout profileHeader = row();
+        profileHeader.addView(ui.sectionLabel(getString(R.string.split_profile)), weighted());
+        TextView actions = ui.link(getString(R.string.profile_actions), 12, Ui.LinkKind.ACCENT, "profile:actions");
+        actions.setOnClickListener(v -> profileActions(model));
+        profileHeader.addView(actions, ui.linkLp(true));
+        body.addView(profileHeader, lp(-1, -2));
         FlowLayout profiles = new FlowLayout(this, dp(6));
         List<String> names = model.names();
         for (int i = 0; i < names.size(); i++) {
@@ -3309,6 +3341,73 @@ public final class MainActivity extends Activity {
         if (profile.isEmpty()) return labels[0];
         int index = TlsProfiles.byteOf(profile);
         return index < 0 ? profile : labels[index];
+    }
+
+    private void profileActions(SplitProfiles model) {
+        showSelect("profile:actions", new String[] {getString(R.string.profile_copy),
+                getString(R.string.profile_import), getString(R.string.profile_export)}, -1, which -> {
+            if (which == 0) {
+                addProfileCopy(new ProfileFile(model));
+            } else if (which == 1) {
+                Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                if (!startForResult(open, PICK_PROFILE)) toast(getString(R.string.profile_no_picker));
+            } else {
+                Runnable save = () -> {
+                    exportingProfile = model.edited();
+                    Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/json").putExtra(Intent.EXTRA_TITLE, "freetunnel-profile.json");
+                    if (!startForResult(create, EXPORT_PROFILE)) {
+                        exportingProfile = null;
+                        toast(getString(R.string.profile_no_picker));
+                    }
+                };
+                if (model.geoLists(model.edited()).isEmpty()) save.run();
+                else showConfirm(getString(R.string.profile_export_warning), getString(R.string.profile_save), save);
+            }
+        });
+    }
+
+    private void addProfileCopy(ProfileFile profile) {
+        if (!splitEdit(m -> m.importProfile(profile))) return;
+        GeoRepository.get(this).refreshEnabled();
+        render();
+    }
+
+    private void writeProfile(Uri uri, String name) {
+        SplitProfiles model = splitModel();
+        if (!model.has(name)) { toast(getString(R.string.profile_failed)); return; }
+        model.select(name);
+        ProfileFile file = new ProfileFile(model);
+        ioWorker.execute(() -> {
+            try {
+                byte[] bytes = file.encode();
+                try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (out == null) throw new IOException("No stream");
+                    out.write(bytes);
+                }
+                runOnUiThread(() -> { if (!isDestroyed()) toast(getString(R.string.profile_saved)); });
+            } catch (Exception e) {
+                runOnUiThread(() -> { if (!isDestroyed()) toast(getString(R.string.export_failed)); });
+            }
+        });
+    }
+
+    private void readProfile(Uri uri) {
+        ioWorker.execute(() -> {
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) throw new IOException("No stream");
+                ProfileFile file = ProfileFile.read(input);
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    String message = getString(R.string.profile_confirm, ShownText.oneLine(file.name));
+                    if (file.skippedApps) message += "\n\n" + getString(R.string.profile_skip_apps);
+                    if (!file.geo.isEmpty()) message += "\n\n" + getString(R.string.profile_geo, file.geo.size());
+                    showConfirm(message, getString(R.string.import_confirm), () -> addProfileCopy(file));
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> { if (!isDestroyed()) toast(getString(R.string.profile_failed)); });
+            }
+        });
     }
 
     private SplitProfiles splitModel() { return SplitStore.load(splitPrefs, GeoPresets.seed(this)); }

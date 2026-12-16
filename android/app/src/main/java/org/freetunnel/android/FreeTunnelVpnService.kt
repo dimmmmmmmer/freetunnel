@@ -65,6 +65,10 @@ class FreeTunnelVpnService : VpnService() {
         // so this does too. It is not connectedAt, which keeps a session going across the core's own recovery for
         // the backoff, and which nothing outside the service should have to understand.
         @Volatile private var sessionStartedAt = 0L
+        @Volatile private var lastTotals: SessionTotals? = null
+        private var startRx = -1L
+        private var startTx = -1L
+        @JvmStatic @JvmName("lastSession") internal fun lastSession(): SessionTotals? = lastTotals
         // Whether the app is on the screen, from its onResume to its onPause. The desktop sends an error to its tray only while its window is not
         // in view (Main.qml, errorsGoToTray), and never puts a system message over its own open window: the app's own screen says what went
         // wrong (the line under the logo, the Reconnect link under it), and a pop-over covered its nav bar. While it is, the alerts below are
@@ -579,8 +583,17 @@ class FreeTunnelVpnService : VpnService() {
     private fun publishState(state: Int) {
         if (owner !== this) return
         // The state that was current before this one is what tells a new connection from a repeat of the same one.
-        if (state == 2 && currentState != 2) sessionStartedAt = SystemClock.elapsedRealtime()
-        else if (state != 2) sessionStartedAt = 0L
+        val uid = android.os.Process.myUid()
+        if (state == 2 && currentState != 2) {
+            sessionStartedAt = SystemClock.elapsedRealtime()
+            startRx = android.net.TrafficStats.getUidRxBytes(uid)
+            startTx = android.net.TrafficStats.getUidTxBytes(uid)
+        } else if (state != 2 && currentState == 2) {
+            lastTotals = SessionTotals(SystemClock.elapsedRealtime() - sessionStartedAt,
+                SessionTotals.delta(startRx, android.net.TrafficStats.getUidRxBytes(uid)),
+                SessionTotals.delta(startTx, android.net.TrafficStats.getUidTxBytes(uid)))
+            sessionStartedAt = 0L
+        }
         currentState = state
         sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))
         QuickTileService.refresh(this)

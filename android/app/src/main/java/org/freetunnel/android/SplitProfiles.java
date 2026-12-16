@@ -88,6 +88,31 @@ final class SplitProfiles {
 
     boolean through() { return through; }
 
+    List<String> rules(String profile, boolean viaVpn, boolean applications) {
+        Map<String, List<String>> modeDomains = viaVpn == through ? domains : inactiveDomains;
+        Map<String, List<String>> modeApps = viaVpn == through ? apps : inactiveApps;
+        return Collections.unmodifiableList((applications ? modeApps : modeDomains).get(profile));
+    }
+
+    // Only the edited selection changes. The active server keeps its assigned profile.
+    void importProfile(ProfileFile file) {
+        String name = file.name;
+        for (int n = 2; add(name).status != NameStatus.ADDED; n++) {
+            String suffix = " " + n;
+            int end = Math.min(file.name.length(), MAX_NAME - suffix.length());
+            if (end > 0 && Character.isHighSurrogate(file.name.charAt(end - 1))) end--;
+            name = file.name.substring(0, end).trim() + suffix;
+        }
+        domains.get(name).addAll(through ? file.vpnDomains : file.bypassDomains);
+        apps.get(name).addAll(through ? file.vpnApps : file.bypassApps);
+        inactiveDomains.get(name).addAll(through ? file.bypassDomains : file.vpnDomains);
+        inactiveApps.get(name).addAll(through ? file.bypassApps : file.vpnApps);
+        for (GeoDefinition list : file.geo) {
+            putGeoList(name, new GeoDefinition(java.util.UUID.randomUUID().toString(),
+                    list.name, list.source, list.kind, list.bypass, list.enabled));
+        }
+    }
+
     /** Each mode owns its lists. Geo definitions keep their explicit directions. */
     void setThrough(boolean value) {
         if (through == value) return;

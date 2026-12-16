@@ -1,0 +1,54 @@
+diff --git a/core/src/tunnel.cpp b/core/src/tunnel.cpp
+index 8b1f073..5d4d0b4 100644
+--- a/core/src/tunnel.cpp
++++ b/core/src/tunnel.cpp
+@@ -1409,7 +1409,12 @@ void Tunnel::complete_connect_request(uint64_t id, std::optional<VpnConnectActio
+     std::shared_ptr<ServerUpstream> upstream = select_upstream(this, action.value(), conn);
+     if (!is_destination_reachable(this, conn, upstream.get())) {
+         log_conn(this, conn, dbg, "Closing as destination is considered unreachable");
+-        close_client_side_connection(this, conn, AG_ENETUNREACH, true);
++        // An ICMP unreachable can leave TCP clients retransmitting SYNs for seconds.
++        // Reject only a known-unusable IPv6 TCP leg so the client can try its next
++        // address. Never change the selected upstream or resolve a replacement here.
++        const auto *dst = std::get_if<SocketAddress>(&conn->addr.dst);
++        const bool reject = conn->proto == IPPROTO_TCP && dst && get_ip_version(*dst) == IPV6;
++        close_client_side_connection(this, conn, reject ? utils::AG_ECONNREFUSED : AG_ENETUNREACH, true);
+         return;
+     }
+ 
+diff --git a/core/test/test_tunnel.cpp b/core/test/test_tunnel.cpp
+index 835df29..d41abbb 100644
+--- a/core/test/test_tunnel.cpp
++++ b/core/test/test_tunnel.cpp
+@@ -248,7 +248,13 @@ public:
+     }
+ };
+ 
+-TEST_F(TunnelTest, IPv6Unavailable) {
++class UnreachableTest : public TunnelTest {
++public:
++    void check(int protocol, ClientConnectResult expected);
++};
++
++void UnreachableTest::check(int protocol, ClientConnectResult expected) {
++    connection_protocol = protocol;
+     src = SocketAddress("[::1:1:1:1]:443");
+     vpn.endpoint_upstream->update_ip_availability(IpVersionSet{1 << IPV4});
+     size_t client_id = vpn.listener_conn_id_generator.get();
+@@ -262,7 +268,15 @@ TEST_F(TunnelTest, IPv6Unavailable) {
+     run_event_loop_once();
+     ASSERT_EQ(redirect_upstream->connections.size(), 0);
+     ASSERT_NE(client_listener->connections.count(client_id), 0);
+-    ASSERT_EQ(client_listener->connections[client_id].result, CCR_UNREACH);
++    ASSERT_EQ(client_listener->connections[client_id].result, expected);
++}
++
++TEST_F(UnreachableTest, IPv6UnavailableTcp) {
++    check(IPPROTO_TCP, CCR_REJECT);
++}
++
++TEST_F(UnreachableTest, IPv6UnavailableUdp) {
++    check(IPPROTO_UDP, CCR_UNREACH);
+ }
+ 
+ TEST_F(TunnelTest, LocalhostConnection) {

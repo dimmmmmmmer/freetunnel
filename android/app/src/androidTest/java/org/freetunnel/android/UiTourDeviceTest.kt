@@ -650,6 +650,19 @@ class UiTourDeviceTest {
             onMain { method("showToast", CharSequence::class.java).invoke(act(), act().getString(R.string.config_added, configNames[0])) }
             shot("home-toast", "A toast on Home, between the selector and the speed tiles")
         }
+        screen("home-last-session") {
+            goTo(0)
+            val totals = FreeTunnelVpnService::class.java.getDeclaredField("lastTotals").apply { isAccessible = true }
+            val saved = totals.get(null)
+            try {
+                totals.set(null, SessionTotals(4_525_000L, 475_000_000L, 28_000_000L))
+                render()
+                shot("home-last-session", "Last session duration, received and sent data")
+            } finally {
+                totals.set(null, saved)
+                render()
+            }
+        }
         screen("home-speed-graph") { captureSpeedGraph() }
         tourVpnStates()
     }
@@ -912,6 +925,12 @@ class UiTourDeviceTest {
         screen("split-profiles-rules") {
             goTo(2)
             shot("split-profiles-rules", "Split: the toggle, the mode, the profile chips, the rules and the applications of Default")
+        }
+        screen("split-profile-actions") {
+            goTo(2)
+            activate("profile:actions")
+            awaitOverlay("select")
+            shot("split-profile-actions", "Duplicate, import and export a split profile")
         }
         screen("split-new-profile-input") {
             goTo(2)
