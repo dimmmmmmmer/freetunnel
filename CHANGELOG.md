@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Duplicate, import and export split-tunnel profiles on desktop and Android.** Open Actions next to Profile. Both modes and geo lists travel together. App rules transfer only between devices running the same operating system.
+- **Home shows the duration and traffic totals of your last session after you disconnect.** On desktop, hover over the graph while connected to see peak download and upload speeds.
+
+### Fixed
+
+- **Apps can try IPv4 sooner when the selected route cannot reach an IPv6 address over TCP.**
+- **The desktop app retries failed settings saves and warns you if it still cannot save your changes.**
+
 ## 1.3.4
 
 ### Fixed
