@@ -54,6 +54,21 @@ bool readMode(const QJsonObject &mode, bool local, QStringList &domains, QString
     return true;
 }
 
+std::optional<freetunnel::GeoListDefinition> parseProfileGeoList(const QJsonObject &list)
+{
+    const auto name = list["name"].toString();
+    const auto source = list["source"].toString();
+    const auto kind = list["kind"].toString();
+    const auto dir = list["direction"].toString();
+    if (!validText(name) || !validText(source) || !freetunnel::parseGeoSource(source).valid()
+        || (kind != "sites" && kind != "ips") || (dir != "bypass" && dir != "vpn")
+        || !list["enabled"].isBool()) return std::nullopt;
+    return freetunnel::GeoListDefinition{{}, name, source,
+        kind == "sites" ? freetunnel::GeoListKind::Sites : freetunnel::GeoListKind::Ips,
+        dir == "bypass" ? freetunnel::GeoDirection::Bypass : freetunnel::GeoDirection::ThroughVpn,
+        list["enabled"].toBool()};
+}
+
 QJsonObject modeObject(const QStringList &domains, const QStringList &apps)
 {
     return {{"domains", QJsonArray::fromStringList(domains)}, {"apps", QJsonArray::fromStringList(apps)}};
@@ -92,7 +107,7 @@ bool ProfileFile::write(const QString &fileUrl) const
     return file.write(data) == data.size() && file.commit();
 }
 
-std::optional<ProfileFile> ProfileFile::read(const QString &fileUrl)
+std::optional<ProfileFile> ProfileFile::loadFromFile(const QString &fileUrl)
 {
     const auto text = safeReadUserTextFile(fileUrl);
     const auto root = QJsonDocument::fromJson(text.toUtf8()).object();
@@ -112,18 +127,9 @@ std::optional<ProfileFile> ProfileFile::read(const QString &fileUrl)
         return std::nullopt;
 
     for (const auto &entry : root["geo"].toArray()) {
-        const auto list = entry.toObject();
-        const auto name = list["name"].toString();
-        const auto source = list["source"].toString();
-        const auto kind = list["kind"].toString();
-        const auto dir = list["direction"].toString();
-        if (!validText(name) || !validText(source) || !freetunnel::parseGeoSource(source).valid()
-            || (kind != "sites" && kind != "ips") || (dir != "bypass" && dir != "vpn")
-            || !list["enabled"].isBool()) return std::nullopt;
-        file.geo.append({{}, name, source,
-            kind == "sites" ? freetunnel::GeoListKind::Sites : freetunnel::GeoListKind::Ips,
-            dir == "bypass" ? freetunnel::GeoDirection::Bypass : freetunnel::GeoDirection::ThroughVpn,
-            list["enabled"].toBool()});
+        const auto definition = parseProfileGeoList(entry.toObject());
+        if (!definition) return std::nullopt;
+        file.geo.append(*definition);
     }
     return file;
 }
@@ -168,7 +174,7 @@ bool Backend::exportProfile(const QString &name, const QString &fileUrl)
 
 QString Backend::previewProfileImport(const QString &fileUrl)
 {
-    m_importProfile = ProfileFile::read(fileUrl);
+    m_importProfile = ProfileFile::loadFromFile(fileUrl);
     if (!m_importProfile) {
         emit errorOccurred(tr("Could not read the split profile"));
         return {};

@@ -14,6 +14,6 @@ struct ProfileFile {
     bool skippedApps = false;
 
     static ProfileFile capture(const AppSettings &settings, const QString &name);
-    static std::optional<ProfileFile> read(const QString &fileUrl);
+    static std::optional<ProfileFile> loadFromFile(const QString &fileUrl);
     bool write(const QString &fileUrl) const;
 };
