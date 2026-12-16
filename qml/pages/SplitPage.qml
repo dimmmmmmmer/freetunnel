@@ -30,7 +30,7 @@ Item {
     }
 
     Dialogs.FileDialog {
-        id: profileOpen
+        id: profileOpen; objectName: "profileImportDialog"
         title: qsTr("Import profile")
         fileMode: Dialogs.FileDialog.OpenFile
         nameFilters: ["JSON (*.json)", qsTr("All files (*)")]
@@ -41,7 +41,7 @@ Item {
     }
 
     Dialogs.FileDialog {
-        id: profileSave
+        id: profileSave; objectName: "profileExportDialog"
         property string profile
         title: qsTr("Export profile")
         fileMode: Dialogs.FileDialog.SaveFile

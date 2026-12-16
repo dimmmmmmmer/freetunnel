@@ -35,6 +35,7 @@ Item {
             Row { id: ddRow; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 4
                 Text { anchors.verticalCenter: parent.verticalCenter
                        width: Math.min(implicitWidth, dd.maximumValueWidth - 20); elide: Text.ElideRight
+                       textFormat: Text.PlainText
                        text: dd.labelFor(dd.value)
                        color: ddMa.containsMouse ? theme.text : theme.textDim; font.pixelSize: 14 }
                 Shape {

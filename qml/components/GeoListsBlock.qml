@@ -78,7 +78,7 @@ ColumnLayout {
                 anchors.margins: 10; spacing: 4
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { Layout.fillWidth: true; text: card.modelData.name; wrapMode: Text.WordWrap; color: theme.text; font.pixelSize: 14 }
+                    Text { Layout.fillWidth: true; text: card.modelData.name; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: theme.text; font.pixelSize: 14 }
                     Toggle { accent: theme.accent; offColor: theme.toggleOff; checked: card.modelData.enabled
                         onToggled: function(v) { backend.setGeoListEnabled(card.modelData.id, v) } }
                 }

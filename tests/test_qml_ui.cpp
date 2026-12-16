@@ -476,6 +476,10 @@ void TestQmlUi::everyFileDialogActuallyOpens_data()
                                      << QStringLiteral("configImportDialog");
     QTest::newRow("export a config") << QStringLiteral("pages/ConfigsPage.qml")
                                      << QStringLiteral("configExportDialog");
+    QTest::newRow("import a profile") << QStringLiteral("pages/SplitPage.qml")
+                                      << QStringLiteral("profileImportDialog");
+    QTest::newRow("export a profile") << QStringLiteral("pages/SplitPage.qml")
+                                      << QStringLiteral("profileExportDialog");
     QTest::newRow("pick a certificate") << QStringLiteral("CreateConfigOverlay.qml")
                                         << QStringLiteral("certificateDialog");
 }
@@ -1889,6 +1893,17 @@ QPoint centreOf(QQuickItem *item)
     return item->mapToScene(QPointF(item->width() / 2.0, item->height() / 2.0)).toPoint();
 }
 
+// Points at `item` until `done` holds. An item that has just appeared may not be
+// laid out where it will be yet, and one move to its centre then points at where
+// it is not: re-aimed on each try, the pointer ends up over it.
+bool pointAtUntil(QQuickWindow &window, QQuickItem *item, const std::function<bool()> &done)
+{
+    return QTest::qWaitFor([&] {
+        QTest::mouseMove(&window, centreOf(item));
+        return done();
+    }, 5000);
+}
+
 } // namespace
 
 void TestQmlUi::customGeoListUsesAModalDialog()
@@ -2474,8 +2489,9 @@ void TestQmlUi::profileActionsAndLastSession()
     auto *peaks = root->findChild<QQuickItem *>("sessionPeaks");
     auto *graph = root->findChild<QQuickItem *>("speedGraph");
     QVERIFY(peaks && graph && !summary->isVisible());
-    QTest::mouseMove(window, centreOf(graph));
-    QTRY_VERIFY(peaks->isVisible());
+    // Resizing and switching to the live graph both schedule layout. The
+    // screenshot path must not be what gives the graph time to reach its place.
+    QVERIFY(pointAtUntil(*window, graph, [peaks] { return peaks->isVisible(); }));
     QVERIFY(capture("peak-speed"));
     QTest::mouseMove(window, QPoint(10, 10));
     QTRY_VERIFY(!peaks->isVisible());
@@ -3792,17 +3808,6 @@ QList<qreal> sampled(const std::function<qreal()> &valueNow, int forMs, int ever
         out << valueNow();
     }
     return out;
-}
-
-// Points at `item` until `done` holds. An item that has just appeared may not be
-// laid out where it will be yet, and one move to its centre then points at where
-// it is not: re-aimed on each try, the pointer ends up over it.
-bool pointAtUntil(QQuickWindow &window, QQuickItem *item, const std::function<bool()> &done)
-{
-    return QTest::qWaitFor([&] {
-        QTest::mouseMove(&window, centreOf(item));
-        return done();
-    }, 5000);
 }
 
 bool strays(const QList<qreal> &values, qreal from, qreal by)

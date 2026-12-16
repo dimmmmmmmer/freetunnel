@@ -881,6 +881,7 @@ Window {
                     // narrow window cut a long name off at its edge, under the ✓.
                     Text { anchors.verticalCenter: parent.verticalCenter; x: 12
                            width: parent.width - 44; elide: Text.ElideRight
+                           textFormat: Text.PlainText
                            text: modelData.t
                            color: modelData.v === selectPopup.value ? theme.accent : theme.text
                            font.pixelSize: 14 }
