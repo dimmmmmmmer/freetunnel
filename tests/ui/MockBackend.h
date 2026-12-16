@@ -27,6 +27,9 @@ class MockBackend : public QObject {
     // NOTIFY signals mirror Backend's so bindings re-evaluate the same way here
     // (speeds/session time on tick, names on configsChanged, …).
     Q_PROPERTY(QString sessionTime READ sessionTime NOTIFY tick)
+    Q_PROPERTY(QVariantMap lastSession READ lastSession NOTIFY stateChanged)
+    Q_PROPERTY(QString peakDown READ peakDown NOTIFY tick)
+    Q_PROPERTY(QString peakUp READ peakUp NOTIFY tick)
     Q_PROPERTY(QString downSpeed READ downSpeed NOTIFY tick)
     Q_PROPERTY(QString upSpeed READ upSpeed NOTIFY tick)
     Q_PROPERTY(QVariantList downHistory READ downHistory NOTIFY tick)
@@ -117,6 +120,10 @@ public:
     QVariantList downHistory() const { return m_downHistory; }
     QVariantList upHistory() const { return m_upHistory; }
     double historyScale() const { return m_historyScale; }
+    QVariantMap lastSession() const { return m_lastSession; }
+    void setLastSession(const QVariantMap &session) { m_lastSession = session; emit stateChanged(); }
+    QString peakDown() const { return QStringLiteral("12.6"); }
+    QString peakUp() const { return QStringLiteral("2.4"); }
     // Sample data for the graph, bytes/s, oldest first; the scale as the real one: the highest, 64 KB/s at least.
     void setHistory(const QVariantList &down, const QVariantList &up)
     {
@@ -129,6 +136,12 @@ public:
         emit tick();
     }
     QString activeConfig() const { return m_activeConfig; }
+    void setSessionDetails(const QString &name, const QString &time) {
+        m_activeConfig = name;
+        m_sessionTime = time;
+        emit configChanged();
+        emit tick();
+    }
     QStringList configs() const { return m_configs; }
     void setConfigs(const QStringList &names) { m_configs = names; emit configsChanged(); }
     QStringList subscriptionPaths;
@@ -378,6 +391,14 @@ public:
         m_appRuleLabels = m_profileAppLabels.value(name);
         emit splitChanged();
     }
+    Q_INVOKABLE void duplicateProfile() {
+        const QString name = m_activeProfile + " 2";
+        addProfile(name);
+        selectProfile(name);
+    }
+    Q_INVOKABLE bool exportProfile(const QString &, const QString &) { return true; }
+    Q_INVOKABLE QString previewProfileImport(const QString &) { return {}; }
+    Q_INVOKABLE void confirmProfileImport() {}
     Q_INVOKABLE void addProfile(const QString &name) {
         if (name.isEmpty() || m_profiles.contains(name))
             return;
@@ -443,6 +464,7 @@ private:
     QString m_downSpeed = QStringLiteral("1.2");
     QString m_upSpeed = QStringLiteral("0.4");
     QVariantList m_downHistory, m_upHistory;
+    QVariantMap m_lastSession;
     double m_historyScale = 64000.0;
     QString m_activeConfig = QStringLiteral("Test Config");
     QStringList m_configs = {QStringLiteral("Test Config"), QStringLiteral("Backup")};

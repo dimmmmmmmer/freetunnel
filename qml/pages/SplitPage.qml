@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Dialogs as Dialogs
 import "../components"
 import ".."
 
@@ -11,6 +12,45 @@ Item {
 
     // The built-in profile is stored as "Default" and shown in the UI's language.
     function profileLabel(name) { return name === "Default" ? qsTr("Default") : name }
+
+    function profileAction(action) {
+        if (action === "duplicate") {
+            backend.duplicateProfile()
+        } else if (action === "import") {
+            profileOpen.open()
+        } else if (action === "export") {
+            profileSave.profile = backend.activeProfile
+            if (backend.geoLists.length > 0) {
+                shell.showConfirm(qsTr("The file includes geo list URLs. Check them for private tokens before sharing."),
+                                  qsTr("Export"), function() { profileSave.open() })
+            } else {
+                profileSave.open()
+            }
+        }
+    }
+
+    Dialogs.FileDialog {
+        id: profileOpen
+        title: qsTr("Import profile")
+        fileMode: Dialogs.FileDialog.OpenFile
+        nameFilters: ["JSON (*.json)", qsTr("All files (*)")]
+        onAccepted: {
+            const message = backend.previewProfileImport(selectedFile.toString())
+            if (message) shell.showConfirm(message, qsTr("Import"), function() { backend.confirmProfileImport() })
+        }
+    }
+
+    Dialogs.FileDialog {
+        id: profileSave
+        property string profile
+        title: qsTr("Export profile")
+        fileMode: Dialogs.FileDialog.SaveFile
+        nameFilters: ["JSON (*.json)"]
+        defaultSuffix: "json"
+        onAccepted: {
+            if (backend.exportProfile(profile, selectedFile.toString())) shell.showToast(qsTr("Profile exported"))
+        }
+    }
 
     // Clicking empty page area clears focus from a text field.
     TapHandler { onTapped: splitRoot.forceActiveFocus() }
@@ -34,7 +74,22 @@ Item {
                 model: [{v:"general",t:qsTr("Bypass VPN")},{v:"selective",t:qsTr("Through VPN")}]
                 onPicked: function(v){ backend.vpnMode = v } }
             Item { Layout.preferredHeight: 6 }
-            SectionLabel { text: qsTr("Profile"); theme: splitRoot.theme }
+            RowLayout {
+                Layout.fillWidth: true
+                SectionLabel { text: qsTr("Profile"); theme: splitRoot.theme }
+                Item { Layout.fillWidth: true }
+                Text {
+                    objectName: "profileActions"
+                    text: qsTr("Actions"); color: theme.accent; font.pixelSize: 12
+                    MouseArea {
+                        anchors.fill: parent; anchors.margins: -4
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: shell.showSelect(parent,
+                            [{v: "duplicate", t: qsTr("Duplicate")}, {v: "import", t: qsTr("Import profile…")},
+                             {v: "export", t: qsTr("Export profile…")}], "", splitRoot.profileAction)
+                    }
+                }
+            }
             Flow {
                 Layout.fillWidth: true; Layout.topMargin: 2; spacing: 6
                 Repeater {
@@ -50,7 +105,7 @@ Item {
                         Behavior on color { ColorAnimation { duration: 120 } }
                         MouseArea { id: chipMa; anchors.fill: parent; hoverEnabled: true
                                     onClicked: backend.selectProfile(chip.modelData) }
-                        Text { id: plabel; anchors.left: parent.left; anchors.leftMargin: 11
+                        Text { id: plabel; textFormat: Text.PlainText; anchors.left: parent.left; anchors.leftMargin: 11
                                anchors.verticalCenter: parent.verticalCenter; text: splitRoot.profileLabel(chip.modelData)
                                // Cut only where the row cannot hold it, not at a fixed
                                // width with room to spare.

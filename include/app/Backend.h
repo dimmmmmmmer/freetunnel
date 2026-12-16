@@ -25,6 +25,7 @@ class QHostAddress;
 #include "app/LogModel.h"
 #include "app/SpeedHistory.h"
 #include "core/AppSettings.h"
+#include "app/ProfileFile.h"
 #include "core/CredentialStore.h"
 #include "vpn/vpn_helper_client.h"
 
@@ -48,6 +49,9 @@ class Backend : public QObject {
     Q_PROPERTY(bool connecting READ connecting NOTIFY stateChanged) // connecting/reconnecting
     Q_PROPERTY(bool disconnecting READ disconnecting NOTIFY stateChanged) // tearing the tunnel down
     Q_PROPERTY(QString sessionTime READ sessionTime NOTIFY tick)
+    Q_PROPERTY(QVariantMap lastSession READ lastSession NOTIFY stateChanged)
+    Q_PROPERTY(QString peakDown READ peakDown NOTIFY tick)
+    Q_PROPERTY(QString peakUp READ peakUp NOTIFY tick)
     Q_PROPERTY(QString downSpeed READ downSpeed NOTIFY tick)
     Q_PROPERTY(QString upSpeed READ upSpeed NOTIFY tick)
     // The last minute of both speeds in bytes/s, oldest first, and what the top of
@@ -141,6 +145,9 @@ public:
     bool connecting() const { return m_connecting; }
     bool disconnecting() const { return m_disconnecting; }
     QString sessionTime() const;
+    QVariantMap lastSession() const;
+    QString peakDown() const;
+    QString peakUp() const;
     QString downSpeed() const;
     QString upSpeed() const;
     QVariantList downHistory() const;
@@ -285,6 +292,10 @@ public:
     const QString &activeProfile() const { return m_settings.active_profile; }
     Q_INVOKABLE void selectProfile(const QString &name);
     Q_INVOKABLE void addProfile(const QString &name);
+    Q_INVOKABLE void duplicateProfile();
+    Q_INVOKABLE bool exportProfile(const QString &name, const QString &fileUrl);
+    Q_INVOKABLE QString previewProfileImport(const QString &fileUrl);
+    Q_INVOKABLE void confirmProfileImport();
     Q_INVOKABLE void removeProfile(const QString &name);
 
     bool hotkeysSupported() const;
@@ -393,6 +404,10 @@ private:
     void resolveSquirrelUpdaterRules(); // rules an earlier version stored for Update.exe
     void reloadConfigs();
     void persistSettings();
+    void trySaveSettings();
+    QTimer m_saveRetry;
+    int m_saveAttempt = 0;
+    bool m_saveErrorShown = false;
     void applySplitRules(bool warnOfLeak = true); // push the active CONFIG's profile rules to the core
     void startGeoLists();
     void syncGeoLists();
@@ -515,6 +530,7 @@ private:
     // it can sit in securityd for as long as an authorization dialog is up.
     void buildConnectTomlAsync();
 #ifdef FT_ENABLE_TEST_HOOKS
+    friend class TestBackendSettings;
     // Which thread actually built the config. The point of buildConnectTomlAsync()
     // is that this is never the GUI thread — it reads the keychain, which blocks —
     // and getting that wrong is invisible from the outside: the app still works,
@@ -530,6 +546,8 @@ private:
 
     VpnHelperClient m_client;
     AppSettings m_settings;
+    std::optional<ProfileFile> m_importProfile;
+    void insertProfile(const ProfileFile &profile);
     freetunnel::GeoListController *m_geoLists = nullptr;
     // Scanned once per Backend when first asked for; see
     // installedApplications() for why this is not a function-local static.
@@ -581,6 +599,12 @@ private:
     LogModel m_logModel;
 
     QElapsedTimer m_session;
+    struct Session {
+        QString duration;
+        quint64 up = 0, down = 0;
+    };
+    Session m_currentSession, m_lastSession;
+    double m_peakDown = 0, m_peakUp = 0;
     QTimer m_ticker;
     QTimer m_logTrimTimer; // hourly size check; startup-only trim let long
                            // sessions grow the file without bound

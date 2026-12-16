@@ -40,6 +40,8 @@ private slots:
     void removeAndClearExcludedRoutes();
     void restoreDefaultsIsANoOpWhenAlreadyDefault();
     void profileCreateSelectAndRemove();
+    void portableProfilePreservesBothModesAndDoesNotReassign();
+    void portableProfileRejectsInvalidRulesAndSkipsForeignApps();
     void removingAProfileFallsConfigsBackToDefault();
     void defaultProfileCannotBeRemoved();
     void vpnModeIsPersistedAndNormalized();
@@ -254,6 +256,78 @@ void TestBackendSplit::restoreDefaultsIsANoOpWhenAlreadyDefault()
     backend.restoreDefaultExcludedRoutes();
     QCOMPARE(backend.excludedRoutes(), defaults);
     QVERIFY(changed.count() > 0);
+}
+
+void TestBackendSplit::portableProfilePreservesBothModesAndDoesNotReassign()
+{
+    Backend backend;
+    backend.setGeoUpdateHours(0);
+    backend.addProfile("Work");
+    QVERIFY(backend.addDomain("example.org"));
+    QVERIFY(backend.setAppRules("Work", "general", {"curl"}));
+    QVERIFY(backend.addGeoList("My sites", "https://example.test/sites.txt", false, true));
+    const auto id = backend.geoLists().first().toMap().value("id").toString();
+    backend.setGeoListEnabled(id, false);
+    backend.setVpnMode("selective");
+    QVERIFY(backend.addDomain("*.example.net"));
+    QVERIFY(backend.setAppRules("Work", "selective", {"firefox"}));
+    const auto url = QUrl::fromLocalFile(m_home.filePath("profile.json"));
+    QVERIFY(backend.exportProfile("Work", url.toString()));
+    backend.duplicateProfile();
+    QCOMPARE(backend.activeProfile(), "Work 2");
+    QCOMPARE(backend.domains(), QStringList{"*.example.net"});
+    QCOMPARE(backend.appRules(), QStringList{"firefox"});
+    backend.clearDomains();
+    backend.setVpnMode("general");
+    QCOMPARE(backend.domains(), QStringList{"example.org"});
+    QCOMPARE(backend.appRules(), QStringList{"curl"});
+    QVERIFY(!backend.previewProfileImport(url.toString()).isEmpty());
+    QCOMPARE(backend.activeProfile(), "Work 2");
+    QVERIFY(QFile::remove(url.toLocalFile()));
+    backend.confirmProfileImport();
+    QCOMPARE(backend.activeProfile(), "Work 3");
+    QCOMPARE(backend.domains(), QStringList{"example.org"});
+    QCOMPARE(backend.appRules(), QStringList{"curl"});
+    const auto settings = loadAppSettings();
+    QVERIFY(settings.config_profiles.isEmpty());
+    QCOMPARE(settings.inactive_profiles.value("Work 3"), QStringList{"*.example.net"});
+    QCOMPARE(settings.inactive_profile_app_rules.value("Work 3"), QStringList{"firefox"});
+    QCOMPARE(settings.inactive_profiles.value("Work"), QStringList{"*.example.net"});
+    QVERIFY(settings.inactive_profiles.value("Work 2").isEmpty());
+    const auto lists = settings.profile_geo_lists.value("Work 3");
+    QCOMPARE(lists.size(), 1);
+    QVERIFY(lists.first().id != id);
+    QVERIFY(!lists.first().enabled);
+    QCOMPARE(lists.first().direction, freetunnel::GeoDirection::Bypass);
+    backend.confirmProfileImport();
+    QCOMPARE(backend.profiles().size(), 4);
+}
+
+void TestBackendSplit::portableProfileRejectsInvalidRulesAndSkipsForeignApps()
+{
+    Backend backend;
+    QFile file(m_home.filePath("android.json"));
+    const auto url = QUrl::fromLocalFile(file.fileName()).toString();
+    const QByteArray json = R"({"format":"freetunnel-profile","version":1,"name":"Travel","platform":"android",
+        "bypass":{"domains":["example.com"],"apps":["org.example.app"]},"vpn":{"domains":[],"apps":[]},"geo":[]})";
+    auto write = [&](const QByteArray &data) {
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QCOMPARE(file.write(data), data.size());
+        file.close();
+    };
+    write(json);
+    QVERIFY(backend.previewProfileImport(url).contains("another platform"));
+    backend.confirmProfileImport();
+    QCOMPARE(backend.domains(), QStringList{"example.com"});
+    QVERIFY(backend.appRules().isEmpty());
+    for (const auto &bad : {QByteArray(json).replace("example.com", "0.0.0.0/0"),
+                            QByteArray(json).replace("version\":1", "version\":2"),
+                            QByteArray(json).replace("\"geo\":[]", "\"geo\":[{}]")}) {
+        write(bad);
+        QVERIFY(backend.previewProfileImport(url).isEmpty());
+        backend.confirmProfileImport();
+        QCOMPARE(backend.profiles().size(), 2);
+    }
 }
 
 void TestBackendSplit::profileCreateSelectAndRemove()

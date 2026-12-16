@@ -21,6 +21,8 @@
 Backend::Backend(QObject *parent) : QObject(parent) {
     freetunnel::sweepLegacyPlaintextStorage();
     freetunnel::sweepLegacyInstanceAuthFile();
+    m_saveRetry.setSingleShot(true);
+    connect(&m_saveRetry, &QTimer::timeout, this, &Backend::trySaveSettings);
     m_settings = loadAppSettings();
     resolveSquirrelUpdaterRules();
     reloadConfigs();
@@ -83,6 +85,7 @@ Backend::~Backend()
     // while everything is alive; a Backend destroyed without it, as a test that
     // stops early does, must not be called back at all.
     m_client.disconnect(this);
+    if (m_saveRetry.isActive()) saveAppSettings(m_settings);
 }
 
 void Backend::wireVpnClientSignals()
@@ -93,6 +96,10 @@ void Backend::wireVpnClientSignals()
             [this](quint64 up, quint64 down) {
                 m_accUp += up;
                 m_accDown += down;
+                if (m_connected) {
+                    m_currentSession.up += up;
+                    m_currentSession.down += down;
+                }
             });
     connect(&m_client, &VpnHelperClient::connectionInfo, this,
             [this](const QString &m) {
@@ -120,9 +127,21 @@ void Backend::clearReapplyingIfDone(VpnHelperClient::State st, bool nowConnected
 void Backend::applyVpnClientState(VpnHelperClient::State st)
 {
     const bool nowConnected = st == VpnHelperClient::State::Connected;
-    if (nowConnected && !m_connected)
-        m_session.restart();
-    m_connected = nowConnected && !m_endpointAckPending && !m_awaitingToml;
+    const bool ready = nowConnected && !m_endpointAckPending && !m_awaitingToml;
+    if (m_connected != ready) {
+        if (ready) {
+            m_session.restart();
+            m_currentSession = {};
+            m_peakDown = m_peakUp = 0;
+        } else {
+            m_currentSession.duration = sessionTime();
+            m_lastSession = m_currentSession;
+        }
+        m_accUp = m_accDown = 0;
+        m_downRate = m_upRate = 0;
+        m_speedHistory.clear();
+    }
+    m_connected = ready;
     clearReapplyingIfDone(st, nowConnected);
     // A config-switch / rule-reapply teardown is the first half of a reconnect,
     // not an "Off" state. Reporting connected=connecting=disconnecting=false for
@@ -334,9 +353,11 @@ void Backend::onStatsTick()
     m_upRate = static_cast<double>(m_accUp);
     m_accUp = m_accDown = 0;
     // The graph is empty while Off and starts afresh with each session.
-    if (m_connected)
+    if (m_connected) {
         m_speedHistory.add(m_downRate, m_upRate);
-    else
+        m_peakDown = qMax(m_peakDown, m_downRate);
+        m_peakUp = qMax(m_peakUp, m_upRate);
+    } else
         m_speedHistory.clear();
     emit tick();
 }
@@ -368,6 +389,14 @@ QString Backend::sessionTime() const {
 static QString fmtRate(double bytesPerSec) {
     return QString::number(bytesPerSec / 1.0e6, 'f', 1);
 }
+QVariantMap Backend::lastSession() const
+{
+    if (m_lastSession.duration.isEmpty()) return {};
+    return {{"duration", m_lastSession.duration}, {"down", m_lastSession.down}, {"up", m_lastSession.up}};
+}
+
+QString Backend::peakDown() const { return fmtRate(m_peakDown); }
+QString Backend::peakUp() const { return fmtRate(m_peakUp); }
 QString Backend::downSpeed() const { return fmtRate(m_downRate); }
 QString Backend::upSpeed() const { return fmtRate(m_upRate); }
 QVariantList Backend::downHistory() const {

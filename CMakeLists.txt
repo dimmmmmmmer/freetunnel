@@ -124,6 +124,7 @@ add_executable(FreeTunnel WIN32 MACOSX_BUNDLE
     src/app/BackendConfigShared.cpp
     src/app/BackendConfigShared.h
     src/app/BackendSplit.cpp
+    src/app/BackendProfiles.cpp
     src/app/BackendGeo.cpp
     src/core/GeoRules.cpp
     src/core/GeoListCache.cpp

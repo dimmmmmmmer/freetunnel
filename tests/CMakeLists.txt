@@ -236,6 +236,7 @@ set(APP_STARTUP_TEST_SOURCES
     ../include/core/SubscriptionFetcher.h
     ../src/core/SubscriptionStore.cpp
     ../src/app/BackendSplit.cpp
+    ../src/app/BackendProfiles.cpp
     ../src/app/BackendGeo.cpp
     ../src/core/GeoRules.cpp
     ../src/core/GeoListCache.cpp
@@ -319,6 +320,7 @@ set(BACKEND_IMPORT_TEST_SOURCES
     ../include/core/SubscriptionFetcher.h
     ../src/core/SubscriptionStore.cpp
     ../src/app/BackendSplit.cpp
+    ../src/app/BackendProfiles.cpp
     ../src/app/BackendGeo.cpp
     ../src/core/GeoRules.cpp
     ../src/core/GeoListCache.cpp
@@ -846,6 +848,7 @@ set(BACKEND_TEST_SOURCES
     ../include/core/SubscriptionFetcher.h
     ../src/core/SubscriptionStore.cpp
     ../src/app/BackendSplit.cpp
+    ../src/app/BackendProfiles.cpp
     ../src/app/BackendGeo.cpp
     ../src/core/GeoRules.cpp
     ../src/core/GeoListCache.cpp
