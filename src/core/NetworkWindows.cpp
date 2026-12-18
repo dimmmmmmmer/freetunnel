@@ -1,8 +1,12 @@
 // cppcheck-suppress-file missingIncludeSystem
+// iphlpapi exposes the NetIO adapter APIs only after the socket address types.
+// clang-format off
 #include <winsock2.h>
-#include <windows.h>
+#include <ws2ipdef.h>
+#include <ws2tcpip.h>
 #include <iphlpapi.h>
 #include <wlanapi.h>
+// clang-format on
 
 #include <QUuid>
 
