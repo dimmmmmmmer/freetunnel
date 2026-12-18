@@ -192,10 +192,13 @@ extension AppState {
         }
         enqueueImports(batch)
     }
-    func remove(_ profile: Profile) throws {
+    func remove(_ profile: Profile) async throws {
         // An unrelated saved server is editable while the selected VPN runs.
         guard vpn.isDisconnected || selected?.id != profile.id else {
             throw ClientError.tunnelFailed
+        }
+        if selected?.id == profile.id && preferences.networks.enabled {
+            try await saveNetworks(NetworkRules())
         }
         try Vault.remove(profile.id.uuidString)
         preferences.profiles.removeAll { $0.id == profile.id }
@@ -349,18 +352,32 @@ extension AppState {
             update(updated)
         } catch { report(error) }
     }
+    func configureTunnel(_ networks: NetworkRules, start: Bool) async throws {
+        guard loaded, let profile = selected else { throw ClientError.invalidConfig }
+        let config = try Configuration(secret(profile).toml)
+        let text = try config.tunnel(
+            routing: preferences.routing(for: profile), snapshots: snapshots,
+            killSwitch: preferences.killSwitch, excludedRoutes: preferences.excludedRoutes,
+            verboseLogs: preferences.verboseLogs)
+        try await vpn.configure(
+            text: text, name: profile.name, preferences: preferences,
+            networks: networks, start: start)
+    }
+
+    func saveNetworks(_ rules: NetworkRules) async throws {
+        guard loaded else { throw ClientError.storageFailed }
+        if !isPreview && !UITestSupport.enabled {
+            if rules.enabled {
+                try await configureTunnel(rules, start: false)
+            } else if preferences.networks.enabled {
+                try await vpn.disableOnDemand()
+            }
+        }
+        preferences.networks = rules
+    }
+
     func connect() async {
-        guard !isPreview, !UITestSupport.enabled else { return }
-        guard loaded, let profile = selected else { return }
-        do {
-            let config = try Configuration(secret(profile).toml)
-            let text = try config.tunnel(
-                routing: preferences.routing(for: profile), snapshots: snapshots,
-                killSwitch: preferences.killSwitch, excludedRoutes: preferences.excludedRoutes,
-                verboseLogs: preferences.verboseLogs)
-            try await vpn.connect(
-                text: text, name: profile.name, killSwitch: preferences.killSwitch,
-                logging: preferences.loggingEnabled, verbose: preferences.verboseLogs)
-        } catch { report(error) }
+        guard !isPreview, !UITestSupport.enabled, loaded, selected != nil else { return }
+        do { try await configureTunnel(preferences.networks, start: true) } catch { report(error) }
     }
 }

@@ -56,7 +56,7 @@ struct RuleChip: View {
     var remove: (() -> Void)?
     var body: some View {
         HStack(spacing: 5) {
-            Text(LocalizedStringKey(text)).font(AppStyle.label).lineLimit(1).truncationMode(.middle)
+            Text(verbatim: text).font(AppStyle.label).lineLimit(1).truncationMode(.middle)
             if let remove {
                 Button(action: remove) {
                     Image(systemName: "xmark").font(.system(size: 9)).frame(width: 18, height: 28)

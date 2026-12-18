@@ -103,7 +103,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-15, windows-latest]
 
-    runs-on: ${{ matrix.os }}
+    # Keep every required check name, but never queue a Mac or Windows host
+    # just to print the message below. Unknown change sets still run in full.
+    runs-on: ${{ needs.changes.outputs.desktop == 'false' && 'ubuntu-24.04' || matrix.os }}
 
     steps:
       # Every step after this one runs unless changes answered false.

@@ -1050,8 +1050,73 @@ class UiTourDeviceTest {
 
     // ---- Settings ----
 
+    private fun checkNetworkControls() = onMain {
+        val toggle = root().findViewWithTag<View>("network:mobile")
+        val row = toggle.parent as ViewGroup
+        val body = row.parent as ViewGroup
+        assertFalse("The highlight needs the padding on both sides", body.clipToPadding)
+        assertTrue("The whole rounded highlight must fit inside the column",
+            row.left >= 0 && row.right <= body.width && row.width > 0)
+        val add = root().findViewWithTag<View>("network:add")
+        val save = root().findViewWithTag<View>("network:save")
+        val left = IntArray(2)
+        val right = IntArray(2)
+        add.getLocationInWindow(left)
+        save.getLocationInWindow(right)
+        assertTrue("The secondary action must be visible to the left of Save",
+            add.isShown && add.width > 0 && left[0] + add.width < right[0])
+        assertTrue("Add and Save are aligned vertically",
+            kotlin.math.abs(left[1] + add.height / 2 - right[1] - save.height / 2) <= 1)
+    }
+
     private fun tourSettings() {
         screen("settings-top") { goTo(3); shot("settings-top", "Settings from the top: General, Security") }
+        screen("settings-networks") {
+            goTo(3)
+            activate("settings:networks")
+            awaitOverlay("networks")
+            shot("settings-networks", "Auto-connect is off by default")
+            activate("network:enabled")
+            activate("network:mobile")
+            shot("settings-networks-on", "Disconnect on mobile data and connect elsewhere")
+            checkNetworkControls()
+            activate("network:add")
+            shot("settings-networks-access", "Explain Wi-Fi access before asking for permission")
+            checkNetworkControls()
+            activate("network:back")
+            check(!NetworkAutomation.enabled(prefs))
+        }
+        screen("settings-networks-trusted") {
+            prefs.edit().putStringSet(NetworkAutomation.TRUSTED, setOf("3:Home")).commit()
+            try {
+                goTo(3)
+                activate("settings:networks")
+                awaitOverlay("networks")
+                activate("network:enabled")
+                activate("network:mobile")
+                typeInto("network:name", "Studio")
+                activate("network:plus")
+                shot("settings-networks-trusted", "A saved network and a name added manually")
+                checkNetworkControls()
+                check(onMain { root().findViewWithTag<View?>("network:remove:1") != null })
+                activate("network:mode")
+                awaitOverlay("select")
+                activate("select:1")
+                check(onMain { root().findViewWithTag<View?>("network:remove:0") == null })
+                typeInto("network:name", "Cafe")
+                activate("network:plus")
+                shot("settings-networks-through", "Only connect on the selected Wi-Fi name")
+                activate("network:mode")
+                awaitOverlay("select")
+                activate("select:0")
+                check(onMain { root().findViewWithTag<View?>("network:remove:1") != null })
+                activate("network:remove:0")
+                activate("network:back")
+                check(prefs.getStringSet(NetworkAutomation.TRUSTED, emptySet()) == setOf("3:Home"))
+            } finally {
+                prefs.edit().remove(NetworkAutomation.TRUSTED).commit()
+            }
+        }
         screen("settings-theme-dropdown") {
             goTo(3)
             activate("settings:theme")

@@ -112,6 +112,7 @@ public struct Preferences: Codable {
     public var splitProfiles = [SplitProfile(name: "Default")]
     public var activeSplitProfile = "Default"
     public var autoConnect = false
+    public var networks = NetworkRules()
     public var loggingEnabled = true
     public var verboseLogs = false
     public var excludedRoutes = Preferences.defaultExcludedRoutes
@@ -125,7 +126,7 @@ public struct Preferences: Codable {
     }
     enum CodingKeys: String, CodingKey {
         case profiles, selectedID, killSwitch, theme, language, splitProfiles, activeSplitProfile,
-            autoConnect, loggingEnabled, verboseLogs, excludedRoutes
+            autoConnect, networks, loggingEnabled, verboseLogs, excludedRoutes
     }
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -134,6 +135,7 @@ public struct Preferences: Codable {
         killSwitch = try container.decodeIfPresent(Bool.self, forKey: .killSwitch) ?? true
         theme = try container.decodeIfPresent(String.self, forKey: .theme) ?? "dark"
         language = try container.decodeIfPresent(String.self, forKey: .language) ?? "system"
+        networks = try container.decodeIfPresent(NetworkRules.self, forKey: .networks) ?? NetworkRules()
         autoConnect = try container.decodeIfPresent(Bool.self, forKey: .autoConnect) ?? false
         loggingEnabled = try container.decodeIfPresent(Bool.self, forKey: .loggingEnabled) ?? true
         verboseLogs = try container.decodeIfPresent(Bool.self, forKey: .verboseLogs) ?? false

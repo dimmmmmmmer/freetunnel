@@ -257,3 +257,18 @@
 /* Subscription fetch statuses, as on desktop */
 "subscriptionDenied" = "Access denied; import a new link from your provider";
 "subscriptionNoUpdates" = "This server doesn't offer updates now";
+"Auto-connect" = "Auto-connect";
+"Set up" = "Set up";
+"Enable auto-connect" = "Enable auto-connect";
+"Mobile data" = "Mobile data";
+"All Wi-Fi networks" = "All Wi-Fi networks";
+"Wi-Fi networks" = "Wi-Fi networks";
+"Wi-Fi network name" = "Wi-Fi network name";
+"Add Wi-Fi by name" = "Add Wi-Fi by name";
+"Add current network" = "Add current network";
+"A name matches every network with that exact name." = "A name matches every network with that exact name.";
+"Other networks (including Ethernet)" = "Other networks (including Ethernet)";
+"VPN disconnects on selected networks and connects everywhere else." = "VPN disconnects on selected networks and connects everywhere else.";
+"VPN connects only on selected networks and disconnects everywhere else." = "VPN connects only on selected networks and disconnects everywhere else.";
+"Enter a Wi-Fi name up to 32 bytes." = "Enter a Wi-Fi name up to 32 bytes.";
+"Wi-Fi name unavailable. Enter it manually." = "Wi-Fi name unavailable. Enter it manually.";

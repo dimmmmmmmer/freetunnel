@@ -136,6 +136,22 @@ async def tunnel_addresses(interface_name):
     return {address for address in parsed if address.version == 6 and address in ula}
 
 
+async def connect_probe(tunnel):
+    # On macOS the route and DNS sometimes appear before the VPN handshake
+    # finishes. Retry only an initial refusal on the same tunnel, within the
+    # existing 20 s budget. Never retry a failed exchange or a wrong proof.
+    for attempt in range(9):
+        try:
+            return await asyncio.open_connection(*DEST)
+        except ConnectionRefusedError:
+            if not MAC or attempt == 8:
+                raise
+            await asyncio.sleep(.25)
+            if await interface() != tunnel or await macos_dns_servers() != TUN_DNS:
+                raise RuntimeError("VPN route or DNS lost during startup") from None
+            print(f"Waiting for VPN handshake, retry {attempt + 1}/8", flush=True)
+
+
 async def desktop_session(exe, key, direct):
     if MAC:
         original_dns = await initial_macos_dns()
@@ -150,7 +166,7 @@ async def desktop_session(exe, key, direct):
         if MAC:
             await wait_for_macos_dns(TUN_DNS)
         async with asyncio.timeout(20):
-            reader, writer = await asyncio.open_connection(*DEST)
+            reader, writer = await connect_probe(tunnel)
             try:
                 nonce = secrets.token_bytes(32)
                 writer.write(nonce)

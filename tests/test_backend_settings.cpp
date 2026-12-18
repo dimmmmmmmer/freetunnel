@@ -29,6 +29,8 @@ private slots:
     void init();
 
     void preferencesSurviveARestart();
+    void networkPoliciesRemainIndependent();
+    void networkPolicyDebouncesAndHonorsManualControl();
     void retriesPersistTheLatestSettings();
     void lastSessionIncludesPartialTickAndSurvivesFailedConnect();
     void preferencesSurviveARestart_data();
@@ -130,6 +132,67 @@ void TestBackendSettings::lastSessionIncludesPartialTickAndSurvivesFailedConnect
 // bug this is here to catch: persistSettings() writes the WHOLE settings struct,
 // so the next setter in the sequence saves the previous one's value for it and a
 // setter that forgot to persist still looks like it works.
+void TestBackendSettings::networkPoliciesRemainIndependent()
+{
+    using namespace freetunnel;
+    QSettings().clear();
+    const NetworkLink home{Transport::Wifi, "wifi", "Home"};
+    const NetworkLink unknown{Transport::Wifi, "wifi", {}};
+    const NetworkLink mobile{Transport::Mobile, "modem", {}};
+    QVERIFY(!validWifiName(QString(17, QChar(0x044f))));
+    QVERIFY(!validWifiName(QStringLiteral(" ")));
+    QVERIFY(wifiNameFromBytes(QByteArray::fromHex("ff")).isEmpty());
+    Backend backend;
+    auto draft = backend.networkRules();
+    QVERIFY(!draft.value("active").toBool());
+    draft["excluded"] = QVariantMap{{"names", QStringList{"Home", "Home"}}, {"mobile", true}};
+    draft["included"] = QVariantMap{{"names", QStringList{"Cafe"}}, {"ethernet", true}};
+    QVERIFY(backend.saveNetworks(draft));
+    auto rules = loadAppSettings().networks;
+    QCOMPARE(rules.excluded.names, QStringList{"Home"});
+    QVERIFY(!rules.shouldConnect(home));
+    QVERIFY(!rules.shouldConnect(mobile));
+    QVERIFY(rules.shouldConnect(unknown));
+    rules.through = true;
+    QVERIFY(!rules.shouldConnect(home));
+    QVERIFY(!rules.shouldConnect(unknown));
+    QVERIFY(rules.shouldConnect({Transport::Wifi, "wifi", "Cafe"}));
+    QVERIFY(!rules.shouldConnect({Transport::Wifi, "wifi", "cafe"}));
+    QVERIFY(rules.shouldConnect({Transport::Ethernet, "cable", {}}));
+    rules.included.wifi = true;
+    QVERIFY(rules.shouldConnect(home));
+    QVERIFY(!rules.needsName());
+    draft["included"] = QVariantMap{{"names", QStringList{" "}}};
+    QVERIFY(!backend.saveNetworks(draft));
+    QCOMPARE(loadAppSettings().networks.included.names, QStringList{"Cafe"});
+    QSettings().clear();
+}
+
+void TestBackendSettings::networkPolicyDebouncesAndHonorsManualControl()
+{
+    using namespace freetunnel;
+    NetworkMonitor monitor;
+    NetworkRules rules;
+    rules.excluded.names = {"Home"};
+    const NetworkLink home{Transport::Wifi, "wifi", "Home"};
+    const NetworkLink outside{Transport::Wifi, "wifi", "Office"};
+    QVERIFY(!monitor.observe(outside, rules));
+    rules.active = true;
+    monitor.manual();
+    QVERIFY(!monitor.observe(outside, rules));
+    QVERIFY(!monitor.observe(home, rules));
+    QVERIFY(!monitor.observe(outside, rules));
+    QVERIFY(!monitor.observe(home, rules));
+    QVERIFY(monitor.observe(home, rules) == false);
+    monitor.manual();
+    QVERIFY(!monitor.observe(home, rules));
+    QVERIFY(!monitor.observe({}, rules));
+    QVERIFY(monitor.observe(outside, rules) == true);
+    QVERIFY(!monitor.observe(outside, rules));
+    QVERIFY(!monitor.observe({Transport::Offline, {}, {}}, rules));
+    QVERIFY(monitor.observe(outside, rules) == true);
+}
+
 void TestBackendSettings::preferencesSurviveARestart_data()
 {
     QTest::addColumn<QString>("key");

@@ -36,7 +36,26 @@ Item {
             RowLayout { Layout.fillWidth: true; Layout.preferredHeight: 42
                 Text { Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight
                        text: qsTr("Connect on startup"); color: theme.text; font.pixelSize: 14 }
-                Toggle { accent: theme.accent; offColor: theme.toggleOff; checked: backend.autoConnect; onToggled: function(v){ backend.autoConnect = v } } }
+                Toggle { accent: theme.accent; offColor: theme.toggleOff; enabled: !backend.networkRules.active
+                         checked: enabled && backend.autoConnect; onToggled: function(v){ backend.autoConnect = v } } }
+            Sep { theme: settingsRoot.theme }
+            RowLayout { Layout.fillWidth: true; Layout.preferredHeight: 42
+                Text { Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight
+                       text: qsTr("Auto-connect"); color: theme.text; font.pixelSize: 14 }
+                Text {
+                    objectName: "networkSettings"
+                    text: backend.networkRules.active ? qsTr("Edit") : qsTr("Set up")
+                    color: networkMouse.containsMouse || activeFocus ? theme.text : theme.accent
+                    font.pixelSize: 14; activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Auto-connect")
+                    Accessible.onPressAction: settingsRoot.shell.overlay = "networks"
+                    Keys.onReturnPressed: settingsRoot.shell.overlay = "networks"
+                    Keys.onSpacePressed: settingsRoot.shell.overlay = "networks"
+                    MouseArea { id: networkMouse; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor; onClicked: settingsRoot.shell.overlay = "networks" }
+                }
+            }
             Sep { objectName: "minimizeToTraySep"; theme: settingsRoot.theme
                   visible: Qt.platform.os === "windows" }
             // The ✕ hides the window to the tray instead of minimising it to the

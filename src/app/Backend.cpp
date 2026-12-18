@@ -69,7 +69,12 @@ Backend::Backend(QObject *parent) : QObject(parent) {
 
     // Connect on startup if requested (deferred so the window shows first),
     // unless a disconnect is asked for in the meantime: see disconnectVpn().
-    if (m_settings.auto_connect_on_start && !m_activePath.isEmpty()) {
+    m_networkTimer.setInterval(3000);
+    connect(&m_networkTimer, &QTimer::timeout, this, &Backend::refreshNetwork);
+    if (m_settings.networks.active) {
+        m_networkTimer.start();
+        QTimer::singleShot(600, this, &Backend::refreshNetwork);
+    } else if (m_settings.auto_connect_on_start && !m_activePath.isEmpty()) {
         m_autoConnectTimer.setSingleShot(true);
         connect(&m_autoConnectTimer, &QTimer::timeout, this, &Backend::connectVpn);
         m_autoConnectTimer.start(600);

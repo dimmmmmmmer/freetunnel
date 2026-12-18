@@ -65,6 +65,7 @@ class Backend : public QObject {
     // settings (read/write; persisted on set)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QString themeMode READ themeMode WRITE setThemeMode NOTIFY settingsChanged)
+    Q_PROPERTY(QVariantMap networkRules READ networkRules NOTIFY settingsChanged)
     Q_PROPERTY(bool autoConnect READ autoConnect WRITE setAutoConnect NOTIFY settingsChanged)
     Q_PROPERTY(bool dnsThroughVpn READ dnsThroughVpn WRITE setDnsThroughVpn NOTIFY settingsChanged)
     Q_PROPERTY(bool stunThroughVpn READ stunThroughVpn WRITE setStunThroughVpn NOTIFY settingsChanged)
@@ -172,6 +173,10 @@ public:
     void setLanguage(const QString &v);
     void setThemeMode(const QString &v);
     void setAutoConnect(bool v);
+    QVariantMap networkRules() const;
+    Q_INVOKABLE bool saveNetworks(const QVariantMap &draft);
+    Q_INVOKABLE bool validWifiName(const QString &name) const;
+    Q_INVOKABLE void requestCurrentWifi();
     void setMinimizeToTray(bool v);
     void setKillSwitch(bool v);
     void setKillSwitchPortsFromConfig(bool v);
@@ -373,6 +378,7 @@ signals:
     void configChanged();
     void configsChanged();
     void settingsChanged();
+    void currentWifiReady(const QString &name);
     void splitChanged();
     void hotkeysChanged();
     void hotkeyAvailabilityChanged();
@@ -546,6 +552,12 @@ private:
 
     VpnHelperClient m_client;
     AppSettings m_settings;
+    void refreshNetwork();
+    void applyNetwork(const freetunnel::NetworkLink &link);
+    freetunnel::NetworkMonitor m_networkMonitor;
+    QTimer m_networkTimer;
+    int m_networkRevision = 0;
+    bool m_networkBusy = false;
     std::optional<ProfileFile> m_importProfile;
     void insertProfile(const ProfileFile &profile);
     freetunnel::GeoListController *m_geoLists = nullptr;

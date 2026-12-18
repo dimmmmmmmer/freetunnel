@@ -3,6 +3,7 @@ import Network
 import SwiftUI
 
 enum AppDialogRoute: Equatable {
+    case networks
     case server(UUID?)
     case importText, subscription
     case qrCode(UUID)
@@ -68,11 +69,18 @@ struct AppConfirmation {
         reapplySelected()
     }
     func reapplySelected() {
-        guard !isPreview, !vpn.isDisconnected else { return }
+        guard !isPreview, !UITestSupport.enabled,
+            !vpn.isDisconnected || preferences.networks.enabled else { return }
         reconnectTask?.cancel()
         reconnectTask = Task {
             do {
                 try await Task.sleep(for: .milliseconds(500))
+                if vpn.isDisconnected {
+                    if preferences.networks.enabled {
+                        try await configureTunnel(preferences.networks, start: false)
+                    }
+                    return
+                }
                 try await vpn.disconnectAndWait()
                 try Task.checkCancellation()
                 await connect()

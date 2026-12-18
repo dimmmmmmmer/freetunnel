@@ -3,8 +3,94 @@
 
 #include <QCoreApplication>
 #include <QStandardPaths>
+#include <QFutureWatcher>
+#include <QtConcurrent/QtConcurrentRun>
 
 #include "app/PlatformAutoStart.h"
+
+QVariantMap Backend::networkRules() const
+{
+    const auto &rules = m_settings.networks;
+    const auto selection = [](const freetunnel::NetworkSelection &list) -> QVariantMap {
+        return {{"wifi", list.wifi}, {"mobile", list.mobile}, {"ethernet", list.ethernet}, {"names", list.names}};
+    };
+    return {{"active", rules.active}, {"through", rules.through},
+            {"excluded", selection(rules.excluded)}, {"included", selection(rules.included)}};
+}
+
+bool Backend::validWifiName(const QString &name) const
+{
+    return freetunnel::validWifiName(name);
+}
+
+bool Backend::saveNetworks(const QVariantMap &draft)
+{
+    const auto selection = [](const QVariantMap &list) {
+        QStringList names = list.value("names").toStringList();
+        names.removeDuplicates();
+        return freetunnel::NetworkSelection{list.value("wifi").toBool(), list.value("mobile").toBool(),
+                                             list.value("ethernet").toBool(), names};
+    };
+    const freetunnel::NetworkRules rules{draft.value("active").toBool(), draft.value("through").toBool(),
+        selection(draft.value("excluded").toMap()), selection(draft.value("included").toMap())};
+    for (const auto *list : {&rules.included, &rules.excluded}) {
+        for (const QString &name : list->names) {
+            if (!freetunnel::validWifiName(name)) return false;
+        }
+    }
+    if (rules == m_settings.networks) return true;
+    ++m_networkRevision;
+    m_settings.networks = rules;
+    m_networkMonitor = {};
+    m_autoConnectTimer.stop();
+    m_networkTimer.stop();
+    persistSettings();
+    emit settingsChanged();
+    if (rules.active) {
+#ifdef Q_OS_MACOS
+        if (rules.needsName()) freetunnel::requestWifiAccess();
+#endif
+        m_networkTimer.start();
+        refreshNetwork();
+    }
+    return true;
+}
+
+void Backend::requestCurrentWifi()
+{
+#ifdef Q_OS_MACOS
+    freetunnel::requestWifiAccess();
+#endif
+    auto *watcher = new QFutureWatcher<freetunnel::NetworkLink>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
+        watcher->deleteLater();
+        emit currentWifiReady(watcher->result().ssid);
+    });
+    watcher->setFuture(QtConcurrent::run(freetunnel::currentNetwork, true));
+}
+
+void Backend::refreshNetwork()
+{
+    const auto &rules = m_settings.networks;
+    if (!rules.active || m_networkBusy || m_quitting) return;
+    m_networkBusy = true;
+    auto *watcher = new QFutureWatcher<freetunnel::NetworkLink>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, revision = m_networkRevision] {
+        watcher->deleteLater();
+        m_networkBusy = false;
+        if (revision == m_networkRevision) applyNetwork(watcher->result());
+    });
+    watcher->setFuture(QtConcurrent::run(freetunnel::currentNetwork, rules.needsName()));
+}
+
+void Backend::applyNetwork(const freetunnel::NetworkLink &link)
+{
+    if (m_quitting || m_disconnecting || m_reapplying || m_activePath.isEmpty()) return;
+    const auto action = m_networkMonitor.observe(link, m_settings.networks);
+    if (!action.has_value()) return;
+    if (*action) connectVpn();
+    else disconnectVpn();
+}
 
 QString Backend::logPath() const {
     if (!m_settings.log_path.isEmpty())

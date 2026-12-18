@@ -70,6 +70,7 @@ struct RootView: View {
             }.accessibilityHidden(state.dialog != nil || state.confirmation != nil)
             if let dialog = state.dialog {
                 switch dialog {
+                case .networks: NetworkSettingsView(state: state)
                 case .server(let id):
                     ServerEditor(
                         state: state, profile: state.preferences.profiles.first { $0.id == id })
@@ -137,7 +138,7 @@ struct RootView: View {
             .task {
                 guard !state.isPreview else { return }
                 await state.vpn.prepare()
-                if state.preferences.autoConnect && state.vpn.isDisconnected {
+                if !state.preferences.networks.enabled && state.preferences.autoConnect && state.vpn.isDisconnected {
                     await state.connect()
                 }
             }

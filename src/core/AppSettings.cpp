@@ -259,6 +259,15 @@ AppSettings loadAppSettings() {
     out.language = s.value("ui/language", "en").toString();
     out.minimize_to_tray = s.value("ui/minimize_to_tray", false).toBool();
     out.auto_connect_on_start = s.value("vpn/auto_connect_on_start", false).toBool();
+    out.networks.active = s.value("networks/enabled", false).toBool();
+    out.networks.through = s.value("networks/through", false).toBool();
+    const auto selection = [&s](const QString &prefix) {
+        return freetunnel::NetworkSelection{s.value(prefix + "wifi").toBool(),
+                s.value(prefix + "mobile").toBool(), s.value(prefix + "ethernet").toBool(),
+                s.value(prefix + "names").toStringList()};
+    };
+    out.networks.excluded = selection(QStringLiteral("networks/excluded/"));
+    out.networks.included = selection(QStringLiteral("networks/included/"));
     out.dns_through_vpn = s.value("vpn/dns_through_vpn", false).toBool();
     out.stun_through_vpn = s.value("vpn/stun_through_vpn", false).toBool();
     out.killswitch_enabled = s.value("vpn/killswitch_enabled", true).toBool();
@@ -287,6 +296,16 @@ bool saveAppSettings(const AppSettings &cfg) {
     s.setValue("ui/language", cfg.language);
     s.setValue("ui/minimize_to_tray", cfg.minimize_to_tray);
     s.setValue("vpn/auto_connect_on_start", cfg.auto_connect_on_start);
+    s.setValue("networks/enabled", cfg.networks.active);
+    s.setValue("networks/through", cfg.networks.through);
+    const auto selection = [&s](const QString &prefix, const freetunnel::NetworkSelection &list) {
+        s.setValue(prefix + "wifi", list.wifi);
+        s.setValue(prefix + "mobile", list.mobile);
+        s.setValue(prefix + "ethernet", list.ethernet);
+        s.setValue(prefix + "names", list.names);
+    };
+    selection(QStringLiteral("networks/excluded/"), cfg.networks.excluded);
+    selection(QStringLiteral("networks/included/"), cfg.networks.included);
     s.setValue("vpn/dns_through_vpn", cfg.dns_through_vpn);
     s.setValue("vpn/stun_through_vpn", cfg.stun_through_vpn);
     s.setValue("vpn/killswitch_enabled", cfg.killswitch_enabled);

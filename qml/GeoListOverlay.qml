@@ -26,31 +26,6 @@ Item {
         sequence: "Escape"; enabled: !geoForm.shell.windowPopupOpen
         onActivated: geoForm.shell.overlay = ""
     }
-    component DialogButton: Rectangle {
-        property alias text: buttonText.text
-        property bool primary: false
-        signal clicked()
-        implicitWidth: Math.max(80, buttonText.implicitWidth + 24)
-        implicitHeight: 34; radius: 8
-        color: primary ? geoForm.theme.accent
-                       : pointer.containsMouse ? geoForm.theme.surfaceHover : geoForm.theme.surface
-        border.color: activeFocus ? geoForm.theme.text : geoForm.theme.border
-        opacity: enabled ? 1 : 0.45
-        activeFocusOnTab: true
-        Accessible.role: Accessible.Button
-        Accessible.name: text
-        Keys.onReturnPressed: clicked()
-        Keys.onEnterPressed: clicked()
-        Keys.onSpacePressed: clicked()
-        Text {
-            id: buttonText; anchors.centerIn: parent; font.pixelSize: 14
-            color: parent.primary ? geoForm.theme.accentText : geoForm.theme.text
-        }
-        MouseArea {
-            id: pointer; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            onClicked: parent.clicked()
-        }
-    }
     Rectangle {
         id: card
         objectName: "geoDialogCard"
@@ -110,8 +85,8 @@ Item {
             anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
             anchors.margins: 16; spacing: 10
             Item { Layout.fillWidth: true }
-            DialogButton { objectName: "geoCancelButton"; text: qsTr("Cancel"); onClicked: geoForm.shell.overlay = "" }
-            DialogButton { objectName: "geoAddButton"; text: qsTr("Add"); primary: true
+            DialogButton { theme: geoForm.theme; objectName: "geoCancelButton"; text: qsTr("Cancel"); onClicked: geoForm.shell.overlay = "" }
+            DialogButton { theme: geoForm.theme; objectName: "geoAddButton"; text: qsTr("Add"); primary: true
                 enabled: geoForm.canAdd; onClicked: geoForm.submit() }
         }
     }

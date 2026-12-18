@@ -405,12 +405,20 @@ setting is under the kill switch in Settings.
 
 | Section | What is there |
 | --- | --- |
-| **General** | Language (English, Русский), Theme (System, Light, Dark), Launch at system startup, Connect on startup; on Windows, Minimize to tray |
+| **General** | Language (English, Русский), Theme (System, Light, Dark), Launch at system startup, Connect on startup, [Auto-connect](#auto-connect-by-network); on Windows, Minimize to tray |
 | **Security** | [DNS and call settings](#dns-and-call-settings), [Kill switch](#kill-switch), on Windows, [Let the VPN config open ports](#windows-ports-a-config-opens) |
 | **Excluded routes** | Subnets that stay outside the tunnel for every config ([details](#excluded-routes)) |
 | **Hotkeys** | Enable, then Toggle VPN, Connect and Disconnect ([details](#global-hotkeys)) |
 | **Logging** | Enable logging (app events and forwarded core messages appear together); Verbose logs (full VPN core detail, for debugging) |
 | **Maintenance** | Check for updates ([details](#updates)), and the version you run |
+
+### Auto-connect by network
+
+Open **Settings → Auto-connect**, enable it and choose a mode. **Bypass VPN** disconnects on selected networks and connects on the rest. **Through VPN** connects only on selected networks. Each mode remembers its own selection. With an empty list, Bypass VPN connects everywhere and Through VPN disconnects everywhere.
+
+Choose all Wi-Fi, Ethernet or mobile data, or add individual Wi-Fi names. Selecting all Wi-Fi keeps individual names for later. Names match exactly, including case and spaces. Different access points can share a name. On macOS and Windows you may need location access, and Linux reads names through NetworkManager. If a name is unavailable, the network follows the rule for unlisted Wi-Fi.
+
+Save applies the rules to the selected configuration. The app must be running, including in the tray. Rules take priority over Connect on startup. A manual change lasts until the physical network changes. Turning off auto-connect leaves the current connection as it is.
 
 ### DNS and call settings
 

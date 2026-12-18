@@ -70,6 +70,7 @@ def declared(text, name):
 
 LITERAL = re.compile(r'"((?:\\.|[^"\\\n])*)"')
 WILD = r'[\w.$-]+'
+INTERPOLATION = re.compile(r'(\$\{[^}]*\}|\$\w+)')
 
 
 def arities(text, name):
@@ -96,7 +97,7 @@ def template_regex(pieces):
         if piece is None:
             regex += WILD
         else:
-            for part in re.split(r'(\$\{[^}]*\}|\$\w+)', piece):
+            for part in INTERPOLATION.split(piece):
                 regex += WILD if part.startswith('$') else re.escape(part)
     return re.compile(regex)
 
@@ -129,7 +130,9 @@ def key_templates(text):
             if re.match(r'\s*\+\s*[\w.\[\]()]+', line[found[i].end():]):
                 pieces.append(None)
             i += 1
-            words = ''.join(p for p in pieces if p)
+            # A network ID like "$boot:$handle:$type" has no fixed control
+            # name. Including its variable names would match *every* three-part key.
+            words = ''.join(INTERPOLATION.sub('', p) for p in pieces if p)
             if not re.search(r'[A-Za-z]{3}', words):
                 continue
             templates.append((template_regex(pieces), pieces[0] is None))

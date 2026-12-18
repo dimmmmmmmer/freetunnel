@@ -39,22 +39,33 @@ expect "the device tests name only what the app has" pass "$ROOT/android"
 # 2a. A copy of the real app with one name changed. A rename is made everywhere it is written on the app's side, as a
 # real one would be, and the tests are left as they are.
 mutate() {
-  local name=$1 contains=$2 file=$3 sedexpr=$4 copy="$TMP/real-$1"
+  local name=$1 contains=$2 file=$3 pattern=$4 replacement=$5 copy="$TMP/real-$1"
   mkdir -p "$copy/app/src"
   cp -r "$ROOT/android/app/src/main" "$ROOT/android/app/src/androidTest" "$copy/app/src/"
-  # file: one file, or a directory (every Java file under it).
-  if [ -d "$copy/app/src/main/$file" ]; then find "$copy/app/src/main/$file" -name '*.java' -exec sed -i -E "$sedexpr" {} +
-  else sed -i -E "$sedexpr" "$copy/app/src/main/$file"; fi
+  # Use the checker's Python on both macOS and Linux. BSD and GNU sed differ
+  # on in-place editing, word boundaries and braces in these mutations.
+  python3 -I - "$copy/app/src/main/$file" "$pattern" "$replacement" <<'PYTHON'
+import re
+import sys
+from pathlib import Path
+
+target = Path(sys.argv[1])
+for path in target.rglob("*.java") if target.is_dir() else [target]:
+    source = path.read_text(encoding="utf-8")
+    changed = re.sub(sys.argv[2], sys.argv[3], source)
+    if changed != source:
+        path.write_text(changed, encoding="utf-8")
+PYTHON
   expect "$name" fail "$copy" "$contains"
 }
-mutate "a control's key renamed in the app" 'home:config' java/org/freetunnel/android/MainActivity.java 's/"home:config"/"home:server"/g'
-mutate "a family of keys renamed in the app" 'config:0:select' java 's/"config:"/"row:"/g'
-mutate "a private method renamed in the app" '"showConfirm"' java/org/freetunnel/android/MainActivity.java 's/\bshowConfirm\b/askConfirm/g'
-mutate "a private field renamed in the app" '"pageScroll"' java/org/freetunnel/android/MainActivity.java 's/\bpageScroll\b/pageScroller/g'
-mutate "a method that takes another parameter" 'showImportConfirmation takes' java/org/freetunnel/android/MainActivity.java 's/(void showImportConfirmation\(String name, boolean namedAfterFile, RoutingConfig.Import checked, String origin), boolean link\) \{/\1) {/'
-mutate "a string resource renamed" 'config_added' res/values/strings.xml 's/name="config_added"/name="config_was_added"/'
-mutate "a class's constant renamed" 'NAME' java/org/freetunnel/android/LogFile.java 's/\bNAME\b/FILE_NAME/g'
-mutate "a class's method renamed" 'append' java/org/freetunnel/android/LogFile.java 's/\bappend\b/add/g'
+mutate "a control's key renamed in the app" 'home:config' java/org/freetunnel/android/MainActivity.java '"home:config"' '"home:server"'
+mutate "a family of keys renamed in the app" 'config:0:select' java '"config:"' '"row:"'
+mutate "a private method renamed in the app" '"showConfirm"' java/org/freetunnel/android/MainActivity.java '\bshowConfirm\b' 'askConfirm'
+mutate "a private field renamed in the app" '"pageScroll"' java/org/freetunnel/android/MainActivity.java '\bpageScroll\b' 'pageScroller'
+mutate "a method that takes another parameter" 'showImportConfirmation takes' java/org/freetunnel/android/MainActivity.java '(void showImportConfirmation\(String name, boolean namedAfterFile, RoutingConfig.Import checked, String origin), boolean link\) \{' '\1) {'
+mutate "a string resource renamed" 'config_added' res/values/strings.xml 'name="config_added"' 'name="config_was_added"'
+mutate "a class's constant renamed" 'NAME' java/org/freetunnel/android/LogFile.java '\bNAME\b' 'FILE_NAME'
+mutate "a class's method renamed" 'append' java/org/freetunnel/android/LogFile.java '\bappend\b' 'add'
 
 # 2b. A small tree, by kind.
 tree() {
@@ -75,6 +86,9 @@ final class LogFile {
 EOF
   cat > "$dir/app/src/main/java/org/x/AndroidUpdater.kt" <<'EOF'
 object AndroidUpdater { @Volatile var state = 0; private var release: String? = null }
+// Network identities must not make every two- and three-part key look valid.
+fun wifiKey(id: Int, name: String) = "$id:$name"
+fun link(boot: Int, handle: Long, type: Int) = "$boot:$handle:$type"
 EOF
   cat > "$dir/app/src/main/res/values/strings.xml" <<'EOF'
 <resources><string name="config_added">"Config added: %1$s"</string></resources>
@@ -95,17 +109,17 @@ EOF
 }
 tree "$TMP/good"
 expect "a tree that matches passes" pass "$TMP/good"
-tree "$TMP/key"; sed -i 's/"home:toggle", Look.HERO/"home:logo", Look.HERO/' "$TMP/key/app/src/main/java/org/x/MainActivity.java"
+tree "$TMP/key"; sed -i.bak 's/"home:toggle", Look.HERO/"home:logo", Look.HERO/' "$TMP/key/app/src/main/java/org/x/MainActivity.java"
 expect "a key that is gone" fail "$TMP/key" 'home:toggle'
-tree "$TMP/field"; sed -i 's/private int page;//' "$TMP/field/app/src/main/java/org/x/MainActivity.java"
+tree "$TMP/field"; sed -i.bak 's/private int page;//' "$TMP/field/app/src/main/java/org/x/MainActivity.java"
 expect "a field that is gone" fail "$TMP/field" '"page"'
-tree "$TMP/updater"; sed -i 's/@Volatile var state = 0;//' "$TMP/updater/app/src/main/java/org/x/AndroidUpdater.kt"
+tree "$TMP/updater"; sed -i.bak 's/@Volatile var state = 0;//' "$TMP/updater/app/src/main/java/org/x/AndroidUpdater.kt"
 expect "an updater field that is gone" fail "$TMP/updater" '"state"'
-tree "$TMP/string"; sed -i 's/config_added/config_made/' "$TMP/string/app/src/main/res/values/strings.xml"
+tree "$TMP/string"; sed -i.bak 's/config_added/config_made/' "$TMP/string/app/src/main/res/values/strings.xml"
 expect "a string that is gone" fail "$TMP/string" 'config_added'
-tree "$TMP/other-key"; sed -i 's/focusOn(a, "tab:3")/focusOn(a, "nav:3")/' "$TMP/other-key/app/src/androidTest/java/org/x/T.kt"
+tree "$TMP/other-key"; sed -i.bak 's/focusOn(a, "tab:3")/focusOn(a, "nav:3")/' "$TMP/other-key/app/src/androidTest/java/org/x/T.kt"
 expect "a test that asks for a key the app never had" fail "$TMP/other-key" 'nav:3'
-tree "$TMP/const"; sed -i 's/String NAME/String FILE/' "$TMP/const/app/src/main/java/org/x/LogFile.java"
+tree "$TMP/const"; sed -i.bak 's/String NAME/String FILE/' "$TMP/const/app/src/main/java/org/x/LogFile.java"
 expect "a constant that is gone" fail "$TMP/const" 'LogFile has no "NAME"'
 
 # 2c. runOnMainSync throws on the main thread, so a block run there may not run another, not even through a helper that does.
@@ -152,7 +166,7 @@ expect "eventually() with its message passes" pass "$TMP/message"
 # 2e. The tour may not lose a screen: a copy of the real app and tests, with a picture dropped from the tour.
 mkdir -p "$TMP/tour/app/src"
 cp -r "$ROOT/android/app/src/main" "$ROOT/android/app/src/androidTest" "$TMP/tour/app/src/"
-sed -i 's/shot("logs-off"/shot("logs-words"/' "$TMP/tour/app/src/androidTest/java/org/freetunnel/android/UiTourDeviceTest.kt"
+sed -i.bak 's/shot("logs-off"/shot("logs-words"/' "$TMP/tour/app/src/androidTest/java/org/freetunnel/android/UiTourDeviceTest.kt"
 expect "a screen dropped from the tour" fail "$TMP/tour" 'the tour takes no picture "logs-off"'
 
 exit $fail

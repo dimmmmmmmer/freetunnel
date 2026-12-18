@@ -34,6 +34,8 @@ import java.util.concurrent.RejectedExecutionException
 /** All native resources belong to this instance and are used on its single worker. */
 class FreeTunnelVpnService : VpnService() {
     companion object {
+        private const val ACTION_MONITOR = "org.freetunnel.android.MONITOR"
+        private const val EXTRA_REFRESH = "refresh_rules"
         const val ACTION_START = "org.freetunnel.android.START_VPN"
         const val ACTION_STOP = "org.freetunnel.android.STOP_VPN"
         const val ACTION_STATE = "org.freetunnel.android.VPN_STATE"
@@ -83,10 +85,16 @@ class FreeTunnelVpnService : VpnService() {
          * Starts the VPN on this config. [profile] is the split profile it uses; without one, it is the profile of the
          * config the app has selected, which is the config this is wherever the app starts it.
          */
-        @JvmStatic @JvmOverloads fun start(context: Context, source: String, profile: String? = null) {
+        @JvmStatic @JvmOverloads fun start(context: Context, source: String, profile: String? = null, refresh: Boolean = false) {
             val intent = Intent(context, FreeTunnelVpnService::class.java).setAction(ACTION_START).putExtra(EXTRA_CONFIG, source)
+            if (refresh) intent.putExtra(EXTRA_REFRESH, true)
             if (profile != null) intent.putExtra(EXTRA_PROFILE, profile)
             context.startForegroundService(intent)
+        }
+        @JvmStatic fun monitor(context: Context) { send(context, ACTION_MONITOR) }
+        @JvmStatic fun ensureMonitor(context: Context) {
+            if (owner == null && NetworkAutomation.enabled(context.getSharedPreferences("freetunnel", MODE_PRIVATE))
+                && VpnService.prepare(context) == null) runCatching { monitor(context) }
         }
         @JvmStatic fun stop(context: Context) { send(context, ACTION_STOP) }
         // The same request as the notification's Reconnect: with no config it
@@ -113,14 +121,24 @@ class FreeTunnelVpnService : VpnService() {
     override fun attachBaseContext(base: Context) { super.attachBaseContext(AppLocale.wrap(base)) }
 
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "freetunnel-vpn") }
-    private val geoListener = GeoRepository.Listener { identity, changed ->
-        if (changed) execute {
+    private val geoGate by lazy {
+        GeoRebuildGate({ delay, action -> main.postDelayed(action, delay) }, main::removeCallbacks, ::rebuildForGeo)
+    }
+    private val geoListener = object : GeoRepository.Listener {
+        override fun changed(identity: String, changed: Boolean) {
+            if (changed) geoGate.changed(identity)
+        }
+        override fun idle() = geoGate.idle()
+    }
+
+    private fun rebuildForGeo(identities: Set<String>) {
+        execute {
             val source = activeSource ?: return@execute
             val profile = activeProfile ?: return@execute
             if (destroyed || latestStartId != servedStartId || currentState == 0
                 || !prefs.getBoolean("split_enabled", false)) return@execute
             val lists = SplitStore.rules(SplitPrefs(prefs), null, profile).geoLists
-            if (lists.none { it.enabled && GeoRepository.key(it) == identity }) return@execute
+            if (lists.none { it.enabled && GeoRepository.key(it) in identities }) return@execute
             val previous = client
             val startId = latestStartId
             val epoch = permissionEpoch
@@ -139,6 +157,10 @@ class FreeTunnelVpnService : VpnService() {
         }
     }
     private val prefs by lazy { getSharedPreferences("freetunnel", MODE_PRIVATE) }
+    private val automation by lazy {
+        NetworkAutomation(this, prefs) { execute { evaluateNetwork() } }
+    }
+    private var systemStart = false
     private var client: VpnClient? = null
     private var retainedTun: ParcelFileDescriptor? = null
     private var collector: NetworkUtils.Companion.NetworkCollector? = null
@@ -245,11 +267,36 @@ class FreeTunnelVpnService : VpnService() {
         execute {
             if (destroyed || startId != latestStartId || epoch != permissionEpoch) return@execute
             servedStartId = startId
-            if (intent?.action == ACTION_STOP) {
-                close()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelfResult(startId)
+            val optedIn = NetworkAutomation.enabled(prefs)
+            if (intent?.action == VpnService.SERVICE_INTERFACE) systemStart = true
+            val automatic = optedIn && try {
+                automation.start()
+                true
+            } catch (_: RuntimeException) {
+                prefs.edit { remove(NetworkAutomation.TYPES) }
+                showFailure(getString(R.string.network_watch_error))
+                false
+            }
+            if (intent?.action == ACTION_MONITOR || (intent == null && optedIn)) {
+                if (!automatic) automation.stop()
+                if (retainedTun == null && systemAlwaysOn()) {
+                    // A sticky restart or a boot monitor may be the last start
+                    // delivered while Android is restoring its always-on VPN.
+                    startConnection(null, startId, epoch)
+                    return@execute
+                }
+                if (retainedTun == null) idleOrStop()
+                if (automatic) evaluateNetwork()
                 return@execute
+            }
+            if (intent?.action == ACTION_STOP) {
+                if (automatic) automation.manual(false)
+                close()
+                idleOrStop()
+                return@execute
+            }
+            if (automatic && intent?.action == ACTION_START && !intent.getBooleanExtra(EXTRA_REFRESH, false)) {
+                automation.manual(true)
             }
             // Android's Always-on start, which AOSP may send a second time while
             // the first is still setting up, and the reconnect after an update
@@ -266,29 +313,65 @@ class FreeTunnelVpnService : VpnService() {
             }
             if (resuming) logEvent("Reconnecting after update")
             startForeground(NOTIFICATION_ID, notification(stateText()))
-            val previous = client
-            establishedThisRequest = false
-            try {
-                val given = intent?.getStringExtra(EXTRA_CONFIG)
-                // A start with no config in it runs the one the app has selected, with the split profile that config
-                // uses: Android's Always-on, a restart of a killed service, and the notification's Reconnect when
-                // nothing runs yet. The tile and the app say which they start, and the profile with it.
-                val saved = if (given == null && activeSource == null) SavedProfile.selected(prefs) else null
-                val source = given ?: activeSource ?: saved?.toml ?: error("No configuration")
-                val profile = intent?.getStringExtra(EXTRA_PROFILE) ?: saved?.profile
-                    ?: (if (given == null) activeProfile else null) ?: SavedProfile.profile(prefs)
-                val plan = RoutingConfig.prepare(this, source, profile)
-                check(VpnService.prepare(this) == null) { "VPN permission is required" }
-                replace(plan, startId, epoch)
-                activeSource = source
-                activeProfile = profile
-            } catch (error: Throwable) {
-                handleReplacementFailure(error, previous, startId, epoch)
-            }
+            startConnection(intent, startId, epoch)
         }
         // Request framework-managed recreation using SavedProfile. Android controls
         // restart scheduling; only system lockdown protects while no service runs.
-        return if (intent?.action == ACTION_STOP) START_NOT_STICKY else START_STICKY
+        return if (intent?.action == ACTION_STOP && !NetworkAutomation.enabled(prefs)) START_NOT_STICKY else START_STICKY
+    }
+
+    private fun startConnection(intent: Intent?, startId: Int, epoch: Long) {
+        val previous = client
+        establishedThisRequest = false
+        try {
+            val given = intent?.getStringExtra(EXTRA_CONFIG)
+            // A start with no config in it runs the one the app has selected, with the split profile that config
+            // uses: Android's Always-on, a restart of a killed service, and the notification's Reconnect when
+            // nothing runs yet. The tile and the app say which they start, and the profile with it.
+            val saved = if (given == null && activeSource == null) SavedProfile.selected(prefs) else null
+            val source = given ?: activeSource ?: saved?.toml ?: error("No configuration")
+            val profile = intent?.getStringExtra(EXTRA_PROFILE) ?: saved?.profile
+                ?: (if (given == null) activeProfile else null) ?: SavedProfile.profile(prefs)
+            val plan = RoutingConfig.prepare(this, source, profile)
+            check(VpnService.prepare(this) == null) { "VPN permission is required" }
+            replace(plan, startId, epoch)
+            activeSource = source
+            activeProfile = profile
+        } catch (error: Throwable) {
+            handleReplacementFailure(error, previous, startId, epoch)
+        }
+    }
+
+    private fun systemAlwaysOn() =
+        if (Build.VERSION.SDK_INT >= 29) isAlwaysOn || isLockdownEnabled else systemStart
+
+    private fun evaluateNetwork() {
+        if (destroyed || owner !== this || latestStartId != servedStartId || !NetworkAutomation.enabled(prefs)) return
+        when (automation.action(retainedTun != null, systemAlwaysOn(), blocked)) {
+            NetworkPolicy.Action.CONNECT -> startConnection(null, servedStartId, permissionEpoch)
+            NetworkPolicy.Action.DISCONNECT -> {
+                close()
+                idleOrStop()
+            }
+            NetworkPolicy.Action.KEEP -> Unit
+        }
+    }
+
+    // Keep the existing foreground service while opted in. A network callback
+    // alone cannot reliably launch a new service from the background.
+    private fun idleOrStop() {
+        if (destroyed || servedStartId != latestStartId) return
+        if (NetworkAutomation.enabled(prefs)) {
+            val waiting = NotificationCompat.Builder(this, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_popup_sync)
+                .setContentTitle("FreeTunnel").setContentText(getString(R.string.network_waiting))
+                .setContentIntent(openApp()).setOngoing(true).setOnlyAlertOnce(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW).build()
+            startForeground(NOTIFICATION_ID, waiting)
+        } else {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelfResult(servedStartId)
+        }
     }
 
     private fun handleReplacementFailure(error: Throwable, previous: VpnClient?, startId: Int, epoch: Long) {
@@ -363,8 +446,11 @@ class FreeTunnelVpnService : VpnService() {
                     // still blocked, so the blocked state stays on screen.
                     blocked && state != 2 -> Unit
                     else -> {
+                        val wasBlocked = blocked
                         if (state == 2) recovered()
                         publishState(state)
+                        // A change while the kill switch held the TUN was deferred.
+                        if (wasBlocked && !blocked) execute { evaluateNetwork() }
                         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,
                             notification(if (state == 2) getString(R.string.text_connected) else getString(R.string.text_recovering_connection), plan.warning))
                     }
@@ -491,9 +577,7 @@ class FreeTunnelVpnService : VpnService() {
         } else {
             close()
             showFailure(reason)
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            // Not the latest start: one that is newer than the one served last has asked for its own turn, and it keeps the service.
-            stopSelfResult(servedStartId)
+            idleOrStop()
         }
     }
 
@@ -549,7 +633,11 @@ class FreeTunnelVpnService : VpnService() {
 
     override fun onRevoke() {
         permissionEpoch++
-        prefs.edit { remove(RESUME_AFTER_UPDATE) }
+        prefs.edit {
+            remove(RESUME_AFTER_UPDATE)
+            remove(NetworkAutomation.TYPES)
+            NetworkAutomation.clearChoice(this)
+        }
         publishState(0)
         showFailure(getString(R.string.text_vpn_permission_was_revoked))
         val revokedId = latestStartId
@@ -564,12 +652,14 @@ class FreeTunnelVpnService : VpnService() {
 
     override fun onDestroy() {
         GeoRepository.get(this).removeObserver(geoListener)
+        geoGate.cancel()
         destroyed = true
         prefs.unregisterOnSharedPreferenceChangeListener(loggingPreferences)
         publishState(0)
         if (owner === this) owner = null
         execute {
             close(publish = false)
+            automation.stop()
             val connectivity = getSystemService(ConnectivityManager::class.java)
             collector?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
             availability?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }

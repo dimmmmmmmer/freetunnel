@@ -9,6 +9,15 @@ automatic list refresh, connection controls, kill switch, logs, and Russian/Engl
 Desktop tray/hotkeys and consumer per-app split tunnelling are not iOS features.
 Apple only supports per-app VPN for managed apps on MDM-enrolled devices.
 
+Auto-connect uses iOS VPN On Demand with the selected configuration.
+Bypass VPN disconnects on selected networks. Through VPN connects only on
+selected networks. Each mode saves its own Wi-Fi names and network types.
+Selecting all Wi-Fi preserves the names. The final rule covers other
+interfaces, including Ethernet. iOS controls when it re-evaluates the rules after
+a manual stop and during captive portal sign-in. Enable Access Wi-Fi Information
+on the app's provisioning profile for Add current network. Manual entry works
+without reading the current SSID. Only trust unique names.
+
 Configuration secrets belong in a shared Keychain access group; the system VPN
 profile stores only a Keychain item identifier. Non-secret preferences and list
 caches belong in the App Group. Both targets must use the same identifiers and
