@@ -239,7 +239,7 @@
     <string name="network_invalid_name">"Введите корректное имя сети Wi-Fi длиной до 32 байт."</string>
     <string name="network_add">"Добавить текущую сеть"</string>
     <string name="network_no_wifi">"Подключитесь к Wi-Fi и включите геолокацию, чтобы узнать имя сети."</string>
-    <string name="network_location">"Без доступа к точной геопозиции Android скрывает имя сети. Правила по имени не действуют."</string>
+    <string name="network_location">"Для имён Wi-Fi нужна точная геопозиция."</string>
     <string name="network_background">"В разделе «Разрешения» → «Местоположение» выберите «Разрешить в любом режиме», чтобы распознавать Wi-Fi при закрытом приложении."</string>
     <string name="network_allow">"Дать доступ"</string>
     <string name="network_settings">"Открыть настройки"</string>

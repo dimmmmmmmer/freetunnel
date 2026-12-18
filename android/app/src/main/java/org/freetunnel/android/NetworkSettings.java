@@ -137,10 +137,14 @@ final class NetworkSettings {
         networks.addView(ui.sectionLabel(text(R.string.network_trusted)), ui.lp(-1, -2));
         ui.gap(networks, 4);
         networks.addView(ui.label(text(R.string.network_trusted_hint), 12, ui.t().textDim), ui.lp(-1, -2));
+        // Keep the permission hint before the last focusable control so it
+        // remains reachable with a TV remote when the list scrolls.
+        info.setPadding(0, ui.dp(4), 0, 0);
+        networks.addView(info, ui.lp(-1, -2));
         LinearLayout.LayoutParams list = ui.lp(-1, -2);
-        list.topMargin = ui.dp(8);
+        list.topMargin = ui.dp(6);
         networks.addView(chips, list);
-        ui.gap(networks, 8);
+        ui.gap(networks, 6);
         LinearLayout entry = ui.row();
         entry.addView(wifiName, new LinearLayout.LayoutParams(0, ui.dp(36), 1));
         ui.gapH(entry, 8);
@@ -148,8 +152,6 @@ final class NetworkSettings {
         plus.setOnClickListener(v -> addByName());
         entry.addView(plus, ui.lp(36, 32));
         networks.addView(entry, ui.lp(-1, -2));
-        info.setPadding(0, ui.dp(8), 0, 0);
-        networks.addView(info, ui.lp(-1, -2));
         body.addView(networks, ui.lp(-1, -2));
         CappedScrollView scroll = new CappedScrollView(host);
         scroll.addView(body);

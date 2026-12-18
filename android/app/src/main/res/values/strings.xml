@@ -233,13 +233,13 @@
     <string name="network_rule">"VPN runs only on selected networks."</string>
     <string name="network_default">"VPN runs everywhere except on selected networks."</string>
     <string name="network_trusted">"Wi-Fi networks"</string>
-    <string name="network_trusted_hint">"A typed name matches every network with that exact name."</string>
+    <string name="network_trusted_hint">"A typed name matches all networks with that name."</string>
     <string name="network_name">"Wi-Fi network name"</string>
     <string name="network_add_by_name">"Add Wi-Fi network by name"</string>
     <string name="network_invalid_name">"Enter a valid Wi-Fi name (up to 32 bytes)."</string>
     <string name="network_add">"Add current network"</string>
     <string name="network_no_wifi">"Connect to Wi-Fi and turn on location to read the network name."</string>
-    <string name="network_location">"Android hides Wi-Fi names without precise location access. Rules by name will not apply."</string>
+    <string name="network_location">"Wi-Fi names require precise location access."</string>
     <string name="network_background">"In Permissions → Location, choose “Allow all the time” to recognize Wi-Fi in the background."</string>
     <string name="network_allow">"Grant access"</string>
     <string name="network_settings">"Open settings"</string>
