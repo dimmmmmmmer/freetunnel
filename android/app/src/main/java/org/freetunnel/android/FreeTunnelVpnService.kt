@@ -121,14 +121,24 @@ class FreeTunnelVpnService : VpnService() {
     override fun attachBaseContext(base: Context) { super.attachBaseContext(AppLocale.wrap(base)) }
 
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "freetunnel-vpn") }
-    private val geoListener = GeoRepository.Listener { identity, changed ->
-        if (changed) execute {
+    private val geoGate by lazy {
+        GeoRebuildGate({ delay, action -> main.postDelayed(action, delay) }, main::removeCallbacks, ::rebuildForGeo)
+    }
+    private val geoListener = object : GeoRepository.Listener {
+        override fun changed(identity: String, changed: Boolean) {
+            if (changed) geoGate.changed(identity)
+        }
+        override fun idle() = geoGate.idle()
+    }
+
+    private fun rebuildForGeo(identities: Set<String>) {
+        execute {
             val source = activeSource ?: return@execute
             val profile = activeProfile ?: return@execute
             if (destroyed || latestStartId != servedStartId || currentState == 0
                 || !prefs.getBoolean("split_enabled", false)) return@execute
             val lists = SplitStore.rules(SplitPrefs(prefs), null, profile).geoLists
-            if (lists.none { it.enabled && GeoRepository.key(it) == identity }) return@execute
+            if (lists.none { it.enabled && GeoRepository.key(it) in identities }) return@execute
             val previous = client
             val startId = latestStartId
             val epoch = permissionEpoch
@@ -642,6 +652,7 @@ class FreeTunnelVpnService : VpnService() {
 
     override fun onDestroy() {
         GeoRepository.get(this).removeObserver(geoListener)
+        geoGate.cancel()
         destroyed = true
         prefs.unregisterOnSharedPreferenceChangeListener(loggingPreferences)
         publishState(0)
