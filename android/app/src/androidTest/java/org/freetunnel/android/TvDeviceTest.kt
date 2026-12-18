@@ -3895,7 +3895,7 @@ class TvDeviceTest {
                 val warnings = mutableListOf<String>()
                 val draft = NetworkSettings(a, Ui(a).apply { update(true) }, storage) { warnings.add(it) }
                 val card = draft.card({}, { draft.save(storage) })
-                card.findViewWithTag<View>("network:wifi").performClick()
+                card.findViewWithTag<View>("network:enabled").performClick()
                 val input = card.findViewWithTag<EditText>("network:name")
                 input.setText("Home")
                 input.onEditorAction(EditorInfo.IME_ACTION_DONE)
@@ -3912,7 +3912,7 @@ class TvDeviceTest {
                 save.performClick()
                 assertEquals(setOf("3:Home", "ssid:Studio: 5G", "ssid:Guest Wi-Fi"),
                     storage.getStringSet(NetworkAutomation.TRUSTED, emptySet()))
-                assertEquals(NetworkPolicy.WIFI, storage.getInt(NetworkAutomation.TYPES, 0))
+                assertEquals(NetworkPolicy.mask(false, 0), storage.getInt(NetworkAutomation.TYPES, 0))
             }
         } finally {
             storage.edit().clear().commit()

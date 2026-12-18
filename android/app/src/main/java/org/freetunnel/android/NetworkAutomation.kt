@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
@@ -26,6 +27,18 @@ internal class NetworkAutomation(private val context: Context, private val prefs
     companion object {
         const val TYPES = "network_auto_types"
         const val TRUSTED = "network_auto_trusted"
+        const val THROUGH = "network_auto_through"
+        const val INCLUDED = "network_auto_included"
+        const val EXCLUDE_TYPES = "network_auto_excluded_types"
+        const val INCLUDE_TYPES = "network_auto_included_types"
+
+        private fun names(prefs: SharedPreferences): Set<String> {
+            val through = prefs.getBoolean(THROUGH, false)
+            // An entire Wi-Fi class takes priority over its hidden names.
+            val wifiOn = prefs.getInt(TYPES, 0) and NetworkPolicy.WIFI != 0
+            if (wifiOn == through) return emptySet()
+            return prefs.getStringSet(if (through) INCLUDED else TRUSTED, emptySet()).orEmpty()
+        }
         private const val MANUAL = "network_manual_link"
         private const val CHOICE = "network_manual_on"
         @JvmStatic fun enabled(prefs: SharedPreferences) = prefs.getInt(TYPES, 0) != 0
@@ -70,8 +83,9 @@ internal class NetworkAutomation(private val context: Context, private val prefs
     private var probing: Network? = null
     private var probeDeadline = 0L
 
-    // FreeTunnel itself is always outside the TUN. Listen for changes to its
-    // default route, not every available link (cellular often stays up on Wi-Fi).
+    // A default callback can follow the VPN itself even when activeNetwork
+    // returns the underlying link. Observe physical changes, then re-read the
+    // effective default after settling. An idle cellular link must not win.
     fun start() {
         if (callback != null) return
         val listener = object : ConnectivityManager.NetworkCallback() {
@@ -83,7 +97,15 @@ internal class NetworkAutomation(private val context: Context, private val prefs
                 handler.postDelayed(settled, 700)
             }
         }
-        manager.registerDefaultNetworkCallback(listener, handler)
+        val physical = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            manager.registerBestMatchingNetworkCallback(physical, listener, handler)
+        } else {
+            manager.registerNetworkCallback(physical, listener, handler)
+        }
         callback = listener
     }
 
@@ -123,8 +145,7 @@ internal class NetworkAutomation(private val context: Context, private val prefs
                 return null
             }
         } else if (automatic) probing = null
-        val trusted = prefs.getStringSet(TRUSTED, emptySet())
-        val key = if (automatic && wifi && !trusted.isNullOrEmpty()) currentWifi(context) else null
+        val key = if (automatic && wifi && names(prefs).isNotEmpty()) currentWifi(context) else null
         if (manager.activeNetwork != network) return null
         return NetworkPolicy.Link("$boot:${network.networkHandle}:$type", type, key, portal)
     }
@@ -145,8 +166,8 @@ internal class NetworkAutomation(private val context: Context, private val prefs
         val saved = prefs.getString(MANUAL, null)
         if (saved != null && saved != link.id) prefs.edit { clearChoice(this) }
         val manual = if (saved == link.id) prefs.getBoolean(CHOICE, false) else null
-        return policy.decide(link, prefs.getInt(TYPES, 0), prefs.getStringSet(TRUSTED, emptySet()).orEmpty(),
-            manual, running, alwaysOn, blocked)
+        return policy.decide(link, prefs.getInt(TYPES, 0), names(prefs),
+            manual, running, alwaysOn, blocked, prefs.getBoolean(THROUGH, false))
     }
 }
 

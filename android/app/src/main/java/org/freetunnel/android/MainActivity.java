@@ -3970,13 +3970,18 @@ public final class MainActivity extends Activity {
     // Keys: settings:language, settings:theme, switch:auto_connect, settings:networks, switch:killswitch, routes:restore, routes:clear, route:N, routes:input, switch:logging,
     // settings:update (with update:tick, update:arrow, update:dots and update:version beside it), and in the footer settings:site
     // and settings:core.
+    void selectNetworkMode(String[] options, int current, java.util.function.IntConsumer picked) {
+        hideKeyboard();
+        showSelect("network:mode", options, current, picked::accept);
+    }
+
     private void showNetworkSettings() {
         if (networkSettings != null) return;
         networkSettings = new NetworkSettings(this, ui, prefs, this::toast);
         LinearLayout card = networkSettings.card(() -> closeOverlay(overlay("networks")), this::saveNetworkRules);
         Overlay shown = showOverlay("networks", OverlayLayer.Kind.CARD, card, null, () -> networkSettings = null);
         shown.width(dp(372));
-        shown.defaultKey = "network:wifi";
+        shown.defaultKey = "network:enabled";
     }
 
     private void saveNetworkRules() {

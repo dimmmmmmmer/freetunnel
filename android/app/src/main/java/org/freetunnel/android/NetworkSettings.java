@@ -1,7 +1,6 @@
 package org.freetunnel.android;
 
 import android.Manifest;
-import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -25,10 +24,18 @@ import java.util.function.Consumer;
 /** A draft until Save. Location access is optional and requested only for Wi-Fi exceptions. */
 final class NetworkSettings {
     static final int REQUEST_WIFI = 31;
-    private final Activity host;
+    private final MainActivity host;
     private final Ui ui;
     private final Consumer<String> toast;
-    private final Set<String> trusted;
+    private final Set<String> excluded;
+    private final Set<String> included;
+    private final int[] selections = new int[2];
+    private final ToggleView[] toggles = new ToggleView[3];
+    private final TextView[] modeText = new TextView[1];
+    private final LinearLayout rules;
+    private Set<String> trusted;
+    private boolean enabled;
+    private int mode;
     private final LinearLayout networks;
     private final TextView summary;
     private final Button add;
@@ -39,14 +46,23 @@ final class NetworkSettings {
     private boolean explaining;
     private boolean requested;
     private boolean requestedBackground;
-    private int types;
 
-    NetworkSettings(Activity host, Ui ui, SharedPreferences prefs, Consumer<String> toast) {
+    NetworkSettings(MainActivity host, Ui ui, SharedPreferences prefs, Consumer<String> toast) {
         this.host = host;
         this.ui = ui;
         this.toast = toast;
-        types = prefs.getInt(NetworkAutomation.TYPES, 0);
-        trusted = new TreeSet<>(prefs.getStringSet(NetworkAutomation.TRUSTED, java.util.Collections.emptySet()));
+        int previous = prefs.getInt(NetworkAutomation.TYPES, 0);
+        enabled = previous != 0;
+        mode = prefs.getBoolean(NetworkAutomation.THROUGH, false) ? 1 : 0;
+        selections[0] = prefs.getInt(NetworkAutomation.EXCLUDE_TYPES,
+                enabled ? NetworkPolicy.ALL & ~previous : 0);
+        selections[1] = prefs.getInt(NetworkAutomation.INCLUDE_TYPES, 0);
+        excluded = new TreeSet<>(prefs.getStringSet(NetworkAutomation.TRUSTED, java.util.Collections.emptySet()));
+        included = new TreeSet<>(prefs.getStringSet(NetworkAutomation.INCLUDED, java.util.Collections.emptySet()));
+        trusted = mode == 0 ? excluded : included;
+        rules = ui.column();
+        rules.setClipChildren(false);
+        rules.setClipToPadding(false);
         summary = ui.label("", 12, ui.t().textDim);
         networks = ui.column();
         chips = new FlowLayout(host, ui.dp(6));
@@ -63,17 +79,40 @@ final class NetworkSettings {
     }
 
     private String text(int id) { return host.getString(id); }
-    int types() { return types; }
+    int types() { return enabled ? NetworkPolicy.mask(mode == 1, selections[mode]) : 0; }
+
+    private boolean allWifi() { return (selections[mode] & NetworkPolicy.WIFI) != 0; }
+
+    private void selectMode(int index, String[] options) {
+        if (mode == index) return;
+        if (wifiName.length() > 0 && !addByName()) return;
+        mode = index;
+        modeText[0].setText(options[index]);
+        trusted = mode == 0 ? excluded : included;
+        explaining = false;
+        for (int i = 0; i < toggles.length; ++i) {
+            toggles[i].setChecked((selections[mode] & (1 << i)) != 0);
+        }
+        refresh();
+    }
 
     boolean changed(SharedPreferences prefs) {
-        return types != prefs.getInt(NetworkAutomation.TYPES, 0) ||
-                !trusted.equals(prefs.getStringSet(NetworkAutomation.TRUSTED, java.util.Collections.emptySet()));
+        return types() != prefs.getInt(NetworkAutomation.TYPES, 0) ||
+                (mode == 1) != prefs.getBoolean(NetworkAutomation.THROUGH, false) ||
+                selections[0] != prefs.getInt(NetworkAutomation.EXCLUDE_TYPES, 0) ||
+                selections[1] != prefs.getInt(NetworkAutomation.INCLUDE_TYPES, 0) ||
+                !excluded.equals(prefs.getStringSet(NetworkAutomation.TRUSTED, java.util.Collections.emptySet())) ||
+                !included.equals(prefs.getStringSet(NetworkAutomation.INCLUDED, java.util.Collections.emptySet()));
     }
 
     void save(SharedPreferences prefs) {
-        NetworkAutomation.clearChoice(prefs.edit()).putInt(NetworkAutomation.TYPES, types)
-                .putStringSet(NetworkAutomation.TRUSTED, new TreeSet<>(trusted)).apply();
-        if ((types & NetworkPolicy.WIFI) != 0 && !trusted.isEmpty() && !NetworkAutomation.canReadWifi(host)) {
+        NetworkAutomation.clearChoice(prefs.edit()).putInt(NetworkAutomation.TYPES, types())
+                .putBoolean(NetworkAutomation.THROUGH, mode == 1)
+                .putInt(NetworkAutomation.EXCLUDE_TYPES, selections[0])
+                .putInt(NetworkAutomation.INCLUDE_TYPES, selections[1])
+                .putStringSet(NetworkAutomation.TRUSTED, new TreeSet<>(excluded))
+                .putStringSet(NetworkAutomation.INCLUDED, new TreeSet<>(included)).apply();
+        if (enabled && !allWifi() && !trusted.isEmpty() && !NetworkAutomation.canReadWifi(host)) {
             toast.accept(text(precise() ? R.string.network_background : R.string.network_location));
         }
     }
@@ -87,12 +126,18 @@ final class NetworkSettings {
         body.setPadding(inset, ui.dp(4), inset, ui.dp(2));
         // focusRowLp extends the rounded highlight into the side padding.
         body.setClipToPadding(false);
-        body.addView(ui.sectionLabel(text(R.string.network_types)), ui.lp(-1, -2));
-        transport(body, R.string.network_wifi, NetworkPolicy.WIFI, "network:wifi");
-        transport(body, R.string.network_mobile, NetworkPolicy.MOBILE, "network:mobile");
-        transport(body, R.string.network_ethernet, NetworkPolicy.ETHERNET, "network:ethernet");
-        ui.gap(body, 3);
-        body.addView(summary, ui.lp(-1, -2));
+        ToggleView active = ui.toggle(enabled, false, "network:enabled");
+        active.setListener((v, on) -> { enabled = on; refresh(); });
+        body.addView(ui.toggleRow(text(R.string.network_types), "", active), ui.focusRowLp());
+        body.addView(rules, ui.lp(-1, -2));
+        String[] options = {text(R.string.text_bypass_vpn_61), text(R.string.text_through_vpn_62)};
+        rules.addView(ui.dropdown(text(R.string.text_mode), options[mode], "network:mode", modeText,
+                v -> host.selectNetworkMode(options, mode, index -> selectMode(index, options))), ui.lp(-1, -2));
+        rules.addView(summary, ui.lp(-1, -2));
+        ui.gap(rules, 6);
+        transport(rules, R.string.network_wifi, NetworkPolicy.WIFI, "network:wifi");
+        transport(rules, R.string.network_mobile, NetworkPolicy.MOBILE, "network:mobile");
+        transport(rules, R.string.network_ethernet, NetworkPolicy.ETHERNET, "network:ethernet");
         ui.section(networks, text(R.string.network_trusted));
         ui.gap(networks, 6);
         networks.addView(ui.label(text(R.string.network_trusted_hint), 12, ui.t().textDim), ui.lp(-1, -2));
@@ -135,10 +180,15 @@ final class NetworkSettings {
     }
 
     private void transport(LinearLayout body, int label, int flag, String key) {
-        ToggleView toggle = ui.toggle((types & flag) != 0, false, key);
+        ToggleView toggle = ui.toggle((selections[mode] & flag) != 0, false, key);
+        toggles[Integer.numberOfTrailingZeros(flag)] = toggle;
         toggle.setContentDescription(text(label));
         toggle.setListener((v, on) -> {
-            types = on ? types | flag : types & ~flag;
+            if (on && flag == NetworkPolicy.WIFI && wifiName.length() > 0 && !addByName()) {
+                v.setChecked(false);
+                return;
+            }
+            selections[mode] = on ? selections[mode] | flag : selections[mode] & ~flag;
             refresh();
         });
         body.addView(ui.toggleRow(text(label), "", toggle), ui.focusRowLp());
@@ -167,8 +217,9 @@ final class NetworkSettings {
     }
 
     void refresh() {
-        summary.setText(types == 0 ? R.string.network_default : R.string.network_rule);
-        networks.setVisibility((types & NetworkPolicy.WIFI) == 0 ? View.GONE : View.VISIBLE);
+        rules.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        summary.setText(mode == 0 ? R.string.network_default : R.string.network_rule);
+        networks.setVisibility(enabled && !allWifi() ? View.VISIBLE : View.GONE);
         add.setVisibility(networks.getVisibility());
         if (networks.getVisibility() == View.GONE) return;
         chips.removeAllViews();

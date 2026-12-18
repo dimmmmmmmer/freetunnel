@@ -77,6 +77,24 @@ class NetworkPolicyTest {
         assertEquals(DISCONNECT, decide(home, running = true))
     }
 
+    @Test fun onlyOrExceptUseOppositeDefaultsAndKeepManualChanges() {
+        val names = setOf("ssid:Home")
+        fun check(link: NetworkPolicy.Link, through: Boolean, running: Boolean, manual: Boolean? = null) =
+            NetworkPolicy().decide(link, NetworkPolicy.mask(through, MOBILE), names,
+                manual, running, false, false, through)
+        assertEquals(CONNECT, check(home, true, false))
+        assertEquals(DISCONNECT, check(home, false, true))
+        assertEquals(DISCONNECT, check(cafe, true, true))
+        assertEquals(CONNECT, check(cafe, false, false))
+        assertEquals(DISCONNECT, check(data, false, true))
+        assertEquals(CONNECT, check(data, true, false))
+        assertEquals(CONNECT, check(cable, false, false))
+        assertEquals(DISCONNECT, check(cable, true, true))
+        assertEquals(KEEP, check(data, true, false, false))
+        assertEquals(KEEP, check(home.copy(wifi = null), true, false))
+        assertEquals(CONNECT, check(home.copy(wifi = null), false, false))
+    }
+
     @Test fun neverDropSystemOrKillSwitchProtection() {
         assertEquals(KEEP, decide(home, running = true, alwaysOn = true))
         assertEquals(KEEP, decide(home, running = true, blocked = true))

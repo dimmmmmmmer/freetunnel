@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Auto-connect by network.** Choose Wi-Fi, mobile data or Ethernet in Settings. Trust the current Wi-Fi network or enter a name to trust all networks with that exact name. A manual change lasts until the network changes. All rules start off.
+- **Auto-connect by network.** Bypass VPN or connect only on selected networks. Each mode remembers its own network types and Wi-Fi names. A manual change lasts until the network changes. Auto-connect starts off.
 
 ## 1.3.4
 
