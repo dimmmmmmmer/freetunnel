@@ -105,6 +105,8 @@ public final class MainActivity extends Activity {
     private static final int EXPORT_LOG = 26;
     private static final int PICK_PROFILE = 27;
     private static final int EXPORT_PROFILE = 28;
+    private static final int PREPARE_NETWORK_RULES = 30;
+    private NetworkSettings networkSettings;
     private String exportingProfile;
     private static final int SCAN_QR = 27;
     private static final String PREFS = "freetunnel";
@@ -294,7 +296,7 @@ public final class MainActivity extends Activity {
         // updater holds it to once in 12 hours, and to the official build (AndroidUpdater.checkOnLaunch).
         if (state == null) host.postDelayed(() -> { if (!isDestroyed()) AndroidUpdater.INSTANCE.checkOnLaunch(getApplicationContext()); }, 1200);
         if (state == null) handleIncomingIntent(getIntent());
-        if (state == null && prefs.getBoolean("auto_connect", false) && vpnState == 0
+        if (state == null && !NetworkAutomation.enabled(prefs) && prefs.getBoolean("auto_connect", false) && vpnState == 0
                 && !configs.isEmpty() && !Intent.ACTION_VIEW.equals(getIntent().getAction())) {
             host.post(() -> { if (FreeTunnelVpnService.state(this) == 0) connect(); });
         }
@@ -317,6 +319,8 @@ public final class MainActivity extends Activity {
         }
         // After the receiver: the service sends a failure's reason here only while the app is on the screen.
         FreeTunnelVpnService.setAppVisible(true);
+        FreeTunnelVpnService.ensureMonitor(this);
+        if (networkSettings != null) networkSettings.refresh();
         AndroidUpdater.INSTANCE.observe(() -> { refreshUpdateDot(); if (page == 3) refreshUpdateControls(); });
         AndroidUpdater.INSTANCE.recoverInstall(this);
         vpnState = FreeTunnelVpnService.state(this);
@@ -1745,7 +1749,7 @@ public final class MainActivity extends Activity {
         String profile = activeProfileName();
         validateAsync(config.toml, profile, () -> {
             if (FreeTunnelVpnService.state(this) == 0) return;
-            FreeTunnelVpnService.start(this, config.toml, profile);
+            FreeTunnelVpnService.start(this, config.toml, profile, true);
         }, () -> {});
     }
 
@@ -2923,6 +2927,11 @@ public final class MainActivity extends Activity {
             else writeProfile(uri, name);
             return;
         }
+        if (requestCode == PREPARE_NETWORK_RULES) {
+            if (resultCode == RESULT_OK && networkSettings != null) saveNetworkRules();
+            else toast(getString(R.string.text_vpn_permission_was_not_granted));
+            return;
+        }
         if (requestCode == PREPARE_VPN) {
             if (resultCode == RESULT_OK) startVpnWithPendingConfig();
             else { pendingConfig = null; toast(getString(R.string.text_vpn_permission_was_not_granted)); }
@@ -3958,9 +3967,52 @@ public final class MainActivity extends Activity {
     // a line between the rows, and Connect on startup), Security (the storage banner and Kill switch), Excluded routes (chips, and a
     // field), Logging, Maintenance (the update line) and the footer. Left out are what only the desktop has: Launch at system startup,
     // Hotkeys and the Windows-only ports row. Nothing is there of Android's own (Always-on VPN is explained in android/README.md).
-    // Keys: settings:language, settings:theme, switch:auto_connect, switch:killswitch, routes:restore, routes:clear, route:N, routes:input, switch:logging,
+    // Keys: settings:language, settings:theme, switch:auto_connect, settings:networks, switch:killswitch, routes:restore, routes:clear, route:N, routes:input, switch:logging,
     // settings:update (with update:tick, update:arrow, update:dots and update:version beside it), and in the footer settings:site
     // and settings:core.
+    void selectNetworkMode(String[] options, int current, java.util.function.IntConsumer picked) {
+        hideKeyboard();
+        showSelect("network:mode", options, current, picked::accept);
+    }
+
+    private void showNetworkSettings() {
+        if (networkSettings != null) return;
+        networkSettings = new NetworkSettings(this, ui, prefs, this::toast);
+        LinearLayout card = networkSettings.card(() -> closeOverlay(overlay("networks")), this::saveNetworkRules);
+        Overlay shown = showOverlay("networks", OverlayLayer.Kind.CARD, card, null, () -> networkSettings = null);
+        shown.width(dp(372));
+        shown.defaultKey = "network:enabled";
+    }
+
+    private void saveNetworkRules() {
+        if (!networkSettings.changed(prefs)) {
+            closeOverlay(overlay("networks"));
+            return;
+        }
+        if (networkSettings.types() != 0) {
+            if (configs.isEmpty()) { toast(getString(R.string.network_select)); return; }
+            Intent consent = VpnService.prepare(this);
+            if (consent != null) {
+                if (!startForResult(consent, PREPARE_NETWORK_RULES)) toast(getString(R.string.text_vpn_consent_unavailable));
+                return;
+            }
+        }
+        networkSettings.save(prefs);
+        try {
+            FreeTunnelVpnService.monitor(this);
+        } catch (IllegalStateException | SecurityException unavailable) {
+            prefs.edit().remove(NetworkAutomation.TYPES).apply();
+            toast(getString(R.string.network_watch_error));
+        }
+        closeOverlay(overlay("networks"));
+        render();
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == NetworkSettings.REQUEST_WIFI && networkSettings != null) networkSettings.refresh();
+    }
+
     private void settings(LinearLayout body) {
         Theme t = t();
         // General.
@@ -3984,7 +4036,18 @@ public final class MainActivity extends Activity {
                     themeMode = modes[which]; prefs.edit().putString("theme_mode", themeMode).apply(); render();
                 })), lp(-1, -2));
         body.addView(ui.sep(), lp(-1, 1));
-        addSwitch(body, getString(R.string.settings_connect_on_startup), "", "auto_connect", false);
+        boolean automatic = NetworkAutomation.enabled(prefs);
+        addSwitch(body, getString(R.string.settings_connect_on_startup),
+                automatic ? getString(R.string.network_auto_active) : "", "auto_connect", false);
+        body.addView(ui.sep(), lp(-1, 1));
+        LinearLayout networks = row();
+        networks.setMinimumHeight(dp(42));
+        networks.addView(label(getString(R.string.network_title), 14, t.text), weighted());
+        TextView configure = ui.link(getString(automatic ? R.string.network_edit : R.string.network_configure),
+                14, Ui.LinkKind.ACCENT, "settings:networks");
+        configure.setOnClickListener(v -> showNetworkSettings());
+        networks.addView(configure, ui.linkLp(true));
+        body.addView(networks, lp(-1, -2));
 
         // Security.
         section(body, getString(R.string.text_security));
@@ -4302,6 +4365,10 @@ public final class MainActivity extends Activity {
     private void addSwitch(LinearLayout parent, String title, String subtitle, String key, boolean initial) {
         ToggleView sw = ui.toggle(prefs.getBoolean(key, initial), false, "switch:" + key);
         sw.setContentDescription(title);
+        if (key.equals("auto_connect") && NetworkAutomation.enabled(prefs)) {
+            sw.setChecked(false);
+            sw.setEnabled(false);
+        }
         if (key.equals("verbose_logs") && !prefs.getBoolean("logging", true)) { sw.setEnabled(false); sw.setAlpha(0.45f); }
         sw.setListener((v, enabled) -> {
             prefs.edit().putBoolean(key, enabled).apply();

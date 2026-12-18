@@ -462,6 +462,27 @@ class VpnDeviceTest {
         return attempt
     }
 
+    @Test fun monitoringStartsTheSavedConfigAndRespectsManualDisconnect() = withSink { config ->
+        val entry = org.json.JSONObject().put("name", "Auto").put("toml", config)
+        assertTrue(ConfigStore.write(prefs, org.json.JSONArray().put(entry).toString()))
+        val all = NetworkPolicy.WIFI or NetworkPolicy.MOBILE or NetworkPolicy.ETHERNET
+        prefs.edit().putInt(NetworkAutomation.TYPES, all).commit()
+        try {
+            FreeTunnelVpnService.monitor(context)
+            eventually { network() != null && nativeClient() != null }
+            FreeTunnelVpnService.stop(context)
+            eventually { network() == null && serviceIsUp() && FreeTunnelVpnService.state(context) == 0 }
+            FreeTunnelVpnService.monitor(context)
+            awaitWorker()
+            SystemClock.sleep(1200)
+            assertTrue(serviceIsUp())
+            assertNull(network())
+            assertNull(nativeClient())
+        } finally {
+            prefs.edit().remove(NetworkAutomation.TYPES).commit()
+        }
+    }
+
     @Test fun fatalNativeDisconnectRetainsGuardAndExplicitStopReleasesIt() {
         FreeTunnelVpnService.start(context, source)
         eventually { network() != null && nativeClient() != null }

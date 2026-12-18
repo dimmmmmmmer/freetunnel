@@ -22,7 +22,10 @@ final class GeoRepository {
     static int updateHours(SharedPreferences prefs) {
         return GeoUpdateSchedule.normalizedHours(prefs.getInt(UPDATE_HOURS, prefs.getBoolean(AUTO_UPDATE, true) ? 24 : 0));
     }
-    interface Listener { void changed(String key, boolean rulesChanged); }
+    interface Listener {
+        void changed(String key, boolean rulesChanged);
+        default void idle() { } // nothing is being downloaded or waiting to be.
+    }
     static final class State {
         final GeoCache.Result cached;
         final boolean busy;
@@ -81,14 +84,15 @@ final class GeoRepository {
             if (cached == null) {
                 try { cached = cache.load(definition.source, definition.kind, definition.bypass); }
                 catch (Exception missing) { /* No valid cached rules yet. */ }
-                if (cached != null) publish(identity, new State(cached, false, ""), true);
+                // not a change. The service reads the same file for its plan.
+                if (cached != null) publish(identity, new State(cached, false, ""), false);
             }
             long now = System.currentTimeMillis();
             Long attempted = attempts.get(identity);
             boolean due = GeoUpdateSchedule.due(cached == null ? -1 : cached.updatedMillis, now, updateHours(prefs));
             boolean retry = attempted == null || now - attempted >= TimeUnit.HOURS.toMillis(1);
             if (!force && (!due || !retry)) {
-                queued.remove(identity); return;
+                finished(identity); return;
             }
             attempts.put(identity, now);
             publish(identity, new State(cached, true, ""), false);
@@ -99,8 +103,15 @@ final class GeoRepository {
             } catch (Exception error) {
                 publish(identity, new State(cached, false, error.getMessage() == null ? "Download failed" : error.getMessage()), false);
             } finally {
-                queued.remove(identity);
+                finished(identity);
             }
+        });
+    }
+    // after the last publish, so that a listener hears of every change first.
+    private void finished(String identity) {
+        queued.remove(identity);
+        if (queued.isEmpty()) main.post(() -> {
+            if (queued.isEmpty()) for (Listener listener : listeners) listener.idle();
         });
     }
     private void publish(String identity, State state, boolean changed) {

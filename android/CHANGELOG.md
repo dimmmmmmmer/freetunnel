@@ -1,5 +1,10 @@
 # Android changes
 
+## Unreleased
+
+- Reduce work when connecting with geo lists. Reuse compiled rules and combine updates that finish together. Thanks to bkaganovich-stack for FreeTunnel X.
+- **Auto-connect by network.** Bypass VPN or connect only on selected networks. Each mode remembers its own network types and Wi-Fi names. A manual change lasts until the network changes. Auto-connect starts off.
+
 ## 1.3.4
 
 ### Fixed
