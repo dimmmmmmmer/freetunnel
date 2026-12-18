@@ -7,8 +7,11 @@ struct PreviewForms: ViewModifier {
             #if DEBUG
                 guard state.isPreview else { return }
                 switch ProcessInfo.processInfo.environment["FT_PREVIEW_FORM"] {
-                case "networks":
+                case "networks", "networks-through":
                     state.preferences.networks.enabled = true
+                    state.preferences.networks.through =
+                        ProcessInfo.processInfo.environment["FT_PREVIEW_FORM"] == "networks-through"
+                    state.preferences.networks.included.names = ["Cafe"]
                     state.preferences.networks.excluded.cellular = true
                     state.preferences.networks.excluded.names = ["Home", "Studio"]
                     state.dialog = .networks
