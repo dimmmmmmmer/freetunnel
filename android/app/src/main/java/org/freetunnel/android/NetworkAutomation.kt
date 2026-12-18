@@ -15,6 +15,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.edit
 
@@ -66,6 +67,8 @@ internal class NetworkAutomation(private val context: Context, private val prefs
     private var callback: ConnectivityManager.NetworkCallback? = null
     private var policy = NetworkPolicy()
     private val settled = Runnable { evaluate() }
+    private var probing: Network? = null
+    private var probeDeadline = 0L
 
     // FreeTunnel itself is always outside the TUN. Listen for changes to its
     // default route, not every available link (cellular often stays up on Wi-Fi).
@@ -87,11 +90,12 @@ internal class NetworkAutomation(private val context: Context, private val prefs
     fun stop() {
         callback?.let { runCatching { manager.unregisterNetworkCallback(it) } }
         callback = null
+        probing = null
         handler.removeCallbacks(settled)
         policy = NetworkPolicy()
     }
 
-    private fun current(): NetworkPolicy.Link? {
+    private fun current(automatic: Boolean): NetworkPolicy.Link? {
         val network = manager.activeNetwork ?: return null
         val caps = manager.getNetworkCapabilities(network) ?: return null
         if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) ||
@@ -102,15 +106,31 @@ internal class NetworkAutomation(private val context: Context, private val prefs
             caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkPolicy.MOBILE
             else -> 0
         }
+        // The default route can arrive before Android tests Wi-Fi for a sign-in
+        // page. Give that probe a bounded window. Some networks block the test
+        // server, so lack of validation on its own must not disable VPN forever.
+        val portal = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
+        val wifi = type == NetworkPolicy.WIFI
+        if (automatic && wifi && !portal && !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+            val now = SystemClock.uptimeMillis()
+            if (probing != network) {
+                probing = network
+                probeDeadline = now + 4_000
+            }
+            if (now < probeDeadline) {
+                handler.removeCallbacks(settled)
+                handler.postAtTime(settled, probeDeadline)
+                return null
+            }
+        } else if (automatic) probing = null
         val trusted = prefs.getStringSet(TRUSTED, emptySet())
-        val key = if (type == NetworkPolicy.WIFI && !trusted.isNullOrEmpty()) currentWifi(context) else null
+        val key = if (automatic && wifi && !trusted.isNullOrEmpty()) currentWifi(context) else null
         if (manager.activeNetwork != network) return null
-        return NetworkPolicy.Link("$boot:${network.networkHandle}:$type", type, key,
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL))
+        return NetworkPolicy.Link("$boot:${network.networkHandle}:$type", type, key, portal)
     }
 
     fun manual(on: Boolean) {
-        val link = current()
+        val link = current(automatic = false)
         prefs.edit {
             if (link == null) clearChoice(this)
             else putString(MANUAL, link.id).putBoolean(CHOICE, on)
@@ -121,7 +141,7 @@ internal class NetworkAutomation(private val context: Context, private val prefs
     }
 
     fun action(running: Boolean, alwaysOn: Boolean, blocked: Boolean): NetworkPolicy.Action {
-        val link = current() ?: return NetworkPolicy.Action.KEEP
+        val link = current(automatic = true) ?: return NetworkPolicy.Action.KEEP
         val saved = prefs.getString(MANUAL, null)
         if (saved != null && saved != link.id) prefs.edit { clearChoice(this) }
         val manual = if (saved == link.id) prefs.getBoolean(CHOICE, false) else null

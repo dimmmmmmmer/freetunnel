@@ -269,6 +269,12 @@ class FreeTunnelVpnService : VpnService() {
             }
             if (intent?.action == ACTION_MONITOR || (intent == null && optedIn)) {
                 if (!automatic) automation.stop()
+                if (retainedTun == null && systemAlwaysOn()) {
+                    // A sticky restart or a boot monitor may be the last start
+                    // delivered while Android is restoring its always-on VPN.
+                    startConnection(null, startId, epoch)
+                    return@execute
+                }
                 if (retainedTun == null) idleOrStop()
                 if (automatic) evaluateNetwork()
                 return@execute
@@ -326,10 +332,12 @@ class FreeTunnelVpnService : VpnService() {
         }
     }
 
+    private fun systemAlwaysOn() =
+        if (Build.VERSION.SDK_INT >= 29) isAlwaysOn || isLockdownEnabled else systemStart
+
     private fun evaluateNetwork() {
         if (destroyed || owner !== this || latestStartId != servedStartId || !NetworkAutomation.enabled(prefs)) return
-        val alwaysOn = if (Build.VERSION.SDK_INT >= 29) isAlwaysOn || isLockdownEnabled else systemStart
-        when (automation.action(retainedTun != null, alwaysOn, blocked)) {
+        when (automation.action(retainedTun != null, systemAlwaysOn(), blocked)) {
             NetworkPolicy.Action.CONNECT -> startConnection(null, servedStartId, permissionEpoch)
             NetworkPolicy.Action.DISCONNECT -> {
                 close()
@@ -428,8 +436,11 @@ class FreeTunnelVpnService : VpnService() {
                     // still blocked, so the blocked state stays on screen.
                     blocked && state != 2 -> Unit
                     else -> {
+                        val wasBlocked = blocked
                         if (state == 2) recovered()
                         publishState(state)
+                        // A change while the kill switch held the TUN was deferred.
+                        if (wasBlocked && !blocked) execute { evaluateNetwork() }
                         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,
                             notification(if (state == 2) getString(R.string.text_connected) else getString(R.string.text_recovering_connection), plan.warning))
                     }
