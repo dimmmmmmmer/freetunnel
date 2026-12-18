@@ -4,7 +4,7 @@
 # Tests and Security.
 #
 # The answer is false only for a pull request containing documentation or
-# Android's files: anything under android/, its workflow and its two scripts. Those
+# Android's files: the app, its workflow, build scripts and checks run by android.yml. Those
 # have their own workflow, android.yml, and nothing in the desktop ones builds
 # or tests them. Prose-only documentation is also excluded. Everything else is true: a push, a tag, a dispatch, the weekly
 # run, and a pull request that touches any other file. So is every doubt: a
@@ -95,6 +95,9 @@ jq -r -s '[.[][] | .filename, (.previous_filename // empty)]
                         or . == ".github/workflows/android.yml"
                         or . == "scripts/prepare-trusttunnel-android.sh"
                         or . == "scripts/build-android-release.sh"
+                        or . == "scripts/check-android-device-tests.py"
+                        or . == "tests/test_android_device_tests.sh"
+                        or . == "tests/test_android_strings_match_desktop.sh"
                         or . == "README.md"
                         or . == "USER_GUIDE.md"
                         or . == "CHANGELOG.md"
@@ -103,7 +106,7 @@ jq -r -s '[.[][] | .filename, (.previous_filename // empty)]
                         or (startswith("docs/") and endswith(".md"))) | not))
           | .[]' "$tmp/files.json" > "$tmp/desktop" \
   || doubt "could not sort the files of #$pr"
-desktop_files="$(wc -l < "$tmp/desktop")"
+desktop_files="$(wc -l < "$tmp/desktop" | tr -d '[:space:]')"
 if [[ "$desktop_files" -gt 0 ]]; then
   decide true "#$pr touches desktop paths ($desktop_files): $(head -n 5 "$tmp/desktop" | paste -sd ' ' -)"
 fi

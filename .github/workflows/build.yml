@@ -223,10 +223,11 @@ jobs:
             qt_host: windows
             qt_arch: win64_msvc2022_64
             artifact: freetunnel-windows-x86_64
-    runs-on: ${{ matrix.os }}
+    # No-op checks retain their protected names without waiting on macOS.
+    runs-on: ${{ needs.changes.outputs.desktop == 'false' && 'ubuntu-24.04' || matrix.os }}
     # Linux only. macOS and Windows have no `container` in the matrix; an empty
     # value means no container, and their steps run on the runner as before.
-    container: ${{ matrix.container }}
+    container: ${{ needs.changes.outputs.desktop != 'false' && matrix.container || '' }}
 
     steps:
       # Every step after this one runs unless changes answered false.
@@ -1519,7 +1520,9 @@ jobs:
         include:
           - { os: macos-15, platform: macos, artifact: freetunnel-macos-universal, endpoint: macos-universal, digest: d99f7ec8f363835469e658c2120e9b17190928bb525093504592896c1756f652 }
           - { os: ubuntu-24.04, platform: linux, artifact: freetunnel-linux-x86_64, endpoint: linux-x86_64, digest: 29fd330eafab37eb8ab668dcbd57aa8f99b46e26b268e5dc9b416a483fadca97 }
-    runs-on: ${{ matrix.os }}
+    # The build runs the native arm64 core tests. Exercise the other slice of
+    # the universal DMG on Intel for PRs and main, keeping release runs on ARM.
+    runs-on: ${{ matrix.platform == 'macos' && !startsWith(github.ref, 'refs/tags/') && 'macos-15-intel' || matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1600,6 +1603,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
+      - name: Check installer startup and ejection error handling
+        run: python3 tests/installed-helper/test_portable_startup.py
       - name: Prepare a pinned TrustTunnel endpoint restricted to this runner
         env:
           PLATFORM: ${{ matrix.endpoint }}
@@ -1619,7 +1624,7 @@ jobs:
           volume=$(mktemp -d)
           hdiutil attach -readonly -nobrowse -mountpoint "$volume" out/freetunnel-macos-universal.dmg
           ditto "$volume/FreeTunnel.app" "$RUNNER_TEMP/FreeTunnel.app"
-          hdiutil detach "$volume"
+          python3 tests/installed-helper/eject_dmg.py "$volume"
           codesign --verify --deep --strict "$RUNNER_TEMP/FreeTunnel.app"
           echo "PORTABLE_EXE=$RUNNER_TEMP/FreeTunnel.app/Contents/MacOS/FreeTunnel" >> "$GITHUB_ENV"
       - name: Prepare the AppImage

@@ -126,12 +126,20 @@ expect "one desktop file among Android's" desktop=true "#7 touches desktop paths
 for path in android androidx/x.kt Android/app/build.gradle docs/android/x.cpp \
             .github/workflows/android.yml.orig .github/workflows/tests.yml \
             scripts/build-android-release.sh.bak scripts/check-desktop-changes.sh \
+            tests/test_android_device_tests.sh.bak scripts/check-android-device-tests.py.orig \
+            tests/test_android_unknown.sh \
             .gitignore README.md.in; do
   fresh
   files "${ANDROID[@]}" "$(file "$path")"
   gate
   expect "$path is not Android's" desktop=true "desktop paths \\(1\\): $path"
 done
+
+fresh
+files "${ANDROID[@]}" "$(file scripts/check-android-device-tests.py)" \
+    "$(file tests/test_android_device_tests.sh)" "$(file tests/test_android_strings_match_desktop.sh)"
+gate
+expect "device and translation checks run in Android CI" desktop=false "all 8 files"
 
 for path in README.md USER_GUIDE.md CHANGELOG.md CONTRIBUTING.md SECURITY.md docs/android/x.md; do
   fresh
