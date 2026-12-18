@@ -40,6 +40,7 @@ class MockBackend : public QObject {
     Q_PROPERTY(int activeIndex READ activeIndex NOTIFY configChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QString themeMode READ themeMode WRITE setThemeMode NOTIFY settingsChanged)
+    Q_PROPERTY(QVariantMap networkRules MEMBER networkRules NOTIFY settingsChanged)
     Q_PROPERTY(bool autoConnect READ autoConnect WRITE setAutoConnect NOTIFY settingsChanged)
     Q_PROPERTY(bool dnsThroughVpn READ dnsThroughVpn WRITE setDnsThroughVpn NOTIFY settingsChanged)
     Q_PROPERTY(bool stunThroughVpn READ stunThroughVpn WRITE setStunThroughVpn NOTIFY settingsChanged)
@@ -177,6 +178,16 @@ public:
     void setThemeMode(const QString &v);
     bool autoConnect() const { return m_autoConnect; }
     void setAutoConnect(bool v);
+    QVariantMap networkRules{{"active", false}, {"through", false}};
+    Q_INVOKABLE bool saveNetworks(const QVariantMap &draft) {
+        networkRules = draft;
+        emit settingsChanged();
+        return true;
+    }
+    Q_INVOKABLE bool validWifiName(const QString &name) const {
+        return !name.trimmed().isEmpty() && name.toUtf8().size() <= 32;
+    }
+    Q_INVOKABLE void requestCurrentWifi() { emit currentWifiReady(QStringLiteral("Studio")); }
     bool dnsThroughVpn() const { return m_dnsThroughVpn; }
     bool stunThroughVpn() const { return m_stunThroughVpn; }
     void setDnsThroughVpn(bool v) { m_dnsThroughVpn = v; emit settingsChanged(); }
@@ -439,6 +450,7 @@ signals:
     void configChanged();
     void configsChanged();
     void settingsChanged();
+    void currentWifiReady(const QString &name);
     void splitChanged();
     void hotkeysChanged();
     void hotkeyAvailabilityChanged();

@@ -6,6 +6,7 @@
 #include <QMap>
 #include <QList>
 #include "GeoRules.h"
+#include "NetworkRules.h"
 
 struct AppSettings {
     QString log_path = "";
@@ -14,6 +15,7 @@ struct AppSettings {
     QString theme_mode = "dark";
     QString language = "en";
     bool auto_connect_on_start = false;
+    freetunnel::NetworkRules networks;
     // Whether the window's ✕ hides it to the tray instead of minimising it to the
     // taskbar. Windows alone: Linux already hides to the tray on close, and macOS
     // hides from its own red button.

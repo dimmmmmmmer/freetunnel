@@ -62,6 +62,7 @@ private slots:
     void splitPageLoads();
     void geoListsShowStatusAndDirection();
     void customGeoListUsesAModalDialog();
+    void networkSettingsKeepSeparateDrafts();
     void splitPageNamesApplicationsTheWayThePickerDoes();
     void typingAProgramNameOffersTheProgram();
     void switchingProfileSwitchesTheApplicationList();
@@ -1905,6 +1906,78 @@ bool pointAtUntil(QQuickWindow &window, QQuickItem *item, const std::function<bo
 }
 
 } // namespace
+
+void TestQmlUi::networkSettingsKeepSeparateDrafts()
+{
+    const auto previous = m_backend.networkRules;
+    QTranslator russian;
+    QVERIFY(russian.load(QStringLiteral(":/i18n/freetunnel_ru.qm")));
+    QCoreApplication::installTranslator(&russian);
+    const auto reset = qScopeGuard([&] {
+        QCoreApplication::removeTranslator(&russian);
+        m_backend.networkRules = previous;
+        m_engine.retranslate();
+    });
+    QQmlComponent component(&m_engine, QUrl(QStringLiteral("qrc:/Main.qml")));
+    std::unique_ptr<QObject> root(component.create());
+    QVERIFY2(root, qPrintable(component.errorString()));
+    auto *window = qobject_cast<QQuickWindow *>(root.get());
+    QVERIFY(window);
+    window->resize(430, 708);
+    QVERIFY(root->setProperty("currentPage", 3));
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window));
+    const auto item = [&](const char *name) { return root->findChild<QQuickItem *>(QString::fromLatin1(name)); };
+    const auto click = [&](const char *name) {
+        auto *target = item(name);
+        if (!target || !target->isVisible()) return false;
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centreOf(target));
+        return true;
+    };
+    const auto capture = [&](const QString &file) {
+        const auto dir = qEnvironmentVariable("FT_NETWORK_PREVIEW_DIR");
+        if (dir.isEmpty()) return true;
+        QTest::qWait(250);
+        return QDir().mkpath(dir) && window->grabWindow().save(QDir(dir).filePath(file));
+    };
+    QVERIFY(click("networkSettings"));
+    QTRY_VERIFY(item("network-active"));
+    QVERIFY(click("network-active"));
+    QTRY_VERIFY(item("networkCurrent") && item("networkCurrent")->isVisible());
+    QTRY_VERIFY(item("networkCard")->height() > 400);
+    QTRY_VERIFY(centreOf(item("network-mobile")).y() < centreOf(item("networkCurrent")).y());
+    QVERIFY(click("network-mobile"));
+    QVERIFY(click("networkCurrent"));
+    auto *name = item("networkName");
+    auto *mode = item("networkMode");
+    QVERIFY(name && mode);
+    name->setProperty("text", QStringLiteral("Home"));
+    QVERIFY(QMetaObject::invokeMethod(item("networkDialog"), "submitName"));
+    QVERIFY(capture(QStringLiteral("desktop-bypass.png")));
+    QVERIFY(QMetaObject::invokeMethod(mode, "picked", Q_ARG(QString, QStringLiteral("through"))));
+    name->setProperty("text", QStringLiteral("Cafe"));
+    QVERIFY(QMetaObject::invokeMethod(item("networkDialog"), "submitName"));
+    QTRY_VERIFY(centreOf(item("networkCurrent")).y() == centreOf(item("networkSave")).y());
+    QVERIFY(capture(QStringLiteral("desktop-through.png")));
+    QVERIFY(click("networkSave"));
+    QTRY_COMPARE(root->property("overlay").toString(), QString{});
+    const auto saved = m_backend.networkRules;
+    QVERIFY(saved.value("through").toBool());
+    const auto excluded = saved.value("excluded").toMap();
+    QCOMPARE(excluded.value("names").toStringList(), QStringList({"Studio", "Home"}));
+    QVERIFY(excluded.value("mobile").toBool());
+    const auto included = saved.value("included").toMap();
+    QCOMPARE(included.value("names").toStringList(), QStringList({"Cafe"}));
+    QVERIFY(!included.value("mobile").toBool());
+    window->resize(400, 460);
+    root->setProperty("overlay", QStringLiteral("networks"));
+    QTRY_VERIFY(item("networkBack"));
+    QTRY_VERIFY(centreOf(item("networkSave")).y() < window->height());
+    QVERIFY(click("network-active"));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_COMPARE(root->property("overlay").toString(), QString{});
+    QCOMPARE(m_backend.networkRules, saved);
+}
 
 void TestQmlUi::customGeoListUsesAModalDialog()
 {
