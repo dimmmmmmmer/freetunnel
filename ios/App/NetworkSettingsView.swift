@@ -45,7 +45,7 @@ struct NetworkSettingsView: View {
     }
 
     private func save() {
-        if draft.wifi && !input.isEmpty {
+        if draft.enabled && !draft.selected.wifi && !input.isEmpty {
             guard add(input) else { return }
             input = ""
         }
@@ -65,23 +65,38 @@ struct NetworkSettingsView: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 12) {
-            AppSection("Connect VPN on") {
-                Toggle("Wi-Fi", isOn: $draft.wifi).accessibilityIdentifier("network-wifi")
-                Toggle("Mobile data", isOn: $draft.cellular)
-                Toggle("Other networks (including Ethernet)", isOn: $draft.other)
+            Toggle("Enable auto-connect", isOn: $draft.enabled)
+                .accessibilityIdentifier("network-enabled")
+            if draft.enabled {
+                AppPicker(
+                    title: "Mode",
+                    selection: Binding(
+                        get: { draft.through },
+                        set: { through in
+                            if !input.isEmpty && !add(input) { return }
+                            input = ""
+                            feedback = nil
+                            draft.through = through
+                        }),
+                    options: [.init(false, "Bypass VPN"), .init(true, "Through VPN")],
+                    previewID: "network-mode")
+                Text(LocalizedStringKey(draft.through
+                    ? "VPN connects only on selected networks and disconnects everywhere else."
+                    : "VPN disconnects on selected networks and connects everywhere else."))
+                    .font(AppStyle.caption).foregroundStyle(AppStyle.faint)
+                Toggle("All Wi-Fi networks", isOn: $draft.selected.wifi)
+                    .accessibilityIdentifier("network-wifi")
+                Toggle("Mobile data", isOn: $draft.selected.cellular)
+                Toggle("Other networks (including Ethernet)", isOn: $draft.selected.other)
             }
-            Text(LocalizedStringKey(draft.enabled
-                ? "iOS connects on demand and disconnects on other networks."
-                : "Leave all switches off to disable network rules."))
-                .font(AppStyle.caption).foregroundStyle(AppStyle.faint)
-            if draft.wifi {
-                AppSection("Trusted Wi-Fi") {
-                    Text("VPN turns off on all networks with the same name.")
+            if draft.enabled && !draft.selected.wifi {
+                AppSection("Wi-Fi networks") {
+                    Text("A name matches every network with that exact name.")
                         .font(AppStyle.caption).foregroundStyle(AppStyle.faint)
-                    if !draft.trusted.isEmpty {
+                    if !draft.selected.names.isEmpty {
                         ChipFlow {
-                            ForEach(draft.trusted, id: \.self) { name in
-                                RuleChip(text: name) { draft.trusted.removeAll { $0 == name } }
+                            ForEach(draft.selected.names, id: \.self) { name in
+                                RuleChip(text: name) { draft.selected.names.removeAll { $0 == name } }
                             }
                         }
                     }
@@ -107,7 +122,7 @@ struct NetworkSettingsView: View {
                 ScrollView { form }
             }
             HStack(spacing: 10) {
-                if draft.wifi {
+                if draft.enabled && !draft.selected.wifi {
                     Button("Add current network", action: addCurrent)
                         .accessibilityIdentifier("network-current")
                 }

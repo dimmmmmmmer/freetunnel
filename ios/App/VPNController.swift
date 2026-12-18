@@ -91,9 +91,9 @@ import NetworkExtension
         return result
     }
 
-    func configure(text: String, name: String, killSwitch: Bool, logging: Bool, verbose: Bool,
-                   networks: NetworkRules, start: Bool)
-        async throws {
+    func configure(
+        text: String, name: String, preferences: Preferences, networks: NetworkRules, start: Bool
+    ) async throws {
         guard !changing else { throw ClientError.tunnelFailed }
         changing = true
         defer { changing = false }
@@ -108,9 +108,9 @@ import NetworkExtension
         let previous = try? Vault.read(key)
         try Vault.write(Data(text.utf8), key: key)
         config.providerConfiguration = [
-            "secretKey": key, "loggingEnabled": logging, "verboseLogs": verbose
+            "secretKey": key, "loggingEnabled": preferences.loggingEnabled, "verboseLogs": preferences.verboseLogs
         ]
-        config.includeAllNetworks = killSwitch
+        config.includeAllNetworks = preferences.killSwitch
         config.excludeLocalNetworks = false
         config.disconnectOnSleep = false
         manager.protocolConfiguration = config
@@ -121,8 +121,7 @@ import NetworkExtension
         do {
             try await manager.saveToPreferences()
         } catch {
-            if let previous { try Vault.write(previous, key: key) }
-            else { try Vault.remove(key) }
+            if let previous { try Vault.write(previous, key: key) } else { try Vault.remove(key) }
             throw error
         }
         try await load()

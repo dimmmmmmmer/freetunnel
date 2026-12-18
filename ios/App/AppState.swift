@@ -360,8 +360,7 @@ extension AppState {
             killSwitch: preferences.killSwitch, excludedRoutes: preferences.excludedRoutes,
             verboseLogs: preferences.verboseLogs)
         try await vpn.configure(
-            text: text, name: profile.name, killSwitch: preferences.killSwitch,
-            logging: preferences.loggingEnabled, verbose: preferences.verboseLogs,
+            text: text, name: profile.name, preferences: preferences,
             networks: networks, start: start)
     }
 
@@ -379,7 +378,6 @@ extension AppState {
 
     func connect() async {
         guard !isPreview, !UITestSupport.enabled, loaded, selected != nil else { return }
-        do { try await configureTunnel(preferences.networks, start: true) }
-        catch { report(error) }
+        do { try await configureTunnel(preferences.networks, start: true) } catch { report(error) }
     }
 }

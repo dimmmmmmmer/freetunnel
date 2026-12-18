@@ -8,9 +8,9 @@ struct PreviewForms: ViewModifier {
                 guard state.isPreview else { return }
                 switch ProcessInfo.processInfo.environment["FT_PREVIEW_FORM"] {
                 case "networks":
-                    state.preferences.networks.wifi = true
-                    state.preferences.networks.cellular = true
-                    state.preferences.networks.trusted = ["Home", "Studio"]
+                    state.preferences.networks.enabled = true
+                    state.preferences.networks.excluded.cellular = true
+                    state.preferences.networks.excluded.names = ["Home", "Studio"]
                     state.dialog = .networks
                 case "import": state.openAddMenu = true
                 case "subscription": state.dialog = .subscription
