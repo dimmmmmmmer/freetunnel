@@ -257,3 +257,18 @@
 /* Subscription fetch statuses, as on desktop */
 "subscriptionDenied" = "Access denied; import a new link from your provider";
 "subscriptionNoUpdates" = "This server doesn't offer updates now";
+"Auto-connect" = "Auto-connect";
+"Set up" = "Set up";
+"Connect VPN on" = "Connect VPN on";
+"Mobile data" = "Mobile data";
+"Wi-Fi" = "Wi-Fi";
+"Trusted Wi-Fi" = "Trusted Wi-Fi";
+"Wi-Fi network name" = "Wi-Fi network name";
+"Add Wi-Fi by name" = "Add Wi-Fi by name";
+"Add current network" = "Add current network";
+"VPN turns off on all networks with the same name." = "VPN turns off on all networks with the same name.";
+"Other networks (including Ethernet)" = "Other networks (including Ethernet)";
+"Leave all switches off to disable network rules." = "Leave all switches off to disable network rules.";
+"iOS connects on demand and disconnects on other networks." = "iOS connects on demand and disconnects on other networks.";
+"Enter a Wi-Fi name up to 32 bytes." = "Enter a Wi-Fi name up to 32 bytes.";
+"Wi-Fi name unavailable. Enter it manually." = "Wi-Fi name unavailable. Enter it manually.";

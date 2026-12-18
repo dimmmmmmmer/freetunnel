@@ -191,7 +191,7 @@ struct ServersView: View {
                     String(
                         format: NSLocalizedString("Delete config “%@”?", comment: ""), profile.name)
                 ) {
-                    do { try state.remove(profile) } catch { state.report(error) }
+                    Task { do { try await state.remove(profile) } catch { state.report(error) } }
                 }
             } label: {
                 AppIcon(name: "ActionClose")

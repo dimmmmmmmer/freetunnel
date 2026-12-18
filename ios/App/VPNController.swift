@@ -80,19 +80,32 @@ import NetworkExtension
             Task { @MainActor in self?.status = self?.manager?.connection.status ?? .disconnected }
         }
     }
-    func connect(text: String, name: String, killSwitch: Bool, logging: Bool, verbose: Bool)
+    private func systemRule(_ rule: NetworkRules.Rule) -> NEOnDemandRule {
+        let result: NEOnDemandRule = rule.connect ? NEOnDemandRuleConnect() : NEOnDemandRuleDisconnect()
+        switch rule.link {
+        case .wifi: result.interfaceTypeMatch = .wiFi
+        case .cellular: result.interfaceTypeMatch = .cellular
+        case .any: result.interfaceTypeMatch = .any
+        }
+        if !rule.names.isEmpty { result.ssidMatch = rule.names }
+        return result
+    }
+
+    func configure(text: String, name: String, killSwitch: Bool, logging: Bool, verbose: Bool,
+                   networks: NetworkRules, start: Bool)
         async throws {
         guard !changing else { throw ClientError.tunnelFailed }
         changing = true
         defer { changing = false }
         try await load()
-        guard isDisconnected else { throw ClientError.tunnelFailed }
+        guard !start || isDisconnected else { throw ClientError.tunnelFailed }
         let manager = manager ?? NETunnelProviderManager()
         let config = NETunnelProviderProtocol()
         config.providerBundleIdentifier = Identity.tunnel
         config.serverAddress = name
         // The system configuration contains a reference, never the VPN credentials.
         let key = "active-tunnel"
+        let previous = try? Vault.read(key)
         try Vault.write(Data(text.utf8), key: key)
         config.providerConfiguration = [
             "secretKey": key, "loggingEnabled": logging, "verboseLogs": verbose
@@ -103,24 +116,38 @@ import NetworkExtension
         manager.protocolConfiguration = config
         manager.localizedDescription = "FreeTunnel"
         manager.isEnabled = true
-        manager.onDemandRules = []
-        manager.isOnDemandEnabled = false
-        try await manager.saveToPreferences()
+        manager.onDemandRules = networks.plan.map(systemRule)
+        manager.isOnDemandEnabled = networks.enabled
+        do {
+            try await manager.saveToPreferences()
+        } catch {
+            if let previous { try Vault.write(previous, key: key) }
+            else { try Vault.remove(key) }
+            throw error
+        }
         try await load()
+        guard start, isDisconnected else { return }
         guard let connection = self.manager?.connection else { throw ClientError.tunnelFailed }
         try connection.startVPNTunnel()
         status = connection.status
     }
-    func disconnect() async throws {
-        guard !changing else { return }
+    func disableOnDemand() async throws {
+        guard !changing else { throw ClientError.tunnelFailed }
         changing = true
         defer { changing = false }
+        try await load()
         guard let manager else { return }
         manager.isOnDemandEnabled = false
+        manager.onDemandRules = []
         try await manager.saveToPreferences()
-        manager.connection.stopVPNTunnel()
+        try await load()
+    }
+    func disconnect() async throws {
+        guard !changing else { throw ClientError.tunnelFailed }
+        manager?.connection.stopVPNTunnel()
     }
     func disconnectAndWait() async throws {
+        if manager?.isOnDemandEnabled == true { try await disableOnDemand() }
         try await disconnect()
         for _ in 0..<100 {
             if isDisconnected { return }

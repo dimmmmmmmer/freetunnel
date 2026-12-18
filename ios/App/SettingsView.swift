@@ -41,7 +41,18 @@ struct SettingsView: View {
                                 .init("dark", "Dark")
                             ], previewID: "theme")
                         Divider().overlay(AppStyle.border)
-                        Toggle("Connect on startup", isOn: $state.preferences.autoConnect)
+                        Toggle("Connect on startup", isOn: state.preferences.networks.enabled
+                            ? .constant(false) : $state.preferences.autoConnect)
+                            .disabled(state.preferences.networks.enabled)
+                        Divider().overlay(AppStyle.border)
+                        Button { state.dialog = .networks } label: {
+                            HStack {
+                                Text("Auto-connect")
+                                Spacer()
+                                Text(LocalizedStringKey(state.preferences.networks.enabled ? "Edit" : "Set up"))
+                                    .foregroundStyle(AppStyle.accent)
+                            }.frame(minHeight: 40).contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityIdentifier("network-rules")
                     }
                 }
                 AppSection("Security") {

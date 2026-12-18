@@ -257,3 +257,18 @@
 /* Subscription fetch statuses, as on desktop */
 "subscriptionDenied" = "Доступ запрещён; импортируйте новую ссылку от провайдера";
 "subscriptionNoUpdates" = "Этот сервер сейчас не предлагает обновлений";
+"Auto-connect" = "Автоподключение";
+"Set up" = "Настроить";
+"Connect VPN on" = "Включать VPN в сетях";
+"Mobile data" = "Мобильная сеть";
+"Wi-Fi" = "Wi-Fi";
+"Trusted Wi-Fi" = "Доверенные сети Wi-Fi";
+"Wi-Fi network name" = "Имя сети Wi-Fi";
+"Add Wi-Fi by name" = "Добавить сеть Wi-Fi по имени";
+"Add current network" = "Добавить текущую сеть";
+"VPN turns off on all networks with the same name." = "VPN отключится во всех сетях с таким же именем.";
+"Other networks (including Ethernet)" = "Другие сети (включая Ethernet)";
+"Leave all switches off to disable network rules." = "Если все переключатели выключены, правила не действуют.";
+"iOS connects on demand and disconnects on other networks." = "iOS подключает VPN по требованию и отключает его в остальных сетях.";
+"Enter a Wi-Fi name up to 32 bytes." = "Введите имя сети Wi-Fi длиной до 32 байт.";
+"Wi-Fi name unavailable. Enter it manually." = "Имя сети недоступно. Введите его вручную.";
