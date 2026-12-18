@@ -85,8 +85,8 @@ Item {
             anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
             anchors.margins: 16; spacing: 10
             Item { Layout.fillWidth: true }
-            DialogButton { theme: geoForm.theme; implicitWidth: 80; objectName: "geoCancelButton"; text: qsTr("Cancel"); onClicked: geoForm.shell.overlay = "" }
-            DialogButton { theme: geoForm.theme; implicitWidth: 80; objectName: "geoAddButton"; text: qsTr("Add"); primary: true
+            DialogButton { theme: geoForm.theme; objectName: "geoCancelButton"; text: qsTr("Cancel"); onClicked: geoForm.shell.overlay = "" }
+            DialogButton { theme: geoForm.theme; objectName: "geoAddButton"; text: qsTr("Add"); primary: true
                 enabled: geoForm.canAdd; onClicked: geoForm.submit() }
         }
     }

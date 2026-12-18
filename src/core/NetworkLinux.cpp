@@ -1,6 +1,6 @@
 // cppcheck-suppress-file missingIncludeSystem
 #include "core/NetworkRules.h"
-#include "core/NetBind.h"
+#include "core/LinuxDefaultRoute.h"
 
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -55,30 +55,11 @@ static Transport transport(const QNetworkInterface &adapter, const QString &devi
     return Transport::Unknown;
 }
 
-// VPNs replace the preferred route, so select a physical default even when it
-// has a higher metric. Do not select an arbitrary LAN adapter without a route.
 static QString defaultDevice(bool ipv6)
 {
     QFile file(ipv6 ? QStringLiteral("/proc/net/ipv6_route") : QStringLiteral("/proc/net/route"));
     if (!file.open(QIODevice::ReadOnly)) return {};
-    QString best;
-    quint64 metric = 0;
-    const auto lines = file.readAll().split('\n');
-    for (const auto &line : lines) {
-        const auto fields = line.simplified().split(' ');
-        if (fields.size() < 10) continue;
-        if (ipv6 ? fields[1] != "00" : (fields[1] != "00000000" || fields[7] != "00000000")) continue;
-        const auto name = QString::fromUtf8(ipv6 ? fields.last() : fields.first());
-        if (interfaceIsVirtual(name) || name == QLatin1String("lo")) continue;
-        const auto flags = fields[ipv6 ? 8 : 3].toUInt(nullptr, 16);
-        if (!(flags & 1U) || (flags & 0x200U)) continue; // down or reject
-        const auto cost = ipv6 ? fields[5].toUInt(nullptr, 16) : fields[6].toUInt();
-        if (best.isEmpty() || cost < metric) {
-            best = name;
-            metric = cost;
-        }
-    }
-    return best;
+    return linuxPhysicalDefault(file.readAll(), ipv6);
 }
 
 NetworkLink currentNetwork(bool readName)

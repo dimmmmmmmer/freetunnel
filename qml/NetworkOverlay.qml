@@ -212,7 +212,7 @@ Item {
                                 Connections { target: field.input; function onAccepted() { dialog.submitName() } }
                             }
                             DialogButton {
-                                theme: dialog.theme; text: "+"; Accessible.name: qsTr("Add Wi-Fi by name")
+                                theme: dialog.theme; implicitWidth: 34; text: "+"; Accessible.name: qsTr("Add Wi-Fi by name")
                                 enabled: field.text.length > 0; onClicked: dialog.submitName()
                             }
                         }

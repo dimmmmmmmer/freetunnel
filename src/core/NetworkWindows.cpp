@@ -4,6 +4,8 @@
 #include <iphlpapi.h>
 #include <wlanapi.h>
 
+#include <QUuid>
+
 #include "core/NetworkRules.h"
 #include "core/NetBind.h"
 
@@ -38,7 +40,8 @@ NetworkLink currentNetwork(bool readName)
     MIB_IF_ROW2 adapter{};
     adapter.InterfaceIndex = static_cast<NET_IFINDEX>(index);
     if (GetIfEntry2(&adapter) != NO_ERROR) return {};
-    const auto id = QString::number(index);
+    // A different wireless network can reuse the same adapter index.
+    const auto id = QString::number(index) + QUuid(adapter.NetworkGuid).toString();
     switch (adapter.Type) {
     case IF_TYPE_IEEE80211:
         return {Transport::Wifi, id, readName ? wifiName(adapter.InterfaceGuid) : QString{}};

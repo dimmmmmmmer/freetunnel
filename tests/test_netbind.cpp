@@ -20,6 +20,7 @@
 #include <QTcpSocket>
 
 #include "core/NetBind.h"
+#include "core/LinuxDefaultRoute.h"
 
 // NetBind picks a physical (non-VPN) interface and hands back sockets bound to
 // it. The exact interface depends on the runner's network, so these assert
@@ -30,6 +31,7 @@ class TestNetBind : public QObject {
 
 private slots:
     void routeIsSelfConsistent();
+    void picksPhysicalLinuxDefaultBehindVpn();
     void privateAndScopedDestinationsRetainTheirUplink();
     void selectsTheReachableIpv6Uplink();
     void boundSocketIsUsable();
@@ -38,6 +40,24 @@ private slots:
     void theDefaultRouteIsPickedAsTheCorePicksIt();
     void windowsProbesUseTheAdapterWithTheDefaultRoute();
 };
+
+void TestNetBind::picksPhysicalLinuxDefaultBehindVpn()
+{
+    const QByteArray routes =
+        "tun0 00000000 0 0003 0 0 1 00000000 0 0 0\n"
+        "lan0 00000000 0 0003 0 0 2 00000080 0 0 0\n"
+        "en0 00000000 0 0000 0 0 3 00000000 0 0 0\n"
+        "wifi0 00000000 0 0003 0 0 600 00000000 0 0 0\n"
+        "en1 00000000 0 0003 0 0 100 00000000 0 0 0\n";
+    QCOMPARE(freetunnel::linuxPhysicalDefault(routes, false), QStringLiteral("en1"));
+    const QByteArray v6 =
+        "0 00 0 00 0 00000001 0 0 00000201 lo\n"
+        "0 00 0 40 0 00000001 0 0 00000003 eth0\n"
+        "0 00 0 00 0 00000010 0 0 00000003 wg0\n"
+        "0 00 0 00 0 000000ff 0 0 00000003 wlan0\n";
+    QCOMPARE(freetunnel::linuxPhysicalDefault(v6, true), QStringLiteral("wlan0"));
+    QVERIFY(freetunnel::linuxPhysicalDefault("invalid", true).isEmpty());
+}
 
 void TestNetBind::privateAndScopedDestinationsRetainTheirUplink()
 {

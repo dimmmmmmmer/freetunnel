@@ -6,7 +6,7 @@ Rectangle {
     property alias text: buttonText.text
     property bool primary: false
     signal clicked()
-    implicitWidth: Math.max(34, buttonText.implicitWidth + 24)
+    implicitWidth: Math.max(80, buttonText.implicitWidth + 24)
     implicitHeight: 34; radius: 8
     color: primary ? button.theme.accent
                    : pointer.containsMouse ? button.theme.surfaceHover : button.theme.surface
