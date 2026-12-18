@@ -559,7 +559,7 @@ jobs:
       # ------------------------------------------------------------- Caching
       - name: ccache
         if: needs.changes.outputs.desktop != 'false' && matrix.platform != 'windows'
-        uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+        uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
         with:
           # Key includes the OS the objects are built against, so deps/objects
           # built against one glibc are never reused on another (e.g.
