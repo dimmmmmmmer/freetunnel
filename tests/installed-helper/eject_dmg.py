@@ -7,7 +7,7 @@ import time
 
 
 def eject(volume):
-    for attempt in range(5):
+    for _ in range(5):
         result = subprocess.run(["/usr/bin/hdiutil", "detach", volume], check=False)  # nosec B603
         if result.returncode == 0:
             return

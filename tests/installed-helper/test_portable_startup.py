@@ -1,6 +1,6 @@
 """Regression tests for the macOS installer probes, with no VPN or disk changes."""
 import errno
-import subprocess
+from subprocess import CalledProcessError, CompletedProcess  # nosec B404 - result fixtures only
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -36,7 +36,7 @@ class Startup(unittest.IsolatedAsyncioTestCase):
 
 class Eject(unittest.TestCase):
     def detach(self, codes, mounted=True):
-        results = [subprocess.CompletedProcess([], code) for code in codes]
+        results = [CompletedProcess([], code) for code in codes]
         with (patch.object(eject_dmg.subprocess, "run", side_effect=results) as run,
               patch.object(eject_dmg.time, "sleep"),
               patch.object(eject_dmg.os.path, "ismount", return_value=mounted)):
@@ -49,7 +49,7 @@ class Eject(unittest.TestCase):
 
     def test_persistent_busy_and_other_errors_fail(self):
         for codes in ([errno.EBUSY] * 5, [errno.EPERM]):
-            with self.assertRaises(subprocess.CalledProcessError):
+            with self.assertRaises(CalledProcessError):
                 self.detach(codes)
 
 
