@@ -20,6 +20,10 @@
     <string>${MACOSX_BUNDLE_ICON_FILE}</string>
     <key>LSMinimumSystemVersion</key>
     <string>12.0</string>
+    <key>NSLocationUsageDescription</key>
+    <string>FreeTunnel uses the current Wi-Fi name to apply your trusted network rules.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>FreeTunnel uses the current Wi-Fi name to apply your trusted network rules.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>CFBundleURLTypes</key>

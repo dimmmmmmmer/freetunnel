@@ -134,6 +134,7 @@ else()
 endif()
 
 include(${CMAKE_CURRENT_LIST_DIR}/../cmake/FreetunnelDeps.cmake)
+freetunnel_network_monitor(ft_apps)
 
 if(UNIX AND OpenSSL_FOUND)
     add_subdirectory(installed-helper)

@@ -4,6 +4,7 @@
     <file alias="Main.qml">qml/Main.qml</file>
     <file alias="Toggle.qml">qml/Toggle.qml</file>
     <file alias="Field.qml">qml/Field.qml</file>
+    <file alias="NetworkOverlay.qml">qml/NetworkOverlay.qml</file>
     <file alias="GeoListOverlay.qml">qml/GeoListOverlay.qml</file>
     <file alias="SubscriptionOverlay.qml">qml/SubscriptionOverlay.qml</file>
     <file alias="CreateConfigOverlay.qml">qml/CreateConfigOverlay.qml</file>
@@ -15,6 +16,7 @@
     <file alias="pages/LogsPage.qml">qml/pages/LogsPage.qml</file>
     <file alias="components/Icon.qml">qml/components/Icon.qml</file>
     <file alias="components/GeoListsBlock.qml">qml/components/GeoListsBlock.qml</file>
+    <file alias="components/DialogButton.qml">qml/components/DialogButton.qml</file>
     <file alias="components/Dropdown.qml">qml/components/Dropdown.qml</file>
     <file alias="components/QrCodeDialog.qml">qml/components/QrCodeDialog.qml</file>
     <file alias="components/ConfirmDialog.qml">qml/components/ConfirmDialog.qml</file>

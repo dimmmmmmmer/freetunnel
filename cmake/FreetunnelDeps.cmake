@@ -1,6 +1,21 @@
 # What CredentialStore needs on Linux: QtDBus always, and libsecret if it is there.
 get_filename_component(FREETUNNEL_REPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 
+function(freetunnel_network_monitor target)
+    find_package(Qt6 COMPONENTS Concurrent REQUIRED)
+    target_link_libraries(${target} PUBLIC Qt6::Concurrent)
+    if(APPLE)
+        target_sources(${target} PRIVATE ${FREETUNNEL_REPO_ROOT}/src/core/NetworkMac.mm)
+        target_link_libraries(${target} PRIVATE "-framework CoreWLAN" "-framework CoreLocation" "-framework SystemConfiguration")
+    elseif(WIN32)
+        target_sources(${target} PRIVATE ${FREETUNNEL_REPO_ROOT}/src/core/NetworkWindows.cpp)
+        target_link_libraries(${target} PRIVATE wlanapi)
+    else()
+        target_sources(${target} PRIVATE ${FREETUNNEL_REPO_ROOT}/src/core/NetworkLinux.cpp)
+        target_link_libraries(${target} PRIVATE Qt6::DBus)
+    endif()
+endfunction()
+
 macro(freetunnel_link_linux_secrets target)
     if(UNIX AND NOT APPLE)
         # Asking the session bus whether a Secret Service is on it is how the store

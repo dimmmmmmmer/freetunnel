@@ -1255,6 +1255,89 @@
     </message>
 </context>
 <context>
+    <name>NetworkOverlay</name>
+    <message>
+        <source>Enter a Wi-Fi name up to 32 bytes.</source>
+        <translation>Введите имя сети Wi-Fi длиной до 32 байт.</translation>
+    </message>
+    <message>
+        <source>Select a config first</source>
+        <translation>Сначала выберите конфигурацию</translation>
+    </message>
+    <message>
+        <source>Wi-Fi name unavailable. Check location access or enter it manually.</source>
+        <translation>Имя сети недоступно. Проверьте доступ к геопозиции или введите имя вручную.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Auto-connect</source>
+        <translation>Автоподключение</translation>
+    </message>
+    <message>
+        <source>Enable auto-connect</source>
+        <translation>Включить автоподключение</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Режим</translation>
+    </message>
+    <message>
+        <source>Bypass VPN</source>
+        <translation>Без VPN</translation>
+    </message>
+    <message>
+        <source>Through VPN</source>
+        <translation>Через VPN</translation>
+    </message>
+    <message>
+        <source>VPN connects only on selected networks and disconnects everywhere else.</source>
+        <translation>В выбранных сетях VPN включится, в остальных — отключится.</translation>
+    </message>
+    <message>
+        <source>VPN disconnects on selected networks and connects everywhere else.</source>
+        <translation>В выбранных сетях VPN отключится, в остальных — включится.</translation>
+    </message>
+    <message>
+        <source>All Wi-Fi networks</source>
+        <translation>Все сети Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Mobile data</source>
+        <translation>Мобильная сеть</translation>
+    </message>
+    <message>
+        <source>Ethernet</source>
+        <translation>Ethernet</translation>
+    </message>
+    <message>
+        <source>Wi-Fi networks</source>
+        <translation>Сети Wi-Fi</translation>
+    </message>
+    <message>
+        <source>A name matches every network with that exact name.</source>
+        <translation>Правило действует во всех сетях с таким же именем.</translation>
+    </message>
+    <message>
+        <source>Wi-Fi network name</source>
+        <translation>Имя сети Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Add Wi-Fi by name</source>
+        <translation>Добавить сеть Wi-Fi по имени</translation>
+    </message>
+    <message>
+        <source>Add current network</source>
+        <translation>Добавить текущую сеть</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Could not launch osascript</source>
@@ -1524,6 +1607,18 @@
     <message>
         <source>WebRTC calls use the VPN to discover your public IP (STUN). Apps set to Bypass VPN keep their route.</source>
         <translation>В звонках WebRTC запрос внешнего IP (STUN) идёт через VPN. Приложения из списка «Без VPN» сохраняют свой маршрут.</translation>
+    </message>
+    <message>
+        <source>Auto-connect</source>
+        <translation>Автоподключение</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Изменить</translation>
+    </message>
+    <message>
+        <source>Set up</source>
+        <translation>Настроить</translation>
     </message>
 </context>
 <context>
