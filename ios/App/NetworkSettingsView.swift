@@ -63,6 +63,29 @@ struct NetworkSettingsView: View {
         }
     }
 
+    private var wifiSection: some View {
+        AppSection("Wi-Fi networks") {
+            Text("A name matches every network with that exact name.")
+                .font(AppStyle.caption).foregroundStyle(AppStyle.faint)
+            if !draft.selected.names.isEmpty {
+                ChipFlow {
+                    ForEach(draft.selected.names, id: \.self) { name in
+                        RuleChip(text: name) { draft.selected.names.removeAll { $0 == name } }
+                    }
+                }
+            }
+            HStack(spacing: 8) {
+                TextField("Wi-Fi network name", text: $input)
+                    .textFieldStyle(AppFieldStyle()).autocorrectionDisabled()
+                    .textInputAutocapitalization(.never).submitLabel(.done).onSubmit(submit)
+                    .accessibilityIdentifier("network-name")
+                Button(action: submit) { Image(systemName: "plus") }
+                    .accessibilityLabel("Add Wi-Fi by name")
+                    .accessibilityIdentifier("network-plus")
+            }
+        }
+    }
+
     private var form: some View {
         VStack(alignment: .leading, spacing: 12) {
             Toggle("Enable auto-connect", isOn: $draft.enabled)
@@ -84,32 +107,19 @@ struct NetworkSettingsView: View {
                     ? "VPN connects only on selected networks and disconnects everywhere else."
                     : "VPN disconnects on selected networks and connects everywhere else."))
                     .font(AppStyle.caption).foregroundStyle(AppStyle.faint)
-                Toggle("All Wi-Fi networks", isOn: $draft.selected.wifi)
+                Toggle("All Wi-Fi networks", isOn: Binding(
+                    get: { draft.selected.wifi },
+                    set: { all in
+                        if all && !input.isEmpty && !add(input) { return }
+                        input = ""
+                        draft.selected.wifi = all
+                    }))
                     .accessibilityIdentifier("network-wifi")
                 Toggle("Mobile data", isOn: $draft.selected.cellular)
                 Toggle("Other networks (including Ethernet)", isOn: $draft.selected.other)
             }
             if draft.enabled && !draft.selected.wifi {
-                AppSection("Wi-Fi networks") {
-                    Text("A name matches every network with that exact name.")
-                        .font(AppStyle.caption).foregroundStyle(AppStyle.faint)
-                    if !draft.selected.names.isEmpty {
-                        ChipFlow {
-                            ForEach(draft.selected.names, id: \.self) { name in
-                                RuleChip(text: name) { draft.selected.names.removeAll { $0 == name } }
-                            }
-                        }
-                    }
-                    HStack(spacing: 8) {
-                        TextField("Wi-Fi network name", text: $input)
-                            .textFieldStyle(AppFieldStyle()).autocorrectionDisabled()
-                            .textInputAutocapitalization(.never).submitLabel(.done).onSubmit(submit)
-                            .accessibilityIdentifier("network-name")
-                        Button(action: submit) { Image(systemName: "plus") }
-                            .accessibilityLabel("Add Wi-Fi by name")
-                            .accessibilityIdentifier("network-plus")
-                    }
-                }
+                wifiSection
             }
             if let feedback { Text(feedback).font(AppStyle.caption).foregroundStyle(AppStyle.danger) }
         }
