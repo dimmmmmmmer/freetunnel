@@ -25,6 +25,8 @@ class PackageReplacedReceiver : BroadcastReceiver() {
         // service could not start anyway.
         if (target == BuildConfig.VERSION_CODE.toLong() && VpnService.prepare(context) == null) {
             runCatching { FreeTunnelVpnService.resume(context) }
+        } else {
+            FreeTunnelVpnService.ensureMonitor(context)
         }
     }
 }

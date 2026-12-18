@@ -128,7 +128,18 @@ Android-only list.
 - **General**: *Language* (English or Русский; it recreates the activity, which comes back on Settings;
   Android 13 and up keeps the choice itself, with its own per-app language setting listing the same two,
   and before that the app wraps its contexts, the VPN service's notifications and the tile's words
-  too, in the saved one), *Theme* (System, Light or Dark) and *Connect on startup*, with a line between the rows.
+  too, in the saved one), *Theme* (System, Light or Dark), *Connect on startup* and *Auto-connect*.
+  Choose Wi-Fi, mobile data or Ethernet to connect the selected configuration on those networks
+  and disconnect on the others. All three switches start off. While any switch is on, the rules
+  take precedence over *Connect on startup*. FreeTunnel keeps a monitoring notification while
+  disconnected and resumes monitoring after a reboot. A manual choice lasts until the default
+  network changes. When Android reports a sign-in page, a new automatic connection waits
+  for sign-in and an existing VPN stays up. System Always-on takes priority.
+  Add the current Wi-Fi to *Trusted Wi-Fi* to disconnect there. Only this optional step needs
+  precise location access, including in the background, for Android to identify the network.
+  FreeTunnel stores the name and Android network ID on this device. An unrecognised network
+  stays outside the trusted list. Anyone who can impersonate a saved network could trigger
+  its exception, so only add networks you trust.
 - **Security**: *Kill switch*, with its subtitle, and the amber banner while storage fails. Nothing of
   Android's own is added to it: Always-on VPN is explained in
   [Always-on VPN](#always-on-vpn-and-block-connections-without-vpn) below, not in the app.

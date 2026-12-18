@@ -1,5 +1,9 @@
 # Android changes
 
+## Unreleased
+
+- **Auto-connect by network.** Choose Wi-Fi, mobile data or Ethernet in Settings and save trusted Wi-Fi exceptions. A manual change lasts until the network changes. All rules start off.
+
 ## 1.3.4
 
 ### Fixed

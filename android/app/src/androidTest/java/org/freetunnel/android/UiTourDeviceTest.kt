@@ -1052,6 +1052,35 @@ class UiTourDeviceTest {
 
     private fun tourSettings() {
         screen("settings-top") { goTo(3); shot("settings-top", "Settings from the top: General, Security") }
+        screen("settings-networks") {
+            goTo(3)
+            activate("settings:networks")
+            awaitOverlay("networks")
+            shot("settings-networks", "No automatic connection until a network type is chosen")
+            activate("network:wifi")
+            activate("network:mobile")
+            shot("settings-networks-on", "Connect on Wi-Fi and mobile data, skip Ethernet")
+            activate("network:add")
+            shot("settings-networks-access", "Explain Wi-Fi access before asking for permission")
+            activate("network:back")
+            check(!NetworkAutomation.enabled(prefs))
+        }
+        screen("settings-networks-trusted") {
+            prefs.edit().putStringSet(NetworkAutomation.TRUSTED, setOf("3:Home", "7:Studio")).commit()
+            try {
+                goTo(3)
+                activate("settings:networks")
+                awaitOverlay("networks")
+                activate("network:wifi")
+                activate("network:mobile")
+                shot("settings-networks-trusted", "Saved exceptions and their permission state")
+                activate("network:remove:0")
+                activate("network:back")
+                check(prefs.getStringSet(NetworkAutomation.TRUSTED, emptySet())?.size == 2)
+            } finally {
+                prefs.edit().remove(NetworkAutomation.TRUSTED).commit()
+            }
+        }
         screen("settings-theme-dropdown") {
             goTo(3)
             activate("settings:theme")

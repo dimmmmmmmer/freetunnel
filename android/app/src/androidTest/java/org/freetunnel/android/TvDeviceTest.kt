@@ -3842,7 +3842,7 @@ class TvDeviceTest {
         officialBuild()
         val a = open()
         render(a, 3)
-        val keys = listOf("settings:language", "settings:theme", "switch:auto_connect", "switch:killswitch",
+        val keys = listOf("settings:language", "settings:theme", "switch:auto_connect", "settings:networks", "switch:killswitch",
             "switch:dns_through_vpn", "switch:stun_through_vpn", "routes:restore", "route:0",
             "routes:input", "switch:logging", "settings:update", "settings:site", "settings:core")
         onMain {
@@ -3867,13 +3867,13 @@ class TvDeviceTest {
             assertEquals(Math.round(dp(a, 18f)), body.paddingRight)
             assertEquals("6 above", Math.round(dp(a, 6f)), body.paddingTop)
             assertEquals("14 below", Math.round(dp(a, 14f)), body.paddingBottom)
-            // Lines: one between Language and Theme and one between Theme and Connect on startup, and none anywhere else.
+            // General has four rows, separated by three lines.
             val inner = body.width - body.paddingLeft - body.paddingRight
             val lines = descendants(body).filter { it !is ViewGroup && it.isShown && it.width >= inner - 2 && it.height in 1..Math.round(dp(a, 2f)) }.toList()
-            assertEquals("two lines in General and no other", 2, lines.size)
+            assertEquals("three lines in General and no other", 3, lines.size)
             val language = topOf(root(a).findViewWithTag<View>("settings:language"))
-            val connect = topOf(root(a).findViewWithTag<View>("switch:auto_connect"))
-            assertTrue("both are between the rows of General", lines.all { topOf(it) in language..connect })
+            val connect = topOf(root(a).findViewWithTag<View>("settings:networks"))
+            assertTrue("all are between the rows of General", lines.all { topOf(it) in language..connect })
             // The desktop's own texts: no About section.
             assertFalse(descendants(body).filterIsInstance<TextView>().any { it.text.toString() == "About" })
             // The desktop's switches that this has, and no switch for checking updates on launch, which the app does by itself.

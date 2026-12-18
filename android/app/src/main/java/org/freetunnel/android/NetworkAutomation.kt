@@ -1,0 +1,141 @@
+package org.freetunnel.android
+
+import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.VpnService
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import androidx.core.content.edit
+
+/** All policy changes and tunnel decisions run on the VPN worker. The UI
+ * and boot receiver only request monitoring after the user opts in. */
+internal class NetworkAutomation(private val context: Context, private val prefs: SharedPreferences,
+                                 private val evaluate: () -> Unit) {
+    companion object {
+        const val TYPES = "network_auto_types"
+        const val TRUSTED = "network_auto_trusted"
+        private const val MANUAL = "network_manual_link"
+        private const val CHOICE = "network_manual_on"
+        @JvmStatic fun enabled(prefs: SharedPreferences) = prefs.getInt(TYPES, 0) != 0
+
+        @JvmStatic fun canReadWifi(context: Context): Boolean =
+            context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+                (Build.VERSION.SDK_INT < 29 || context.checkSelfPermission(
+                    Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED)
+
+        // A matching name alone is insufficient. Pair it with Android's saved
+        // network ID. No scans, coordinates, BSSIDs or network history.
+        private fun identity(info: WifiInfo?): String? {
+            if (info == null || info.networkId < 0) return null
+            val name = info.ssid?.removeSurrounding("\"") ?: return null
+            if (name.isBlank() || name == WifiManager.UNKNOWN_SSID) return null
+            return "${info.networkId}:$name"
+        }
+
+        @Suppress("DEPRECATION")
+        @JvmStatic fun currentWifi(context: Context): String? {
+            if (!canReadWifi(context)) return null
+            val manager = context.getSystemService(ConnectivityManager::class.java)
+            val network = manager.activeNetwork ?: return null
+            val caps = manager.getNetworkCapabilities(network) ?: return null
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) return null
+            val wifi = context.applicationContext.getSystemService(WifiManager::class.java) ?: return null
+            return runCatching { identity(wifi.connectionInfo) }.getOrNull()
+        }
+
+        @JvmStatic fun clearChoice(editor: SharedPreferences.Editor) = editor.remove(MANUAL).remove(CHOICE)
+    }
+
+    private val manager = context.getSystemService(ConnectivityManager::class.java)
+    private val boot by lazy {
+        runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
+    }
+    private val handler = Handler(Looper.getMainLooper())
+    private var callback: ConnectivityManager.NetworkCallback? = null
+    private var policy = NetworkPolicy()
+    private val settled = Runnable { evaluate() }
+
+    // FreeTunnel itself is always outside the TUN. Listen for changes to its
+    // default route, not every available link (cellular often stays up on Wi-Fi).
+    fun start() {
+        if (callback != null) return
+        val listener = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = changed()
+            override fun onLost(network: Network) = changed()
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = changed()
+            private fun changed() {
+                handler.removeCallbacks(settled)
+                handler.postDelayed(settled, 700)
+            }
+        }
+        manager.registerDefaultNetworkCallback(listener, handler)
+        callback = listener
+    }
+
+    fun stop() {
+        callback?.let { runCatching { manager.unregisterNetworkCallback(it) } }
+        callback = null
+        handler.removeCallbacks(settled)
+        policy = NetworkPolicy()
+    }
+
+    private fun current(): NetworkPolicy.Link? {
+        val network = manager.activeNetwork ?: return null
+        val caps = manager.getNetworkCapabilities(network) ?: return null
+        if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) ||
+            !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return null
+        val type = when {
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetworkPolicy.ETHERNET
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkPolicy.WIFI
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkPolicy.MOBILE
+            else -> 0
+        }
+        val trusted = prefs.getStringSet(TRUSTED, emptySet())
+        val key = if (type == NetworkPolicy.WIFI && !trusted.isNullOrEmpty()) currentWifi(context) else null
+        if (manager.activeNetwork != network) return null
+        return NetworkPolicy.Link("$boot:${network.networkHandle}:$type", type, key,
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL))
+    }
+
+    fun manual(on: Boolean) {
+        val link = current()
+        prefs.edit {
+            if (link == null) clearChoice(this)
+            else putString(MANUAL, link.id).putBoolean(CHOICE, on)
+        }
+        policy = NetworkPolicy()
+        // Consume this decision even if the user's attempt subsequently fails.
+        policy.decide(link, prefs.getInt(TYPES, 0), emptySet(), on, on, false, false)
+    }
+
+    fun action(running: Boolean, alwaysOn: Boolean, blocked: Boolean): NetworkPolicy.Action {
+        val link = current() ?: return NetworkPolicy.Action.KEEP
+        val saved = prefs.getString(MANUAL, null)
+        if (saved != null && saved != link.id) prefs.edit { clearChoice(this) }
+        val manual = if (saved == link.id) prefs.getBoolean(CHOICE, false) else null
+        return policy.decide(link, prefs.getInt(TYPES, 0), prefs.getStringSet(TRUSTED, emptySet()).orEmpty(),
+            manual, running, alwaysOn, blocked)
+    }
+}
+
+class NetworkBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val prefs = context.getSharedPreferences("freetunnel", Context.MODE_PRIVATE)
+        if (!NetworkAutomation.enabled(prefs)) return
+        prefs.edit { NetworkAutomation.clearChoice(this) }
+        if (VpnService.prepare(context) == null) runCatching { FreeTunnelVpnService.monitor(context) }
+    }
+}

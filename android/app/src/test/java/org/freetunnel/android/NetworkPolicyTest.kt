@@ -1,0 +1,64 @@
+package org.freetunnel.android
+
+import org.freetunnel.android.NetworkPolicy.Action.*
+import org.freetunnel.android.NetworkPolicy.Companion.ETHERNET
+import org.freetunnel.android.NetworkPolicy.Companion.MOBILE
+import org.freetunnel.android.NetworkPolicy.Companion.WIFI
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class NetworkPolicyTest {
+    private val policy = NetworkPolicy()
+    private val home = NetworkPolicy.Link("a", WIFI, "3:Home", false)
+    private val cafe = NetworkPolicy.Link("b", WIFI, "5:Cafe", false)
+    private val data = NetworkPolicy.Link("c", MOBILE, null, false)
+    private val cable = NetworkPolicy.Link("d", ETHERNET, null, false)
+    private fun decide(link: NetworkPolicy.Link?, running: Boolean = false, types: Int = WIFI or MOBILE,
+                       manual: Boolean? = null, alwaysOn: Boolean = false, blocked: Boolean = false) =
+        policy.decide(link, types, setOf("3:Home"), manual, running, alwaysOn, blocked)
+
+    @Test fun noRulesOrNoUsableDefaultLeaveTheTunnelAlone() {
+        assertEquals(KEEP, decide(data, types = 0))
+        assertEquals(KEEP, decide(home, running = true, types = 0))
+        assertEquals(KEEP, decide(null, running = true))
+        assertEquals(KEEP, decide(data.copy(transport = 0), running = true))
+    }
+
+    @Test fun switchesControlTheDefaultNetworkIndependently() {
+        assertEquals(CONNECT, decide(cafe))
+        assertEquals(KEEP, decide(data, running = true))
+        assertEquals(DISCONNECT, decide(cable, running = true))
+        assertEquals(CONNECT, decide(cable, types = ETHERNET))
+        assertEquals(DISCONNECT, decide(data, running = true, types = WIFI))
+    }
+
+    @Test fun onlyExactKnownWifiCanBeTrusted() {
+        assertEquals(DISCONNECT, decide(home, running = true))
+        assertEquals(CONNECT, decide(home.copy(wifi = null)))
+        assertEquals(KEEP, decide(home.copy(wifi = "6:Home"), running = true))
+        assertEquals(KEEP, decide(home.copy(wifi = "3:Other"), running = true))
+        assertEquals(DISCONNECT, decide(home, running = true))
+    }
+
+    @Test fun manualOverridesAndRepeatedCallbacksDoNotFightTheUser() {
+        assertEquals(KEEP, decide(data, manual = false))
+        assertEquals(KEEP, decide(data, manual = false))
+        assertEquals(CONNECT, decide(cafe))
+        assertEquals(KEEP, decide(cafe))
+        assertEquals(KEEP, decide(home, running = true, manual = true))
+        assertEquals(DISCONNECT, decide(cable, running = true))
+    }
+
+    @Test fun portalDefersAutomaticConnectionAndPreservesAnExistingTunnel() {
+        assertEquals(KEEP, decide(cafe.copy(portal = true)))
+        assertEquals(CONNECT, decide(cafe))
+        assertEquals(KEEP, decide(home.copy(portal = true), running = true))
+        assertEquals(DISCONNECT, decide(home, running = true))
+    }
+
+    @Test fun neverDropSystemOrKillSwitchProtection() {
+        assertEquals(KEEP, decide(home, running = true, alwaysOn = true))
+        assertEquals(KEEP, decide(home, running = true, blocked = true))
+        assertEquals(DISCONNECT, decide(home, running = true))
+    }
+}
