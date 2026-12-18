@@ -1,7 +1,7 @@
 package org.freetunnel.android
 
 /**
- * turns the changes of several geo lists into one rebuild of the VPN. It comes when the downloads are over,
+ * Groups geo list changes into one VPN rebuild. It runs when downloads finish,
  * or [LIMIT_MS] after the first change if one of them hangs; what arrives later makes another. Until then the VPN runs on
  * the rules it was started with. Main thread only.
  */

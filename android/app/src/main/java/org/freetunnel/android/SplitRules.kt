@@ -6,7 +6,7 @@ import java.net.InetAddress
 import java.util.Locale
 
 object SplitRules {
-    // compiled once. The geo lists bring tens of thousands of addresses, and each octet compiled its own.
+    // Compile once for the tens of thousands of addresses in the geo lists.
     private val IPV6 = Regex("[0-9a-fA-F:.]+")
     private val OCTET = Regex("0|[1-9][0-9]{0,2}")
     private val LABEL = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")

@@ -230,8 +230,8 @@
     <string name="network_wifi">"All Wi-Fi networks"</string>
     <string name="network_mobile">"Mobile data"</string>
     <string name="network_ethernet">"Ethernet"</string>
-    <string name="network_rule">"VPN connects only on selected networks and disconnects everywhere else."</string>
-    <string name="network_default">"VPN disconnects on selected networks and connects everywhere else."</string>
+    <string name="network_rule">"VPN runs only on selected networks."</string>
+    <string name="network_default">"VPN runs everywhere except on selected networks."</string>
     <string name="network_trusted">"Wi-Fi networks"</string>
     <string name="network_trusted_hint">"A typed name matches every network with that exact name."</string>
     <string name="network_name">"Wi-Fi network name"</string>

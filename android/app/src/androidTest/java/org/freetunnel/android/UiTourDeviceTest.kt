@@ -1055,6 +1055,8 @@ class UiTourDeviceTest {
         val row = toggle.parent as ViewGroup
         val body = row.parent as ViewGroup
         assertFalse("The highlight needs the padding on both sides", body.clipToPadding)
+        assertTrue("The whole rounded highlight must fit inside the column",
+            row.left >= 0 && row.right <= body.width && row.width > 0)
         val add = root().findViewWithTag<View>("network:add")
         val save = root().findViewWithTag<View>("network:save")
         val left = IntArray(2)

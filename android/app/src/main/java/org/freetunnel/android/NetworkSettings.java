@@ -32,7 +32,7 @@ final class NetworkSettings {
     private final int[] selections = new int[2];
     private final ToggleView[] toggles = new ToggleView[3];
     private final TextView[] modeText = new TextView[1];
-    private final LinearLayout rules;
+    private final LinearLayout body;
     private Set<String> trusted;
     private boolean enabled;
     private int mode;
@@ -60,9 +60,7 @@ final class NetworkSettings {
         excluded = new TreeSet<>(prefs.getStringSet(NetworkAutomation.TRUSTED, java.util.Collections.emptySet()));
         included = new TreeSet<>(prefs.getStringSet(NetworkAutomation.INCLUDED, java.util.Collections.emptySet()));
         trusted = mode == 0 ? excluded : included;
-        rules = ui.column();
-        rules.setClipChildren(false);
-        rules.setClipToPadding(false);
+        body = ui.column();
         summary = ui.label("", 12, ui.t().textDim);
         networks = ui.column();
         chips = new FlowLayout(host, ui.dp(6));
@@ -121,7 +119,6 @@ final class NetworkSettings {
         LinearLayout card = ui.column();
         card.addView(ui.cardHeader(text(R.string.network_title), "network:back", text(R.string.text_back),
                 v -> close.run()), ui.lp(-1, -2));
-        LinearLayout body = ui.column();
         int inset = ui.dp(18);
         body.setPadding(inset, ui.dp(4), inset, ui.dp(2));
         // focusRowLp extends the rounded highlight into the side padding.
@@ -129,17 +126,16 @@ final class NetworkSettings {
         ToggleView active = ui.toggle(enabled, false, "network:enabled");
         active.setListener((v, on) -> { enabled = on; refresh(); });
         body.addView(ui.toggleRow(text(R.string.network_types), "", active), ui.focusRowLp());
-        body.addView(rules, ui.lp(-1, -2));
         String[] options = {text(R.string.text_bypass_vpn_61), text(R.string.text_through_vpn_62)};
-        rules.addView(ui.dropdown(text(R.string.text_mode), options[mode], "network:mode", modeText,
+        body.addView(ui.dropdown(text(R.string.text_mode), options[mode], "network:mode", modeText,
                 v -> host.selectNetworkMode(options, mode, index -> selectMode(index, options))), ui.lp(-1, -2));
-        rules.addView(summary, ui.lp(-1, -2));
-        ui.gap(rules, 6);
-        transport(rules, R.string.network_wifi, NetworkPolicy.WIFI, "network:wifi");
-        transport(rules, R.string.network_mobile, NetworkPolicy.MOBILE, "network:mobile");
-        transport(rules, R.string.network_ethernet, NetworkPolicy.ETHERNET, "network:ethernet");
-        ui.section(networks, text(R.string.network_trusted));
-        ui.gap(networks, 6);
+        body.addView(summary, ui.lp(-1, -2));
+        transport(R.string.network_wifi, NetworkPolicy.WIFI, "network:wifi");
+        transport(R.string.network_mobile, NetworkPolicy.MOBILE, "network:mobile");
+        transport(R.string.network_ethernet, NetworkPolicy.ETHERNET, "network:ethernet");
+        ui.gap(networks, 8);
+        networks.addView(ui.sectionLabel(text(R.string.network_trusted)), ui.lp(-1, -2));
+        ui.gap(networks, 4);
         networks.addView(ui.label(text(R.string.network_trusted_hint), 12, ui.t().textDim), ui.lp(-1, -2));
         LinearLayout.LayoutParams list = ui.lp(-1, -2);
         list.topMargin = ui.dp(8);
@@ -179,7 +175,7 @@ final class NetworkSettings {
         return card;
     }
 
-    private void transport(LinearLayout body, int label, int flag, String key) {
+    private void transport(int label, int flag, String key) {
         ToggleView toggle = ui.toggle((selections[mode] & flag) != 0, false, key);
         toggles[Integer.numberOfTrailingZeros(flag)] = toggle;
         toggle.setContentDescription(text(label));
@@ -191,7 +187,9 @@ final class NetworkSettings {
             selections[mode] = on ? selections[mode] | flag : selections[mode] & ~flag;
             refresh();
         });
-        body.addView(ui.toggleRow(text(label), "", toggle), ui.focusRowLp());
+        LinearLayout row = ui.toggleRow(text(label), "", toggle);
+        row.setMinimumHeight(ui.dp(36));
+        body.addView(row, ui.focusRowLp());
     }
 
     private boolean addByName() {
@@ -217,7 +215,12 @@ final class NetworkSettings {
     }
 
     void refresh() {
-        rules.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        // The master switch stays visible. Keep all other rows in the same
+        // padded column so the remote focus outline fits within its bounds.
+        for (int i = 1; i < body.getChildCount(); ++i) {
+            View row = body.getChildAt(i);
+            if (row != networks) row.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        }
         summary.setText(mode == 0 ? R.string.network_default : R.string.network_rule);
         networks.setVisibility(enabled && !allWifi() ? View.VISIBLE : View.GONE);
         add.setVisibility(networks.getVisibility());
