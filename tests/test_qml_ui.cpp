@@ -1909,13 +1909,13 @@ bool pointAtUntil(QQuickWindow &window, QQuickItem *item, const std::function<bo
 
 void TestQmlUi::networkSettingsKeepSeparateDrafts()
 {
-    const auto previous = m_backend.networkRules;
+    const auto previous = m_backend.networkRules();
     QTranslator russian;
     QVERIFY(russian.load(QStringLiteral(":/i18n/freetunnel_ru.qm")));
     QCoreApplication::installTranslator(&russian);
     const auto reset = qScopeGuard([&] {
         QCoreApplication::removeTranslator(&russian);
-        m_backend.networkRules = previous;
+        m_backend.saveNetworks(previous);
         m_engine.retranslate();
     });
     QQmlComponent component(&m_engine, QUrl(QStringLiteral("qrc:/Main.qml")));
@@ -1961,7 +1961,7 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     QVERIFY(capture(QStringLiteral("desktop-through.png")));
     QVERIFY(click("networkSave"));
     QTRY_COMPARE(root->property("overlay").toString(), QString{});
-    const auto saved = m_backend.networkRules;
+    const auto saved = m_backend.networkRules();
     QVERIFY(saved.value("through").toBool());
     const auto excluded = saved.value("excluded").toMap();
     QCOMPARE(excluded.value("names").toStringList(), QStringList({"Studio", "Home"}));
@@ -1976,7 +1976,7 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     QVERIFY(click("network-active"));
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_COMPARE(root->property("overlay").toString(), QString{});
-    QCOMPARE(m_backend.networkRules, saved);
+    QCOMPARE(m_backend.networkRules(), saved);
 }
 
 void TestQmlUi::customGeoListUsesAModalDialog()

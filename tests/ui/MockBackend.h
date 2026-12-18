@@ -40,7 +40,7 @@ class MockBackend : public QObject {
     Q_PROPERTY(int activeIndex READ activeIndex NOTIFY configChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QString themeMode READ themeMode WRITE setThemeMode NOTIFY settingsChanged)
-    Q_PROPERTY(QVariantMap networkRules MEMBER networkRules NOTIFY settingsChanged)
+    Q_PROPERTY(QVariantMap networkRules READ networkRules NOTIFY settingsChanged)
     Q_PROPERTY(bool autoConnect READ autoConnect WRITE setAutoConnect NOTIFY settingsChanged)
     Q_PROPERTY(bool dnsThroughVpn READ dnsThroughVpn WRITE setDnsThroughVpn NOTIFY settingsChanged)
     Q_PROPERTY(bool stunThroughVpn READ stunThroughVpn WRITE setStunThroughVpn NOTIFY settingsChanged)
@@ -178,9 +178,9 @@ public:
     void setThemeMode(const QString &v);
     bool autoConnect() const { return m_autoConnect; }
     void setAutoConnect(bool v);
-    QVariantMap networkRules{{"active", false}, {"through", false}};
+    QVariantMap networkRules() const { return m_networkRules; }
     Q_INVOKABLE bool saveNetworks(const QVariantMap &draft) {
-        networkRules = draft;
+        m_networkRules = draft;
         emit settingsChanged();
         return true;
     }
@@ -483,6 +483,7 @@ private:
     int m_activeIndex = 0;
     QString m_language = QStringLiteral("en");
     QString m_themeMode = QStringLiteral("dark");
+    QVariantMap m_networkRules{{"active", false}, {"through", false}};
     bool m_autoConnect = false;
     bool m_dnsThroughVpn = false;
     bool m_stunThroughVpn = false;
