@@ -74,7 +74,7 @@ final class NetworkSettings {
         NetworkAutomation.clearChoice(prefs.edit()).putInt(NetworkAutomation.TYPES, types)
                 .putStringSet(NetworkAutomation.TRUSTED, new TreeSet<>(trusted)).apply();
         if ((types & NetworkPolicy.WIFI) != 0 && !trusted.isEmpty() && !NetworkAutomation.canReadWifi(host)) {
-            toast(text(precise() ? R.string.network_background : R.string.network_location));
+            toast.accept(text(precise() ? R.string.network_background : R.string.network_location));
         }
     }
 
@@ -148,14 +148,14 @@ final class NetworkSettings {
         String name = wifiName.getText().toString();
         String rule = NetworkPolicy.nameRule(name);
         if (rule == null) {
-            toast(text(R.string.network_invalid_name));
+            toast.accept(text(R.string.network_invalid_name));
             wifiName.requestFocus();
             return false;
         }
         // Typing the same name must not silently broaden an existing ID rule.
         for (String saved : trusted) {
             if (name.equals(NetworkPolicy.wifiName(saved))) {
-                toast(text(R.string.network_saved));
+                toast.accept(text(R.string.network_saved));
                 wifiName.setText("");
                 return true;
             }
