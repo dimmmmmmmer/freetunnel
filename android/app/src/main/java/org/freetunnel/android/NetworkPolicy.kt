@@ -15,7 +15,7 @@ internal class NetworkPolicy {
             link.portal -> return Action.KEEP
             link.transport == 0 -> return Action.KEEP
             selected and link.transport == 0 -> false
-            link.transport == WIFI -> link.wifi == null || link.wifi !in trusted
+            link.transport == WIFI -> !isTrusted(link.wifi, trusted)
             else -> true
         }
         // Never tear down a retained kill-switch TUN in response to a network callback.
@@ -34,5 +34,22 @@ internal class NetworkPolicy {
         const val WIFI = 1
         const val MOBILE = 2
         const val ETHERNET = 4
+
+        // Current Wi-Fi keeps Android's numeric ID. Only a name typed by
+        // the user can match other networks broadcasting the same SSID.
+        @JvmStatic fun wifiName(key: String) = key.substringAfter(':')
+
+        @JvmStatic fun nameRule(name: String): String? {
+            if (name.isBlank() || name == "<unknown ssid>" || name.any { it.isISOControl() } ||
+                name.toByteArray(Charsets.UTF_8).size > 32) return null
+            return "ssid:$name"
+        }
+
+        @JvmStatic fun isTrusted(current: String?, trusted: Set<String>): Boolean {
+            if (current == null) return false
+            if (current in trusted) return true
+            val rule = nameRule(wifiName(current)) ?: return false
+            return rule in trusted
+        }
     }
 }

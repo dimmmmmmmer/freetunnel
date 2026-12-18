@@ -32,12 +32,33 @@ class NetworkPolicyTest {
         assertEquals(DISCONNECT, decide(data, running = true, types = WIFI))
     }
 
-    @Test fun onlyExactKnownWifiCanBeTrusted() {
+    @Test fun addingCurrentWifiRequiresBothTheSavedIdAndName() {
         assertEquals(DISCONNECT, decide(home, running = true))
         assertEquals(CONNECT, decide(home.copy(wifi = null)))
         assertEquals(KEEP, decide(home.copy(wifi = "6:Home"), running = true))
         assertEquals(KEEP, decide(home.copy(wifi = "3:Other"), running = true))
         assertEquals(DISCONNECT, decide(home, running = true))
+    }
+
+    @Test fun aTypedNameOnlyMatchesTheExactSsidEvenOnAnotherNetworkId() {
+        val trusted = setOf("3:Home", requireNotNull(NetworkPolicy.nameRule("Studio: 5G")))
+        fun checkWifi(key: String?, running: Boolean) = policy.decide(
+            cafe.copy(wifi = key), WIFI, trusted, null, running, false, false)
+        assertEquals(DISCONNECT, checkWifi("5:Studio: 5G", true))
+        assertEquals(CONNECT, checkWifi("5:studio: 5G", false))
+        assertEquals(DISCONNECT, checkWifi("22:Studio: 5G", true))
+        assertEquals(CONNECT, checkWifi(null, false))
+        assertEquals(false, NetworkPolicy.isTrusted("22:Studio: 5G ", trusted))
+        assertEquals(false, NetworkPolicy.isTrusted("22:Home", trusted))
+        assertEquals("Studio: 5G", NetworkPolicy.wifiName("ssid:Studio: 5G"))
+    }
+
+    @Test fun rejectUnusableOrOverlongNamesWithoutTruncatingUtf8() {
+        for (invalid in listOf("", "   ", "<unknown ssid>", "abc\ndef", "я".repeat(17))) {
+            assertEquals(null, NetworkPolicy.nameRule(invalid))
+        }
+        val name = "я".repeat(16)
+        assertEquals("ssid:$name", NetworkPolicy.nameRule(name))
     }
 
     @Test fun manualOverridesAndRepeatedCallbacksDoNotFightTheUser() {

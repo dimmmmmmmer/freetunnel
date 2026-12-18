@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Auto-connect by network.** Choose Wi-Fi, mobile data or Ethernet in Settings and save trusted Wi-Fi exceptions. A manual change lasts until the network changes. All rules start off.
+- **Auto-connect by network.** Choose Wi-Fi, mobile data or Ethernet in Settings. Trust the current Wi-Fi network or enter a name to trust all networks with that exact name. A manual change lasts until the network changes. All rules start off.
 
 ## 1.3.4
 

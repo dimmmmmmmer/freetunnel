@@ -3886,6 +3886,39 @@ class TvDeviceTest {
         for (text in listOf("Launch at system startup", "Hotkeys", "Let the VPN config open ports")) assertFalse("$text is the desktop's alone", shows(a, text))
     }
 
+    @Test fun typedWifiNamesStayInTheDraftUntilSaved() {
+        val a = open()
+        val storage = a.getSharedPreferences("auto-connect-draft-test", Context.MODE_PRIVATE)
+        storage.edit().clear().putStringSet(NetworkAutomation.TRUSTED, setOf("3:Home")).commit()
+        try {
+            onMain {
+                val warnings = mutableListOf<String>()
+                val draft = NetworkSettings(a, Ui(a).apply { update(true) }, storage) { warnings.add(it) }
+                val card = draft.card({}, { draft.save(storage) })
+                card.findViewWithTag<View>("network:wifi").performClick()
+                val input = card.findViewWithTag<EditText>("network:name")
+                input.setText("Home")
+                input.onEditorAction(EditorInfo.IME_ACTION_DONE)
+                assertEquals(listOf(a.getString(R.string.network_saved)), warnings)
+                input.setText("Studio: 5G")
+                input.onEditorAction(EditorInfo.IME_ACTION_DONE)
+                assertEquals("", input.text.toString())
+                input.setText("я".repeat(17))
+                val save = card.findViewWithTag<View>("network:save")
+                save.performClick()
+                assertEquals(a.getString(R.string.network_invalid_name), warnings.last())
+                assertEquals(setOf("3:Home"), storage.getStringSet(NetworkAutomation.TRUSTED, emptySet()))
+                input.setText("Guest Wi-Fi")
+                save.performClick()
+                assertEquals(setOf("3:Home", "ssid:Studio: 5G", "ssid:Guest Wi-Fi"),
+                    storage.getStringSet(NetworkAutomation.TRUSTED, emptySet()))
+                assertEquals(NetworkPolicy.WIFI, storage.getInt(NetworkAutomation.TYPES, 0))
+            }
+        } finally {
+            storage.edit().clear().commit()
+        }
+    }
+
     @Test fun callAddressDiscoveryAndDnsCanBeEnabledIndependently() {
         val a = open()
         render(a, 3)

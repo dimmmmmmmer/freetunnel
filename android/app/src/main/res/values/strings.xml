@@ -233,10 +233,13 @@
     <string name="network_rule">"VPN turns off on other networks. Manual changes last until the network changes."</string>
     <string name="network_default">"Choose networks to connect automatically. Leave all switches off for manual control."</string>
     <string name="network_trusted">"Trusted Wi-Fi"</string>
-    <string name="network_trusted_hint">"VPN turns off on these Wi-Fi networks."</string>
+    <string name="network_trusted_hint">"Typing a name turns off VPN on every Wi-Fi network with that exact name."</string>
+    <string name="network_name">"Wi-Fi network name"</string>
+    <string name="network_add_by_name">"Add Wi-Fi network by name"</string>
+    <string name="network_invalid_name">"Enter a valid Wi-Fi name (up to 32 bytes)."</string>
     <string name="network_add">"Add current network"</string>
     <string name="network_no_wifi">"Connect to Wi-Fi and turn on location to read the network name."</string>
-    <string name="network_location">"Android needs precise location access to identify Wi-Fi networks. FreeTunnel reads the network name and ID on this device only."</string>
+    <string name="network_location">"Android requires precise location access to recognize trusted Wi-Fi. Without it, Wi-Fi exceptions stay inactive."</string>
     <string name="network_background">"In Permissions → Location, choose “Allow all the time” to recognize trusted Wi-Fi while the app is closed."</string>
     <string name="network_allow">"Grant access"</string>
     <string name="network_settings">"Open settings"</string>

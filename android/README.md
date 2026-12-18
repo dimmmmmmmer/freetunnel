@@ -135,11 +135,12 @@ Android-only list.
   disconnected and resumes monitoring after a reboot. A manual choice lasts until the default
   network changes. When Android reports a sign-in page, a new automatic connection waits
   for sign-in and an existing VPN stays up. System Always-on takes priority.
-  Add the current Wi-Fi to *Trusted Wi-Fi* to disconnect there. Only this optional step needs
-  precise location access, including in the background, for Android to identify the network.
-  FreeTunnel stores the name and Android network ID on this device. An unrecognised network
-  stays outside the trusted list. Anyone who can impersonate a saved network could trigger
-  its exception, so only add networks you trust.
+  In *Trusted Wi-Fi*, adding the current network records both its name and Android network ID.
+  To add a network before joining it, enter its name and press **+**, Enter or **Save**.
+  A typed name matches every network with that exact name, including case and spaces.
+  Avoid common names that other networks might share. The list stays on the device.
+  Entering names needs no permission. Recognizing trusted Wi-Fi requires precise location
+  access, including in the background. If Android hides the name, no exception applies.
 - **Security**: *Kill switch*, with its subtitle, and the amber banner while storage fails. Nothing of
   Android's own is added to it: Always-on VPN is explained in
   [Always-on VPN](#always-on-vpn-and-block-connections-without-vpn) below, not in the app.

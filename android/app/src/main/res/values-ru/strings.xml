@@ -233,10 +233,13 @@
     <string name="network_rule">"В остальных сетях VPN отключится. Ручной выбор действует до смены сети."</string>
     <string name="network_default">"Выберите сети для автоподключения. Если все переключатели выключены, правила не действуют."</string>
     <string name="network_trusted">"Доверенные сети Wi-Fi"</string>
-    <string name="network_trusted_hint">"В этих сетях VPN отключится."</string>
+    <string name="network_trusted_hint">"Если ввести имя вручную, VPN отключится во всех сетях с таким же именем."</string>
+    <string name="network_name">"Имя сети Wi-Fi"</string>
+    <string name="network_add_by_name">"Добавить сеть Wi-Fi по имени"</string>
+    <string name="network_invalid_name">"Введите корректное имя сети Wi-Fi длиной до 32 байт."</string>
     <string name="network_add">"Добавить текущую сеть"</string>
     <string name="network_no_wifi">"Подключитесь к Wi-Fi и включите геолокацию, чтобы узнать имя сети."</string>
-    <string name="network_location">"Для распознавания Wi-Fi Android нужен доступ к точной геопозиции. FreeTunnel использует только имя и номер сети на этом устройстве."</string>
+    <string name="network_location">"Без доступа к точной геопозиции Android скрывает имя сети и исключения Wi-Fi не действуют."</string>
     <string name="network_background">"В разделе «Разрешения» → «Местоположение» выберите «Разрешить в любом режиме», чтобы распознавать Wi-Fi при закрытом приложении."</string>
     <string name="network_allow">"Дать доступ"</string>
     <string name="network_settings">"Открыть настройки"</string>

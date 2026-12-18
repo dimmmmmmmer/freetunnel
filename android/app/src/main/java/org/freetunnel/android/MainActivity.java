@@ -3972,7 +3972,7 @@ public final class MainActivity extends Activity {
     // and settings:core.
     private void showNetworkSettings() {
         if (networkSettings != null) return;
-        networkSettings = new NetworkSettings(this, ui, prefs);
+        networkSettings = new NetworkSettings(this, ui, prefs, this::toast);
         LinearLayout card = networkSettings.card(() -> closeOverlay(overlay("networks")), this::saveNetworkRules);
         Overlay shown = showOverlay("networks", OverlayLayer.Kind.CARD, card, null, () -> networkSettings = null);
         shown.width(dp(372));

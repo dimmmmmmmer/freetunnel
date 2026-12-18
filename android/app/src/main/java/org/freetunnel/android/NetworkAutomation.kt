@@ -35,8 +35,8 @@ internal class NetworkAutomation(private val context: Context, private val prefs
                 (Build.VERSION.SDK_INT < 29 || context.checkSelfPermission(
                     Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED)
 
-        // A matching name alone is insufficient. Pair it with Android's saved
-        // network ID. No scans, coordinates, BSSIDs or network history.
+        // Keep the ID for exceptions added from the current connection.
+        // NetworkPolicy also supports explicit name-only exceptions.
         private fun identity(info: WifiInfo?): String? {
             if (info == null || info.networkId < 0) return null
             val name = info.ssid?.removeSurrounding("\"") ?: return null

@@ -349,6 +349,9 @@ network_rule
 network_default
 network_trusted
 network_trusted_hint
+network_name
+network_add_by_name
+network_invalid_name
 network_add
 network_no_wifi
 network_location
