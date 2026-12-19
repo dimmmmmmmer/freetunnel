@@ -137,17 +137,10 @@ Item {
             }
             snap = snapshot()
         }
-        Item {
-            id: chdr; anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
-            height: 48
-            Text { id: cBack; anchors.left: parent.left; anchors.leftMargin: 14; anchors.verticalCenter: parent.verticalCenter
-                   text: "←"; color: cBackMa.containsMouse ? theme.text : theme.textDim; font.pixelSize: 20
-                   // As far around the arrow as the app picker's: 3 px to its left
-                   // it no longer responded.
-                   MouseArea { id: cBackMa; objectName: "editorBack"; anchors.fill: parent; anchors.margins: -6
-                               hoverEnabled: true; onClicked: cform.tryClose() } }
-            Text { anchors.left: cBack.right; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
-                   text: cform.editing ? qsTr("Edit config") : qsTr("New config"); color: theme.text; font.pixelSize: 15; font.weight: Font.Medium }
+        DialogHeader {
+            id: chdr; theme: createRoot.theme; backName: "editorBack"
+            title: cform.editing ? qsTr("Edit config") : qsTr("New config")
+            onBack: cform.tryClose()
         }
         Flickable {
             id: formFlick

@@ -7,12 +7,28 @@ internal class NetworkPolicy {
     data class Link(val id: String, val transport: Int, val wifi: String?, val portal: Boolean)
     private var applied: Pair<String, Boolean>? = null
 
-    enum class Reason { NONE, MANUAL, BYPASS, NOT_SELECTED, PORTAL, WAITING, WIFI_UNKNOWN }
+    enum class Reason { NONE, MANUAL, BYPASS, NOT_SELECTED, PORTAL, WAITING, WIFI_UNKNOWN, DELAY }
     var reason = Reason.NONE
         private set
     var deadline = 0L
         private set
-    private var pending: Pair<Link, Int>? = null
+    private data class Pending(val link: Link, val seconds: Int, val connect: Boolean)
+    private var pending: Pending? = null
+
+    private fun initialReason(link: Link?, selected: Int, alwaysOn: Boolean, manual: Boolean?) = when {
+        selected == 0 || alwaysOn -> Reason.NONE
+        link == null || link.transport == 0 -> Reason.WAITING
+        manual == false -> Reason.MANUAL
+        manual == true -> Reason.NONE
+        link.portal -> Reason.PORTAL
+        else -> Reason.NONE
+    }
+
+    private fun offReason(link: Link, trusted: Set<String>, through: Boolean) = when {
+        link.transport == WIFI && trusted.isNotEmpty() && link.wifi == null -> Reason.WIFI_UNKNOWN
+        through -> Reason.NOT_SELECTED
+        else -> Reason.BYPASS
+    }
 
     fun decide(link: Link?, selected: Int, trusted: Set<String>, manual: Boolean?,
                running: Boolean, alwaysOn: Boolean, blocked: Boolean, through: Boolean = false,
@@ -21,34 +37,23 @@ internal class NetworkPolicy {
         val due = deadline
         pending = null
         deadline = 0
-        reason = when {
-            selected == 0 || alwaysOn -> Reason.NONE
-            link == null || link.transport == 0 -> Reason.WAITING
-            manual == false -> Reason.MANUAL
-            manual == true -> Reason.NONE
-            link.portal -> Reason.PORTAL
-            else -> Reason.NONE
-        }
-        if (link == null || selected == 0 || alwaysOn || link.transport == 0 ||
-            (manual == null && link.portal)) return Action.KEEP
+        reason = initialReason(link, selected, alwaysOn, manual)
+        if (link == null || selected == 0 || alwaysOn || reason == Reason.WAITING ||
+            reason == Reason.PORTAL) return Action.KEEP
         val wifi = link.transport == WIFI
         val desired = manual ?: if (wifi && isTrusted(link.wifi, trusted)) through
                                 else selected and link.transport != 0
         // Never tear down a retained kill-switch TUN in response to a network callback.
         if (blocked && !desired) return Action.KEEP
-        if (!desired && manual == null) {
-            reason = when {
-                wifi && trusted.isNotEmpty() && link.wifi == null -> Reason.WIFI_UNKNOWN
-                through -> Reason.NOT_SELECTED
-                else -> Reason.BYPASS
-            }
-        }
+        if (!desired && manual == null) reason = offReason(link, trusted, through)
         val next = link.id to desired
         if (applied == next) return Action.KEEP
-        if (!desired && manual == null && running && wifi && delaySeconds > 0) {
-            val key = link to delaySeconds
+        // The selected mode delays only its own action on a matching Wi-Fi.
+        if (manual == null && wifi && desired == through && running != desired && !blocked && delaySeconds > 0) {
+            val key = Pending(link, delaySeconds, desired)
             val until = if (key == previous) due else now + delaySeconds * 1000L
             if (now < until) {
+                if (desired) reason = Reason.DELAY
                 pending = key
                 deadline = until
                 return Action.KEEP
@@ -117,5 +122,14 @@ internal class NetworkPolicy {
                 it.startsWith("pattern:") && matches(wifiName(it), name)
             }
         }
+    }
+}
+
+// A Wi-Fi fingerprint identifies a saved Android network, even when its live
+// handle changes. Never extend a pause to a new handle by guessing its SSID.
+internal data class ManualNetwork(val handle: String, val fingerprint: String?) {
+    fun matches(current: ManualNetwork): Boolean {
+        if (fingerprint != null && current.fingerprint != null) return fingerprint == current.fingerprint
+        return handle == current.handle
     }
 }

@@ -405,24 +405,24 @@ setting is under the kill switch in Settings.
 
 | Section | What is there |
 | --- | --- |
-| **General** | Language (English, Русский), Theme (System, Light, Dark), Launch at system startup, Connect on startup, [Auto-connect](#auto-connect-by-network); on Windows, Minimize to tray |
+| **General** | Language (English, Русский), Theme (System, Light, Dark), Launch at system startup, Connect on startup, [VPN by network](#vpn-by-network); on Windows, Minimize to tray |
 | **Security** | [DNS and call settings](#dns-and-call-settings), [Kill switch](#kill-switch), on Windows, [Let the VPN config open ports](#windows-ports-a-config-opens) |
 | **Excluded routes** | Subnets that stay outside the tunnel for every config ([details](#excluded-routes)) |
 | **Hotkeys** | Enable, then Toggle VPN, Connect and Disconnect ([details](#global-hotkeys)) |
 | **Logging** | Enable logging (app events and forwarded core messages appear together); Verbose logs (full VPN core detail, for debugging) |
 | **Maintenance** | Check for updates ([details](#updates)), and the version you run |
 
-### Auto-connect by network
+### VPN by network
 
-Open **Settings → Auto-connect**, enable it and choose a mode. **Bypass VPN** disconnects on selected networks and connects on the rest. **Through VPN** connects only on selected networks. Each mode remembers its own selection. With an empty list, Bypass VPN connects everywhere and Through VPN disconnects everywhere.
+Open **Settings → VPN by network**, turn on **Manage VPN automatically** and choose a mode. **Bypass VPN** disconnects on selected networks and connects on the rest. **Through VPN** connects only on selected networks. Each mode remembers its own selection. With an empty list, Bypass VPN connects everywhere and Through VPN disconnects everywhere.
 
-Choose all Wi-Fi, Ethernet or mobile data, or add individual Wi-Fi names. Selecting all Wi-Fi keeps individual names for later. Names match the whole SSID, including case and spaces. When you type a new name, `*` matches any number of characters and `?` matches one. For example, `Office-*` covers both `Office-East` and `Office-West`. Names already saved and names added with **Add current network** stay literal. Different access points can share a name. Use specific patterns to avoid bypassing VPN on unrelated networks.
+Choose all Wi-Fi, Ethernet or mobile data, or type individual Wi-Fi names and press Enter. **Save** also adds the last name you typed. Selecting all Wi-Fi keeps individual names for later. Names match the whole SSID, including case and spaces. When you type a new name, `*` matches any number of characters and `?` matches one. For example, `Name-*` covers both `Name-East` and `Name-West`. Names already saved and names added with **Add current network** stay literal. Different access points can share a name. Use specific patterns to avoid bypassing VPN on unrelated networks.
 
-**Disconnect on Wi-Fi** sets how long to keep a running VPN when a Wi-Fi rule calls for disconnection. Choose immediately, 5, 10 (default) or 30 seconds, or 1 or 5 minutes. FreeTunnel checks the network again before disconnecting. Connections and manual actions have no added delay. Home explains when a network rule or a manual pause keeps VPN off.
+Each mode has its own Wi-Fi timer. **VPN disconnection delay** in Bypass VPN keeps the tunnel up for 10 seconds by default. **VPN connection delay** in Through VPN defaults to **Immediately**. If you choose a delay, traffic can go outside the tunnel until VPN connects. Options are immediate, 5, 10 or 30 seconds, or 1 or 5 minutes. FreeTunnel checks the network again when the timer expires. Manual actions, Ethernet and mobile data skip the timer.
 
 On macOS and Windows you may need location access, and Linux reads names through NetworkManager. If a name is unavailable, the network follows the rule for unlisted Wi-Fi.
 
-Save applies the rules to the selected configuration. The app must be running, including in the tray. Rules take priority over Connect on startup. A manual change lasts until the physical network changes. Turning off auto-connect leaves the current connection as it is.
+Save applies the rules to the selected configuration. The app must be running, including in the tray. Rules take priority over Connect on startup. A manual change lasts until the physical network changes. Turning off automatic management leaves the current connection as it is.
 
 ### DNS and call settings
 

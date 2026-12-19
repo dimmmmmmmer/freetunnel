@@ -29,7 +29,7 @@ struct NetworkSettingsView: View {
     }
 
     private func submit() {
-        if add(input) { input = "" }
+        if !input.isEmpty && add(input) { input = "" }
     }
 
     private func addCurrent() {
@@ -65,7 +65,7 @@ struct NetworkSettingsView: View {
 
     private var wifiSection: some View {
         AppSection("Wi-Fi networks") {
-            Text("iOS uses exact Wi-Fi names. The disconnect delay cannot be set.")
+            Text("Use exact Wi-Fi names on iOS.")
                 .font(AppStyle.caption).foregroundStyle(AppStyle.faint)
             if !draft.selected.names.isEmpty {
                 ChipFlow {
@@ -74,21 +74,16 @@ struct NetworkSettingsView: View {
                     }
                 }
             }
-            HStack(spacing: 8) {
-                TextField("Wi-Fi network name", text: $input)
-                    .textFieldStyle(AppFieldStyle()).autocorrectionDisabled()
-                    .textInputAutocapitalization(.never).submitLabel(.done).onSubmit(submit)
-                    .accessibilityIdentifier("network-name")
-                Button(action: submit) { Image(systemName: "plus") }
-                    .accessibilityLabel("Add Wi-Fi by name")
-                    .accessibilityIdentifier("network-plus")
-            }
+            TextField("Wi-Fi network name", text: $input)
+                .textFieldStyle(AppFieldStyle()).autocorrectionDisabled()
+                .textInputAutocapitalization(.never).submitLabel(.done).onSubmit(submit)
+                .accessibilityIdentifier("network-name")
         }
     }
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Toggle("Enable auto-connect", isOn: $draft.enabled)
+            Toggle("Manage VPN automatically", isOn: $draft.enabled)
                 .accessibilityIdentifier("network-enabled")
             if draft.enabled {
                 AppPicker(
@@ -103,10 +98,6 @@ struct NetworkSettingsView: View {
                         }),
                     options: [.init(false, "Bypass VPN"), .init(true, "Through VPN")],
                     previewID: "network-mode")
-                Text(LocalizedStringKey(draft.through
-                    ? "VPN connects only on selected networks and disconnects everywhere else."
-                    : "VPN disconnects on selected networks and connects everywhere else."))
-                    .font(AppStyle.caption).foregroundStyle(AppStyle.faint)
                 Toggle("All Wi-Fi networks", isOn: Binding(
                     get: { draft.selected.wifi },
                     set: { all in
@@ -126,11 +117,9 @@ struct NetworkSettingsView: View {
     }
 
     var body: some View {
-        AppDialog(title: "Auto-connect", close: close) {
-            ViewThatFits(in: .vertical) {
-                form.fixedSize(horizontal: false, vertical: true)
-                ScrollView { form }
-            }
+        AppDialog(title: "VPN by network", close: close) {
+            // Keep the text field in one view when the keyboard reduces the available height.
+            ContentSizedScrollView { form }
             HStack(spacing: 10) {
                 if draft.enabled && !draft.selected.wifi {
                     Button("Add current network", action: addCurrent)

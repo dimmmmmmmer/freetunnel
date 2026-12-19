@@ -132,6 +132,52 @@ class NetworkPolicyTest {
         assertEquals(DISCONNECT, sample(45000, delay = 0))
     }
 
+    @Test fun throughDelaysOnlyMatchingWifiConnections() {
+        fun sample(time: Long, link: NetworkPolicy.Link? = home, on: Boolean = false, manual: Boolean? = null,
+                   delay: Int = 5, alwaysOn: Boolean = false) =
+            policy.decide(link, NetworkPolicy.mask(true, MOBILE), setOf("ssid:Home"), manual,
+                on, alwaysOn, false, through = true, delaySeconds = delay, now = time)
+        assertEquals(KEEP, sample(100))
+        assertEquals(NetworkPolicy.Reason.DELAY, policy.reason)
+        assertEquals(KEEP, sample(5099))
+        assertEquals(5100L, policy.deadline)
+        assertEquals(CONNECT, sample(5100))
+        assertEquals(NetworkPolicy.Reason.NONE, policy.reason)
+        assertEquals(DISCONNECT, sample(5300, cafe, true))
+        assertEquals(KEEP, sample(5400))
+        assertEquals(CONNECT, sample(5500, data))
+        assertEquals(0L, policy.deadline)
+        assertEquals(KEEP, sample(5600))
+        assertEquals(KEEP, sample(5700, null))
+        assertEquals(0L, policy.deadline)
+        assertEquals(KEEP, sample(5800))
+        assertEquals(KEEP, sample(5900, alwaysOn = true))
+        assertEquals(0L, policy.deadline)
+        assertEquals(KEEP, sample(6000))
+        assertEquals(KEEP, sample(6100, manual = false))
+        assertEquals(0L, policy.deadline)
+        assertEquals(CONNECT, sample(6200, manual = true))
+        assertEquals(CONNECT, sample(6300, home.copy(id = "fresh"), delay = 0))
+    }
+
+    @Test fun changingModeCancelsAnOppositePendingDecision() {
+        assertEquals(KEEP, policy.decide(home, NetworkPolicy.mask(false, WIFI), emptySet(),
+            null, true, false, false, delaySeconds = 10, now = 100))
+        assertEquals(KEEP, policy.decide(home, NetworkPolicy.mask(true, WIFI), emptySet(),
+            null, false, false, false, through = true, delaySeconds = 10, now = 200))
+        assertEquals(10200L, policy.deadline)
+    }
+
+    @Test fun manualChoiceRecognizesOnlyTheSameWifiAfterReconnectOrReboot() {
+        val known = ManualNetwork("boot1:1", "saved-home")
+        assertEquals(true, known.matches(ManualNetwork("boot1:2", "saved-home")))
+        assertEquals(true, known.matches(ManualNetwork("boot2:7", "saved-home")))
+        assertEquals(true, known.matches(ManualNetwork("boot1:1", null)))
+        assertEquals(false, known.matches(ManualNetwork("boot1:1", "saved-cafe")))
+        assertEquals(false, known.matches(ManualNetwork("boot2:1", null)))
+        assertEquals(false, ManualNetwork("boot1:1", null).matches(ManualNetwork("boot1:2", null)))
+    }
+
     @Test fun explainOnlyCurrentDecisions() {
         decide(null)
         assertEquals(NetworkPolicy.Reason.WAITING, policy.reason)

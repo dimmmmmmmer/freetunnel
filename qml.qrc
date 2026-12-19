@@ -16,6 +16,7 @@
     <file alias="pages/LogsPage.qml">qml/pages/LogsPage.qml</file>
     <file alias="components/Icon.qml">qml/components/Icon.qml</file>
     <file alias="components/GeoListsBlock.qml">qml/components/GeoListsBlock.qml</file>
+    <file alias="components/DialogHeader.qml">qml/components/DialogHeader.qml</file>
     <file alias="components/DialogButton.qml">qml/components/DialogButton.qml</file>
     <file alias="components/Dropdown.qml">qml/components/Dropdown.qml</file>
     <file alias="components/QrCodeDialog.qml">qml/components/QrCodeDialog.qml</file>

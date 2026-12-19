@@ -185,6 +185,7 @@ Item {
                     case "manual": return qsTr("Paused until the network changes")
                     case "unselected": return qsTr("This network is not selected for VPN")
                     case "bypass": return qsTr("This network bypasses VPN")
+                    case "delay": return qsTr("Waiting to connect to VPN")
                     case "waiting": return qsTr("Waiting for a network")
                     case "unknown": return qsTr("Wi-Fi name unavailable")
                     default: return ""

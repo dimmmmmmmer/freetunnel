@@ -1069,6 +1069,23 @@ class UiTourDeviceTest {
             kotlin.math.abs(left[1] + add.height / 2 - right[1] - save.height / 2) <= 1)
     }
 
+    private fun checkNetworkDelay(title: Int, seconds: Int) = onMain {
+        val words = descendants(root()).filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }
+        val value = if (seconds == 0) act().getString(R.string.network_now)
+                    else act().getString(R.string.network_seconds, seconds)
+        assertTrue("Delay label must match the selected mode", act().getString(title) in words)
+        assertTrue("Each mode keeps its own delay", value in words)
+    }
+
+    private fun submitWifiName() {
+        onMain {
+            val name = root().findViewWithTag<EditText>("network:name")
+            name.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE)
+            check(name.length() == 0)
+        }
+        settle(200)
+    }
+
     private fun tourSettings() {
         screen("settings-top") { goTo(3); shot("settings-top", "Settings from the top: General, Security") }
         screen("settings-networks") {
@@ -1098,8 +1115,9 @@ class UiTourDeviceTest {
                 awaitOverlay("select")
                 shot("settings-networks-delay", "Choose the delay before leaving VPN on Wi-Fi")
                 activate("select:3")
+                checkNetworkDelay(R.string.network_delay, 30)
                 typeInto("network:name", "Studio-*")
-                activate("network:plus")
+                submitWifiName()
                 shot("settings-networks-trusted", "A saved network and a name added manually")
                 checkNetworkControls()
                 check(onMain { root().findViewWithTag<View?>("network:remove:1") != null })
@@ -1107,12 +1125,18 @@ class UiTourDeviceTest {
                 awaitOverlay("select")
                 activate("select:1")
                 check(onMain { root().findViewWithTag<View?>("network:remove:0") == null })
+                checkNetworkDelay(R.string.network_connect_delay, 0)
+                activate("network:delay")
+                awaitOverlay("select")
+                activate("select:1")
+                checkNetworkDelay(R.string.network_connect_delay, 5)
                 typeInto("network:name", "Cafe-?")
-                activate("network:plus")
+                submitWifiName()
                 shot("settings-networks-through", "Only connect on the selected Wi-Fi name")
                 activate("network:mode")
                 awaitOverlay("select")
                 activate("select:0")
+                checkNetworkDelay(R.string.network_delay, 30)
                 check(onMain { root().findViewWithTag<View?>("network:remove:1") != null })
                 activate("network:remove:0")
                 activate("network:back")

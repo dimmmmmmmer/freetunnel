@@ -36,9 +36,9 @@ final class NetworkSettings {
     private Set<String> trusted;
     private boolean enabled;
     private int mode;
-    private int delay;
+    private final int[] delaysByMode = new int[2];
+    private int delayPosition;
     private final LinearLayout networks;
-    private final TextView summary;
     private final Button add;
     private final TextView info;
     private final FlowLayout chips;
@@ -54,7 +54,8 @@ final class NetworkSettings {
         this.toast = toast;
         int previous = prefs.getInt(NetworkAutomation.TYPES, 0);
         enabled = previous != 0;
-        delay = NetworkAutomation.delay(prefs);
+        delaysByMode[0] = NetworkAutomation.delay(prefs, false);
+        delaysByMode[1] = NetworkAutomation.delay(prefs, true);
         mode = prefs.getBoolean(NetworkAutomation.THROUGH, false) ? 1 : 0;
         selections[0] = prefs.getInt(NetworkAutomation.EXCLUDE_TYPES,
                 enabled ? NetworkPolicy.ALL & ~previous : 0);
@@ -63,14 +64,13 @@ final class NetworkSettings {
         included = new TreeSet<>(prefs.getStringSet(NetworkAutomation.INCLUDED, java.util.Collections.emptySet()));
         trusted = mode == 0 ? excluded : included;
         body = ui.column();
-        summary = ui.label("", 12, ui.t().textDim);
         networks = ui.column();
         chips = new FlowLayout(host, ui.dp(6));
         wifiName = ui.pageInput(text(R.string.network_name), "network:name", true);
         wifiName.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         wifiName.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         wifiName.setOnEditorActionListener((field, action, event) -> {
-            if (event == null || event.getAction() == KeyEvent.ACTION_DOWN) addByName();
+            if (field.length() > 0 && (event == null || event.getAction() == KeyEvent.ACTION_DOWN)) addByName();
             return true;
         });
         info = ui.label("", 12, ui.t().textDim);
@@ -88,6 +88,8 @@ final class NetworkSettings {
         if (wifiName.length() > 0 && !addByName()) return;
         mode = index;
         modeText[0].setText(options[index]);
+        body.removeViewAt(delayPosition);
+        addDelaySelector();
         trusted = mode == 0 ? excluded : included;
         explaining = false;
         for (int i = 0; i < toggles.length; ++i) {
@@ -97,7 +99,8 @@ final class NetworkSettings {
     }
 
     boolean changed(SharedPreferences prefs) {
-        return delay != NetworkAutomation.delay(prefs) || rulesChanged(prefs);
+        return delaysByMode[0] != NetworkAutomation.delay(prefs, false) ||
+                delaysByMode[1] != NetworkAutomation.delay(prefs, true) || rulesChanged(prefs);
     }
 
     private boolean rulesChanged(SharedPreferences prefs) {
@@ -112,7 +115,9 @@ final class NetworkSettings {
     void save(SharedPreferences prefs) {
         SharedPreferences.Editor editor = prefs.edit();
         if (rulesChanged(prefs)) NetworkAutomation.clearChoice(editor);
-        editor.putInt(NetworkAutomation.DELAY, delay).putInt(NetworkAutomation.TYPES, types())
+        editor.putInt(NetworkAutomation.DELAY, delaysByMode[0])
+                .putInt(NetworkAutomation.CONNECT_DELAY, delaysByMode[1])
+                .putInt(NetworkAutomation.TYPES, types())
                 .putBoolean(NetworkAutomation.THROUGH, mode == 1)
                 .putInt(NetworkAutomation.EXCLUDE_TYPES, selections[0])
                 .putInt(NetworkAutomation.INCLUDE_TYPES, selections[1])
@@ -137,10 +142,10 @@ final class NetworkSettings {
         String[] options = {text(R.string.text_bypass_vpn_61), text(R.string.text_through_vpn_62)};
         body.addView(ui.dropdown(text(R.string.text_mode), options[mode], "network:mode", modeText,
                 v -> host.selectNetworkOption("network:mode", options, mode, index -> selectMode(index, options))), ui.lp(-1, -2));
-        body.addView(summary, ui.lp(-1, -2));
         transport(R.string.network_wifi, NetworkPolicy.WIFI, "network:wifi");
         transport(R.string.network_mobile, NetworkPolicy.MOBILE, "network:mobile");
         transport(R.string.network_ethernet, NetworkPolicy.ETHERNET, "network:ethernet");
+        delayPosition = body.getChildCount();
         addDelaySelector();
         ui.gap(networks, 8);
         networks.addView(ui.sectionLabel(text(R.string.network_trusted)), ui.lp(-1, -2));
@@ -154,13 +159,7 @@ final class NetworkSettings {
         list.topMargin = ui.dp(6);
         networks.addView(chips, list);
         ui.gap(networks, 6);
-        LinearLayout entry = ui.row();
-        entry.addView(wifiName, new LinearLayout.LayoutParams(0, ui.dp(36), 1));
-        ui.gapH(entry, 8);
-        TextView plus = ui.plusChip(text(R.string.network_add_by_name), "network:plus");
-        plus.setOnClickListener(v -> addByName());
-        entry.addView(plus, ui.lp(36, 32));
-        networks.addView(entry, ui.lp(-1, -2));
+        networks.addView(wifiName, ui.lp(-1, 36));
         body.addView(networks, ui.lp(-1, -2));
         CappedScrollView scroll = new CappedScrollView(host);
         scroll.addView(body);
@@ -196,11 +195,14 @@ final class NetworkSettings {
                     : host.getString(R.string.network_minutes, value / 60);
         }
         TextView[] label = new TextView[1];
-        body.addView(ui.dropdown(text(R.string.network_delay), options[delays.indexOf(delay)], "network:delay",
-                label, v -> host.selectNetworkOption("network:delay", options, delays.indexOf(delay), index -> {
-                    delay = delays.get(index);
+        int title = mode == 1 ? R.string.network_connect_delay : R.string.network_delay;
+        int selectedMode = mode;
+        String value = options[delays.indexOf(delaysByMode[selectedMode])];
+        body.addView(ui.dropdown(text(title), value, "network:delay", label, v ->
+                host.selectNetworkOption("network:delay", options, delays.indexOf(delaysByMode[selectedMode]), index -> {
+                    delaysByMode[selectedMode] = delays.get(index);
                     label[0].setText(options[index]);
-                })), ui.lp(-1, -2));
+                })), delayPosition, ui.lp(-1, -2));
     }
 
     private void transport(int label, int flag, String key) {
@@ -249,7 +251,6 @@ final class NetworkSettings {
             View row = body.getChildAt(i);
             if (row != networks) row.setVisibility(enabled ? View.VISIBLE : View.GONE);
         }
-        summary.setText(mode == 0 ? R.string.network_default : R.string.network_rule);
         networks.setVisibility(enabled && !allWifi() ? View.VISIBLE : View.GONE);
         add.setVisibility(networks.getVisibility());
         if (networks.getVisibility() == View.GONE) return;
@@ -275,6 +276,21 @@ final class NetworkSettings {
         info.setVisibility(View.GONE);
         add.setEnabled(true);
         add.setText(R.string.network_add);
+        updateAccess();
+    }
+
+    private boolean locationOff() {
+        return NetworkAutomation.canReadWifi(host) && !NetworkAutomation.locationEnabled(host);
+    }
+
+    private void updateAccess() {
+        if (locationOff()) {
+            offeredWifi = null;
+            info.setVisibility(View.VISIBLE);
+            info.setText(R.string.network_location_off);
+            add.setText(R.string.network_location_settings);
+            return;
+        }
         offeredWifi = NetworkAutomation.currentWifi(host);
         if (NetworkAutomation.canReadWifi(host)) {
             String id = offeredWifi;
@@ -307,7 +323,11 @@ final class NetworkSettings {
     }
 
     private void addCurrent() {
-        if (NetworkAutomation.canReadWifi(host)) {
+        if (locationOff()) {
+            Intent intent = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+            if (intent.resolveActivity(host.getPackageManager()) != null) host.startActivity(intent);
+            else toast.accept(text(R.string.network_location_off));
+        } else if (NetworkAutomation.canReadWifi(host)) {
             String id = NetworkAutomation.currentWifi(host);
             // If Wi-Fi changed beneath the button, show the new name for confirmation.
             if (id != null && id.equals(offeredWifi)) trusted.add(id);

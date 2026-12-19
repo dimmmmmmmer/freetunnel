@@ -54,11 +54,11 @@ inline bool matchesWifiPattern(const QString &pattern, const QString &name)
     return matched[input.size()];
 }
 
-inline int networkDelay(int seconds)
+inline int networkDelay(int seconds, int fallback = 10)
 {
     switch (seconds) {
     case 0: case 5: case 10: case 30: case 60: case 300: return seconds;
-    default: return 10;
+    default: return fallback;
     }
 }
 
@@ -90,7 +90,8 @@ struct NetworkRules {
     bool through = false;
     NetworkSelection excluded;
     NetworkSelection included;
-    int delaySeconds = 10;
+    int delaySeconds = 10; // Existing Wi-Fi bypass preference.
+    int connectDelaySeconds = 0;
     bool operator==(const NetworkRules &) const = default;
     const NetworkSelection &selected() const { return through ? included : excluded; }
     bool needsName() const { return !selected().wifi && (!selected().names.isEmpty() || !selected().patterns.isEmpty()); }
@@ -131,7 +132,10 @@ public:
             cancelPending();
             return {};
         }
-        if (!connect && waitingToStop(link, rules, running, now)) return {};
+        if (waiting(link, rules, connect, running, now)) {
+            if (connect) m_status = QStringLiteral("delay");
+            return {};
+        }
         m_last = link;
         cancelPending();
         return connect;
@@ -158,16 +162,19 @@ private:
         return rules.through ? QStringLiteral("unselected") : QStringLiteral("bypass");
     }
 
-    bool waitingToStop(const NetworkLink &link, const NetworkRules &rules, bool running, qint64 now)
+    bool waiting(const NetworkLink &link, const NetworkRules &rules, bool connect,
+                 bool running, qint64 now)
     {
         const bool changed = m_pending != link;
         m_pending = link;
-        // Keep the two-sample guard for transient routes outside Wi-Fi.
-        if (!running || link.type != Transport::Wifi) {
+        // Preserve the two-sample stop guard on transient routes.
+        if (link.type != Transport::Wifi || connect == running) {
             m_deadline = 0;
-            return changed;
+            return !connect && changed;
         }
-        if (changed || !m_deadline) m_deadline = now + 1000 * rules.delaySeconds;
+        if (connect != rules.through) return false;
+        const int seconds = connect ? rules.connectDelaySeconds : rules.delaySeconds;
+        if (changed || !m_deadline) m_deadline = now + 1000 * seconds;
         return now < m_deadline;
     }
 

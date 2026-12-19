@@ -14,11 +14,11 @@ struct NetworkStatusView: View {
     var body: some View {
         Group {
             if enabled == false {
-                Text("Auto-connect is off in iOS")
+                Text("Network rules are off in iOS")
             } else if let message {
                 Text(message)
             } else {
-                Text("iOS manages auto-connect")
+                Text("iOS manages VPN by network")
             }
         }
         .task(id: Observation(rules: rules, enabled: enabled, phase: phase)) {

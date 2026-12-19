@@ -152,6 +152,45 @@ import XCTest
         XCTAssertFalse(app.buttons["Remove example.org"].exists)
         XCTAssertTrue(app.buttons["Remove example.net"].exists)
     }
+    func testNetworkNamesFromKeyboardAndSave() {
+        app.launch()
+        importConfig()
+        tab("settings")
+        let networks = app.buttons["network-rules"]
+        reveal(networks)
+        networks.tap()
+        let enabled = app.switches["network-enabled"].firstMatch
+        XCTAssertTrue(enabled.waitForExistence(timeout: 5))
+        enabled.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        let name = app.textFields["network-name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        reveal(name)
+        name.tap()
+        name.typeText("Home\n")
+        XCTAssertTrue(app.buttons["Remove Home"].waitForExistence(timeout: 5))
+        let mode = app.buttons["picker-network-mode"].firstMatch
+        reveal(mode)
+        mode.tap()
+        app.buttons["picker-network-mode-option-Through VPN"].firstMatch.tap()
+        XCTAssertFalse(app.buttons["Remove Home"].exists)
+        reveal(name)
+        name.tap()
+        name.typeText("Studio")
+        reveal(app.buttons["network-save"])
+        app.buttons["network-save"].tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: name)
+        waitForExpectations(timeout: 5)
+        relaunch()
+        tab("settings")
+        reveal(networks)
+        networks.tap()
+        XCTAssertTrue(app.buttons["Remove Studio"].waitForExistence(timeout: 5))
+        capture("networks-through")
+        mode.tap()
+        app.buttons["picker-network-mode-option-Bypass VPN"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Remove Home"].waitForExistence(timeout: 5))
+        capture("networks-bypass")
+    }
     func testThemeAndIntervalPersist() {
         app.launch()
         tab("settings")

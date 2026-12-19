@@ -1,5 +1,12 @@
 # Android changes
 
+## Unreleased
+
+- Renamed Auto-connect to **VPN by network** to cover both automatic connection and disconnection.
+- Set independent Wi-Fi delays for automatic connection in Through VPN and disconnection in Bypass VPN. Connection is immediate by default. Existing disconnection settings are preserved.
+- Add a Wi-Fi name with Enter or Save in the simplified network rules dialog.
+- Keep manual pauses on recognized Wi-Fi across reconnects and restarts, resume from the notification, and open Location settings when Android hides Wi-Fi names.
+
 ## 1.3.5
 
 ### Highlights

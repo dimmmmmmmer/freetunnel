@@ -1943,19 +1943,23 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     };
     QVERIFY(click("networkSettings"));
     QTRY_VERIFY(item("network-active"));
+    QVERIFY(capture(QStringLiteral("desktop-disabled.png")));
     QVERIFY(click("network-active"));
     QTRY_VERIFY(item("networkCurrent") && item("networkCurrent")->isVisible());
-    QTRY_VERIFY(item("networkCard")->height() > 400);
+    QTRY_VERIFY(item("networkCard")->height() > 340);
     QTRY_VERIFY(centreOf(item("network-mobile")).y() < centreOf(item("networkCurrent")).y());
     QVERIFY(click("network-mobile"));
     QVERIFY(click("networkCurrent"));
     auto *name = item("networkName");
     auto *mode = item("networkMode");
     QVERIFY(name && mode);
+    QVERIFY(click("networkName"));
     name->setProperty("text", QStringLiteral("Home"));
-    QVERIFY(QMetaObject::invokeMethod(item("networkDialog"), "submitName"));
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(name->property("text").toString().isEmpty());
     auto *delay = item("networkDelay");
     QVERIFY(delay);
+    const auto bypassLabel = delay->property("label").toString();
     QCOMPARE(delay->property("value").toString(), QStringLiteral("10"));
     if (!qEnvironmentVariableIsEmpty("FT_NETWORK_PREVIEW_DIR")) {
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centreOf(delay) + QPoint(125, 0));
@@ -1964,14 +1968,36 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
         QTest::qWait(250);
     }
     QVERIFY(QMetaObject::invokeMethod(delay, "picked", Q_ARG(QString, QStringLiteral("30"))));
-    name->setProperty("text", QStringLiteral("Office-*"));
+    name->setProperty("text", QStringLiteral("Name-*"));
     QVERIFY(QMetaObject::invokeMethod(item("networkDialog"), "submitName"));
     QVERIFY(capture(QStringLiteral("desktop-bypass.png")));
     QVERIFY(QMetaObject::invokeMethod(mode, "picked", Q_ARG(QString, QStringLiteral("through"))));
+    QVERIFY(delay->property("label").toString() != bypassLabel);
+    QCOMPARE(delay->property("value").toString(), QStringLiteral("0"));
+    QVERIFY(QMetaObject::invokeMethod(delay, "picked", Q_ARG(QString, QStringLiteral("5"))));
+    QVERIFY(QMetaObject::invokeMethod(mode, "picked", Q_ARG(QString, QStringLiteral("bypass"))));
+    QCOMPARE(delay->property("value").toString(), QStringLiteral("30"));
+    QVERIFY(QMetaObject::invokeMethod(mode, "picked", Q_ARG(QString, QStringLiteral("through"))));
+    QCOMPARE(delay->property("value").toString(), QStringLiteral("5"));
     name->setProperty("text", QStringLiteral("Cafe-?"));
     QVERIFY(QMetaObject::invokeMethod(item("networkDialog"), "submitName"));
     QTRY_VERIFY(centreOf(item("networkCurrent")).y() == centreOf(item("networkSave")).y());
+    auto *saveButton = item("networkSave");
+    const auto initialColor = saveButton->property("color");
+    QVERIFY(pointAtUntil(*window, saveButton, [&] { return saveButton->property("color") != initialColor; }));
     QVERIFY(capture(QStringLiteral("desktop-through.png")));
+    if (!qEnvironmentVariableIsEmpty("FT_NETWORK_PREVIEW_DIR")) {
+        QCoreApplication::removeTranslator(&russian);
+        m_engine.retranslate();
+        QCOMPARE(delay->property("label").toString(), QStringLiteral("VPN connection delay"));
+        QVERIFY(capture(QStringLiteral("desktop-en-through.png")));
+        QVERIFY(QMetaObject::invokeMethod(mode, "picked", Q_ARG(QString, QStringLiteral("bypass"))));
+        QCOMPARE(delay->property("label").toString(), QStringLiteral("VPN disconnection delay"));
+        QVERIFY(capture(QStringLiteral("desktop-en-bypass.png")));
+        QVERIFY(QMetaObject::invokeMethod(mode, "picked", Q_ARG(QString, QStringLiteral("through"))));
+        QCoreApplication::installTranslator(&russian);
+        m_engine.retranslate();
+    }
     QVERIFY(click("networkSave"));
     QTRY_COMPARE(root->property("overlay").toString(), QString{});
     const auto saved = m_backend.networkRules();
@@ -1979,7 +2005,8 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     const auto excluded = saved.value("excluded").toMap();
     QCOMPARE(excluded.value("names").toStringList(), QStringList({"Studio", "Home"}));
     QCOMPARE(saved.value("delaySeconds").toInt(), 30);
-    QCOMPARE(excluded.value("patterns").toStringList(), QStringList({"Office-*"}));
+    QCOMPARE(saved.value("connectDelaySeconds").toInt(), 5);
+    QCOMPARE(excluded.value("patterns").toStringList(), QStringList({"Name-*"}));
     QVERIFY(excluded.value("mobile").toBool());
     const auto included = saved.value("included").toMap();
     QVERIFY(included.value("names").toStringList().isEmpty());
@@ -1989,6 +2016,8 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     root->setProperty("overlay", QStringLiteral("networks"));
     QTRY_VERIFY(item("networkBack"));
     QTRY_VERIFY(centreOf(item("networkSave")).y() < window->height());
+    QCOMPARE(item("networkDelay")->property("value").toString(), QStringLiteral("5"));
+    QVERIFY(capture(QStringLiteral("desktop-small.png")));
     QVERIFY(click("network-active"));
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_COMPARE(root->property("overlay").toString(), QString{});

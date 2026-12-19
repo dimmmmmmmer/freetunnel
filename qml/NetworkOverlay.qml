@@ -18,8 +18,9 @@ Item {
     Component.onCompleted: {
         const saved = backend.networkRules
         draft = { active: saved.active, through: saved.through, delaySeconds: saved.delaySeconds ?? 10,
+                  connectDelaySeconds: saved.connectDelaySeconds ?? 0,
                   included: copyList(saved.included), excluded: copyList(saved.excluded) }
-        back.forceActiveFocus()
+        card.forceActiveFocus()
     }
     function copyList(list) {
         return list ? { wifi: list.wifi, mobile: list.mobile, ethernet: list.ethernet,
@@ -90,10 +91,10 @@ Item {
             if (key === "active") dialog.update("active", !checked)
             else if (key !== "wifi" || !field.text.length || dialog.submitName()) dialog.setRule(key, !checked)
         }
-        Layout.fillWidth: true; Layout.preferredHeight: 34
+        Layout.fillWidth: true; Layout.preferredHeight: 32
         Text {
             Layout.fillWidth: true; elide: Text.ElideRight
-            text: row.label; color: dialog.theme.text; font.pixelSize: 14
+            text: row.label; color: dialog.theme.textDim; font.pixelSize: 13
         }
         Toggle {
             objectName: "network-" + row.key
@@ -111,79 +112,68 @@ Item {
         id: card
         objectName: "networkCard"
         width: Math.min(parent.width - 28, 372)
-        height: Math.min(parent.height - dialog.shell.titlebarSafeTop - 12, form.implicitHeight + 118)
+        height: Math.min(parent.height - dialog.shell.titlebarSafeTop - 12, header.height + form.implicitHeight
+                         + formFlick.anchors.bottomMargin + buttons.implicitHeight + buttons.anchors.bottomMargin)
         x: (parent.width - width) / 2
         y: Math.max(dialog.shell.titlebarSafeTop, (parent.height - height) / 2)
         radius: 14; color: theme.bg; border.color: theme.border
         PopupShadow { radius: card.radius; strength: theme.dark ? 0.5 : 0.2 }
         MouseArea { anchors.fill: parent; onClicked: card.forceActiveFocus() }
-        RowLayout {
-            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-            anchors.margins: 16; height: 24; spacing: 12
-            Text {
-                id: back
-                objectName: "networkBack"
-                text: "←"; font.pixelSize: 20; activeFocusOnTab: true
-                color: backMouse.containsMouse || activeFocus ? theme.text : theme.textDim
-                Accessible.role: Accessible.Button; Accessible.name: qsTr("Back")
-                Accessible.onPressAction: dialog.shell.overlay = ""
-                Keys.onSpacePressed: dialog.shell.overlay = ""
-                Keys.onReturnPressed: dialog.shell.overlay = ""
-                MouseArea { id: backMouse; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true
-                            onClicked: dialog.shell.overlay = "" }
-            }
-            Text {
-                Layout.fillWidth: true; elide: Text.ElideRight
-                text: qsTr("Auto-connect"); font.pixelSize: 16; font.weight: Font.Medium; color: theme.text
-            }
+        DialogHeader {
+            id: header; theme: dialog.theme; backName: "networkBack"
+            title: qsTr("VPN by network")
+            onBack: dialog.shell.overlay = ""
         }
         Flickable {
-            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: buttons.top
-            anchors.leftMargin: 16; anchors.rightMargin: 16; anchors.topMargin: 54; anchors.bottomMargin: 14
+            id: formFlick
+            anchors.left: parent.left; anchors.right: parent.right; anchors.top: header.bottom; anchors.bottom: buttons.top
+            anchors.leftMargin: 18; anchors.rightMargin: 18; anchors.bottomMargin: 16
+            function revealField() {
+                if (field.input.activeFocus)
+                    contentY = Math.max(0, contentHeight - height)
+            }
+            onContentHeightChanged: Qt.callLater(revealField)
+            onHeightChanged: Qt.callLater(revealField)
             contentWidth: width; contentHeight: form.implicitHeight; clip: true
             ColumnLayout {
-                id: form; width: parent.width; spacing: 4; enabled: !dialog.reading
-                SwitchRow { label: qsTr("Enable auto-connect"); key: "active" }
+                id: form; width: parent.width; spacing: 10; enabled: !dialog.reading
+                SwitchRow { label: qsTr("Manage VPN automatically"); key: "active" }
                 ColumnLayout {
                     visible: !!dialog.draft.active
-                    Layout.fillWidth: true; spacing: 4
+                    Layout.fillWidth: true; spacing: 10
                     Dropdown {
                         objectName: "networkMode"; shell: dialog.shell; theme: dialog.theme
+                        compact: true
                         label: qsTr("Mode"); value: dialog.draft.through ? "through" : "bypass"
                         model: [{v:"bypass",t:qsTr("Bypass VPN")},{v:"through",t:qsTr("Through VPN")}]
                         onPicked: function(v) {
                             if (!field.text.length || dialog.submitName()) dialog.update("through", v === "through")
                         }
                     }
-                    Text {
-                        Layout.fillWidth: true; Layout.bottomMargin: 4
-                        color: theme.textDim; font.pixelSize: 12; wrapMode: Text.Wrap
-                        text: dialog.draft.through
-                            ? qsTr("VPN connects only on selected networks and disconnects everywhere else.")
-                            : qsTr("VPN disconnects on selected networks and connects everywhere else.")
-                    }
                     SwitchRow { label: qsTr("All Wi-Fi networks"); key: "wifi" }
                     SwitchRow { label: qsTr("Mobile data"); key: "mobile" }
                     SwitchRow { label: qsTr("Ethernet"); key: "ethernet" }
                     Dropdown {
                         objectName: "networkDelay"; shell: dialog.shell; theme: dialog.theme
-                        label: qsTr("Disconnect on Wi-Fi"); value: String(dialog.draft.delaySeconds)
+                        compact: true
+                        label: dialog.draft.through ? qsTr("VPN connection delay") : qsTr("VPN disconnection delay")
+                        value: String(dialog.draft.through ? dialog.draft.connectDelaySeconds : dialog.draft.delaySeconds)
                         model: [{v:"0", t:qsTr("Immediately")},
                                 {v:"5", t:qsTr("After %1 s").arg(5)},
                                 {v:"10", t:qsTr("After %1 s").arg(10)},
                                 {v:"30", t:qsTr("After %1 s").arg(30)},
                                 {v:"60", t:qsTr("After %1 min").arg(1)},
                                 {v:"300", t:qsTr("After %1 min").arg(5)}]
-                        onPicked: function(v) { dialog.update("delaySeconds", Number(v)) }
+                        onPicked: function(v) { dialog.update(dialog.draft.through ? "connectDelaySeconds" : "delaySeconds", Number(v)) }
                     }
                     ColumnLayout {
                         id: names
                         visible: !!dialog.selected && !dialog.selected.wifi
-                        Layout.fillWidth: true; Layout.topMargin: 8; spacing: 8
-                        SectionLabel { text: qsTr("Wi-Fi networks"); theme: dialog.theme }
+                        Layout.fillWidth: true; spacing: 6
+                        Text { text: qsTr("Wi-Fi networks"); color: theme.textDim; font.pixelSize: 13 }
                         Text {
                             Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: theme.textDim
-                            text: qsTr("Use Office-* to match all names starting with Office-. The * matches any number of characters, ? matches one.")
+                            text: qsTr("In Name-*, * matches any number of characters. Use ? for one.")
                         }
                         Flow {
                             Layout.fillWidth: true; spacing: 6; visible: chips.count > 0
@@ -216,19 +206,16 @@ Item {
                                 }
                             }
                         }
-                        RowLayout {
-                            Layout.fillWidth: true; spacing: 8
-                            Field {
-                                id: field; objectName: "networkName"
-                                Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 0
-                                placeholder: qsTr("Wi-Fi network name")
-                                textColor: theme.text; fieldBg: theme.inputBg; fieldBorder: theme.inputBorder
-                                fieldFocus: theme.accent; placeholderColor: theme.textFaint
-                                Connections { target: field.input; function onAccepted() { dialog.submitName() } }
-                            }
-                            DialogButton {
-                                theme: dialog.theme; implicitWidth: 34; text: "+"; Accessible.name: qsTr("Add Wi-Fi by name")
-                                enabled: field.text.length > 0; onClicked: dialog.submitName()
+                        Field {
+                            id: field; objectName: "networkName"
+                            Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 0
+                            placeholder: qsTr("Wi-Fi network name")
+                            textColor: theme.text; fieldBg: theme.inputBg; fieldBorder: theme.inputBorder
+                            fieldFocus: theme.accent; placeholderColor: theme.textFaint
+                            Connections {
+                                target: field.input
+                                function onAccepted() { if (field.text.length) dialog.submitName() }
+                                function onActiveFocusChanged() { formFlick.revealField() }
                             }
                         }
                     }
@@ -242,16 +229,16 @@ Item {
         RowLayout {
             id: buttons
             anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-            anchors.margins: 16; spacing: 10
+            anchors.leftMargin: 18; anchors.rightMargin: 18; anchors.bottomMargin: 12; spacing: 8
             DialogButton {
-                objectName: "networkCurrent"; theme: dialog.theme; text: qsTr("Add current network")
+                objectName: "networkCurrent"; implicitHeight: 32; theme: dialog.theme; text: qsTr("Add current network")
                 visible: names.visible; enabled: !dialog.reading
                 onClicked: { dialog.reading = true; dialog.backend.requestCurrentWifi() }
             }
             Item { Layout.fillWidth: true }
             DialogButton {
-                objectName: "networkSave"; theme: dialog.theme; text: qsTr("Save")
-                primary: true; enabled: !dialog.reading; onClicked: dialog.save()
+                objectName: "networkSave"; implicitHeight: 32; theme: dialog.theme; text: qsTr("Save")
+                primary: true; Layout.minimumWidth: 88; enabled: !dialog.reading; onClicked: dialog.save()
             }
         }
     }

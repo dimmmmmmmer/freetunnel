@@ -478,6 +478,10 @@ class VpnDeviceTest {
             assertTrue(serviceIsUp())
             assertNull(network())
             assertNull(nativeClient())
+            val resume = context.getString(R.string.network_resume)
+            eventually { alert(47)?.notification?.actions?.any { it.title.toString() == resume } == true }
+            alert(47)!!.notification.actions.first { it.title.toString() == resume }.actionIntent.send()
+            eventually { network() != null && nativeClient() != null }
         } finally {
             prefs.edit().remove(NetworkAutomation.TYPES).commit()
         }
