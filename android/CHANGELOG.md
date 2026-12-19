@@ -1,10 +1,22 @@
 # Android changes
 
-## Unreleased
+## 1.3.5
 
-- Reduce work when connecting with geo lists. Reuse compiled rules and combine updates that finish together. Thanks to bkaganovich-stack for FreeTunnel X.
-- **Auto-connect can match Wi-Fi names like `Office-*` and delay disconnection on Wi-Fi.** The default is 10 seconds. Home explains why VPN stays off. Inspired by [FreeTunnel X](https://github.com/bkaganovich-stack/freetunnel-x).
-- **Auto-connect by network.** Bypass VPN or connect only on selected networks. Each mode remembers its own network types and Wi-Fi names. A manual change lasts until the network changes. Auto-connect starts off.
+### Highlights
+
+- **Choose when FreeTunnel connects automatically.** In Settings → Auto-connect, choose Bypass VPN to skip selected networks or Through VPN to connect only on those networks. Each mode remembers its own list. Auto-connect is off by default.
+- **Match Wi-Fi names with patterns like `Office-*`.** A manual choice lasts until the network changes. Before disconnecting automatically on Wi-Fi, FreeTunnel waits 10 seconds by default. You can change the delay or turn it off.
+- **Duplicate, export or import split-tunnel profiles.** Open Actions next to Profile. Both modes and geo lists transfer together. App rules transfer only between Android devices.
+- **See your last session on Home.** After disconnecting, you can see the session duration and traffic totals.
+
+### Changed
+
+- **Home explains when a network rule or a manual pause keeps VPN off.** On public Wi-Fi, FreeTunnel waits for sign-in before connecting automatically.
+- **FreeTunnel reuses geo rules and groups list updates when connecting.** Thanks to [FreeTunnel X](https://github.com/bkaganovich-stack/freetunnel-x) for the geo list and auto-connect improvements.
+
+### Fixed
+
+- **Apps can try IPv4 sooner when the selected route cannot reach an IPv6 address over TCP.**
 
 ## 1.3.4
 
