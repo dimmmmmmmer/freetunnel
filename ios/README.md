@@ -16,7 +16,10 @@ Selecting all Wi-Fi preserves the names. The final rule covers other
 interfaces, including Ethernet. iOS controls when it re-evaluates the rules after
 a manual stop and during captive portal sign-in. Enable Access Wi-Fi Information
 on the app's provisioning profile for Add current network. Manual entry works
-without reading the current SSID. Only trust unique names.
+without reading the current SSID. Only trust unique names. VPN On Demand uses
+exact names. FreeTunnel does not offer wildcard matching or a disconnect timer
+on iOS. Home explains the matching rule when the network is identifiable.
+If iOS hides a required Wi-Fi name, Home leaves the decision to iOS.
 
 Configuration secrets belong in a shared Keychain access group; the system VPN
 profile stores only a Keychain item identifier. Non-secret preferences and list

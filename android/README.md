@@ -139,7 +139,11 @@ Android-only list.
   for sign-in and an existing VPN stays up. System Always-on takes priority.
   In *Wi-Fi networks*, adding the current network records both its name and Android network ID.
   To add a network before joining it, enter its name and press **+**, Enter or **Save**.
-  A typed name matches every network with that exact name, including case and spaces.
+  Names are case-sensitive and include spaces. In new typed names, `*` matches any number
+  of characters and `?` matches one. Existing names and names added from the current network stay literal.
+  *Disconnect on Wi-Fi* delays only automatic disconnection on Wi-Fi. Choose immediately,
+  5, 10 (default) or 30 seconds, or 1 or 5 minutes. FreeTunnel checks the current network
+  again before disconnecting. Home explains when a network rule or manual pause keeps VPN off.
   Avoid common names that other networks might share. The list stays on the device.
   Entering names needs no permission. Recognizing Wi-Fi names requires precise location
   access, including in the background. If Android hides the name, the rule for an unlisted network applies.

@@ -1528,7 +1528,8 @@ public final class MainActivity extends Activity {
         line.addView(content, contentLp);
         homeStatus = kind == HomeState.Line.TIMER ? status : null;
         int lineHeight = dp(6) + content.getMeasuredHeight();
-        hero.attach(box, logo, line, status, dp(12), lineHeight, HomeState.sessionActive(vpnState, stopping),
+        hero.attach(box, logo, line, status, dp(12), lineHeight,
+                HomeState.sessionActive(vpnState, stopping) || status.length() > 0,
                 HomeState.alpha(vpnState, stopping), HomeState.pulsing(vpnState, stopping), homeContinues);
 
         ui.gap(column, 22);
@@ -1571,7 +1572,8 @@ public final class MainActivity extends Activity {
             case CONNECTING: return getString(R.string.text_connecting);
             case DISCONNECTING: return getString(R.string.text_disconnecting);
             case TIMER: return SessionTime.format(SystemClock.elapsedRealtime() - sessionStart());
-            default: return "";
+            default: return configs.isEmpty() || !NetworkAutomation.enabled(prefs) ? ""
+                    : FreeTunnelVpnService.networkMessage(this);
         }
     }
     private String sessionBytes(long bytes) {
@@ -3970,9 +3972,9 @@ public final class MainActivity extends Activity {
     // Keys: settings:language, settings:theme, switch:auto_connect, settings:networks, switch:killswitch, routes:restore, routes:clear, route:N, routes:input, switch:logging,
     // settings:update (with update:tick, update:arrow, update:dots and update:version beside it), and in the footer settings:site
     // and settings:core.
-    void selectNetworkMode(String[] options, int current, java.util.function.IntConsumer picked) {
+    void selectNetworkOption(String key, String[] options, int current, java.util.function.IntConsumer picked) {
         hideKeyboard();
-        showSelect("network:mode", options, current, picked::accept);
+        showSelect(key, options, current, picked::accept);
     }
 
     private void showNetworkSettings() {

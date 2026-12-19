@@ -27,6 +27,9 @@ import NetworkExtension
         #endif
         return manager?.connection.connectedDate
     }
+    var onDemandEnabled: Bool? {
+        manager.map { $0.isEnabled && $0.isOnDemandEnabled }
+    }
     var isDisconnected: Bool { status == .disconnected || status == .invalid }
     init() {
         #if DEBUG

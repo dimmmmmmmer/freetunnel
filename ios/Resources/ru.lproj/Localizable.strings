@@ -266,7 +266,12 @@
 "Wi-Fi network name" = "Имя сети Wi-Fi";
 "Add Wi-Fi by name" = "Добавить сеть Wi-Fi по имени";
 "Add current network" = "Добавить текущую сеть";
-"A name matches every network with that exact name." = "Правило действует во всех сетях с таким же именем.";
+"iOS uses exact Wi-Fi names. The disconnect delay cannot be set." = "iOS учитывает только точные имена Wi-Fi. Задержку отключения задать нельзя.";
+"Auto-connect is off in iOS" = "Автоподключение выключено в iOS";
+"Waiting for a network" = "Ожидание сети";
+"This network bypasses VPN" = "Эта сеть работает без VPN";
+"This network is not selected for VPN" = "Эта сеть не выбрана для VPN";
+"iOS manages auto-connect" = "Автоподключением управляет iOS";
 "Other networks (including Ethernet)" = "Другие сети (включая Ethernet)";
 "VPN disconnects on selected networks and connects everywhere else." = "В выбранных сетях VPN отключится, в остальных — включится.";
 "VPN connects only on selected networks and disconnects everywhere else." = "В выбранных сетях VPN включится, в остальных — отключится.";

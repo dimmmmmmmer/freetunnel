@@ -36,6 +36,7 @@ final class NetworkSettings {
     private Set<String> trusted;
     private boolean enabled;
     private int mode;
+    private int delay;
     private final LinearLayout networks;
     private final TextView summary;
     private final Button add;
@@ -53,6 +54,7 @@ final class NetworkSettings {
         this.toast = toast;
         int previous = prefs.getInt(NetworkAutomation.TYPES, 0);
         enabled = previous != 0;
+        delay = NetworkAutomation.delay(prefs);
         mode = prefs.getBoolean(NetworkAutomation.THROUGH, false) ? 1 : 0;
         selections[0] = prefs.getInt(NetworkAutomation.EXCLUDE_TYPES,
                 enabled ? NetworkPolicy.ALL & ~previous : 0);
@@ -95,6 +97,10 @@ final class NetworkSettings {
     }
 
     boolean changed(SharedPreferences prefs) {
+        return delay != NetworkAutomation.delay(prefs) || rulesChanged(prefs);
+    }
+
+    private boolean rulesChanged(SharedPreferences prefs) {
         return types() != prefs.getInt(NetworkAutomation.TYPES, 0) ||
                 (mode == 1) != prefs.getBoolean(NetworkAutomation.THROUGH, false) ||
                 selections[0] != prefs.getInt(NetworkAutomation.EXCLUDE_TYPES, 0) ||
@@ -104,7 +110,9 @@ final class NetworkSettings {
     }
 
     void save(SharedPreferences prefs) {
-        NetworkAutomation.clearChoice(prefs.edit()).putInt(NetworkAutomation.TYPES, types())
+        SharedPreferences.Editor editor = prefs.edit();
+        if (rulesChanged(prefs)) NetworkAutomation.clearChoice(editor);
+        editor.putInt(NetworkAutomation.DELAY, delay).putInt(NetworkAutomation.TYPES, types())
                 .putBoolean(NetworkAutomation.THROUGH, mode == 1)
                 .putInt(NetworkAutomation.EXCLUDE_TYPES, selections[0])
                 .putInt(NetworkAutomation.INCLUDE_TYPES, selections[1])
@@ -128,11 +136,12 @@ final class NetworkSettings {
         body.addView(ui.toggleRow(text(R.string.network_types), "", active), ui.focusRowLp());
         String[] options = {text(R.string.text_bypass_vpn_61), text(R.string.text_through_vpn_62)};
         body.addView(ui.dropdown(text(R.string.text_mode), options[mode], "network:mode", modeText,
-                v -> host.selectNetworkMode(options, mode, index -> selectMode(index, options))), ui.lp(-1, -2));
+                v -> host.selectNetworkOption("network:mode", options, mode, index -> selectMode(index, options))), ui.lp(-1, -2));
         body.addView(summary, ui.lp(-1, -2));
         transport(R.string.network_wifi, NetworkPolicy.WIFI, "network:wifi");
         transport(R.string.network_mobile, NetworkPolicy.MOBILE, "network:mobile");
         transport(R.string.network_ethernet, NetworkPolicy.ETHERNET, "network:ethernet");
+        addDelaySelector();
         ui.gap(networks, 8);
         networks.addView(ui.sectionLabel(text(R.string.network_trusted)), ui.lp(-1, -2));
         ui.gap(networks, 4);
@@ -177,6 +186,23 @@ final class NetworkSettings {
         return card;
     }
 
+    private void addDelaySelector() {
+        java.util.List<Integer> delays = NetworkPolicy.Companion.getDelays();
+        String[] options = new String[delays.size()];
+        for (int i = 0; i < options.length; ++i) {
+            int value = delays.get(i);
+            options[i] = value == 0 ? text(R.string.network_now)
+                    : value < 60 ? host.getString(R.string.network_seconds, value)
+                    : host.getString(R.string.network_minutes, value / 60);
+        }
+        TextView[] label = new TextView[1];
+        body.addView(ui.dropdown(text(R.string.network_delay), options[delays.indexOf(delay)], "network:delay",
+                label, v -> host.selectNetworkOption("network:delay", options, delays.indexOf(delay), index -> {
+                    delay = delays.get(index);
+                    label[0].setText(options[index]);
+                })), ui.lp(-1, -2));
+    }
+
     private void transport(int label, int flag, String key) {
         ToggleView toggle = ui.toggle((selections[mode] & flag) != 0, false, key);
         toggles[Integer.numberOfTrailingZeros(flag)] = toggle;
@@ -196,7 +222,7 @@ final class NetworkSettings {
 
     private boolean addByName() {
         String name = wifiName.getText().toString();
-        String rule = NetworkPolicy.nameRule(name);
+        String rule = NetworkPolicy.typedRule(name);
         if (rule == null) {
             toast.accept(text(R.string.network_invalid_name));
             wifiName.requestFocus();
@@ -231,6 +257,9 @@ final class NetworkSettings {
         int index = 0;
         for (String id : trusted) {
             String name = NetworkPolicy.wifiName(id);
+            if (!id.startsWith("pattern:") && (name.contains("*") || name.contains("?"))) {
+                name = host.getString(R.string.network_literal, name);
+            }
             LinearLayout chip = ui.chip(name, false, false, null, false);
             ImageView remove = ui.chipX("network:remove:" + index++, false);
             remove.setContentDescription(text(R.string.text_delete) + " " + name);

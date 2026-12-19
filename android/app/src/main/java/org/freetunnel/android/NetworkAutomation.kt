@@ -26,6 +26,10 @@ internal class NetworkAutomation(private val context: Context, private val prefs
                                  private val evaluate: () -> Unit) {
     companion object {
         const val TYPES = "network_auto_types"
+        const val DELAY = "network_auto_delay_seconds"
+        @JvmStatic fun delay(prefs: SharedPreferences): Int =
+            prefs.getInt(DELAY, NetworkPolicy.DEFAULT_DELAY).takeIf { it in NetworkPolicy.delays }
+                ?: NetworkPolicy.DEFAULT_DELAY
         const val TRUSTED = "network_auto_trusted"
         const val THROUGH = "network_auto_through"
         const val INCLUDED = "network_auto_included"
@@ -80,6 +84,8 @@ internal class NetworkAutomation(private val context: Context, private val prefs
     private var callback: ConnectivityManager.NetworkCallback? = null
     private var policy = NetworkPolicy()
     private val settled = Runnable { evaluate() }
+    private val recheck = Runnable { evaluate() }
+    val reason get() = policy.reason
     private var probing: Network? = null
     private var probeDeadline = 0L
 
@@ -114,6 +120,7 @@ internal class NetworkAutomation(private val context: Context, private val prefs
         callback = null
         probing = null
         handler.removeCallbacks(settled)
+        handler.removeCallbacks(recheck)
         policy = NetworkPolicy()
     }
 
@@ -156,18 +163,24 @@ internal class NetworkAutomation(private val context: Context, private val prefs
             if (link == null) clearChoice(this)
             else putString(MANUAL, link.id).putBoolean(CHOICE, on)
         }
+        handler.removeCallbacks(recheck)
         policy = NetworkPolicy()
         // Consume this decision even if the user's attempt subsequently fails.
         policy.decide(link, prefs.getInt(TYPES, 0), emptySet(), on, on, false, false)
     }
 
     fun action(running: Boolean, alwaysOn: Boolean, blocked: Boolean): NetworkPolicy.Action {
-        val link = current(automatic = true) ?: return NetworkPolicy.Action.KEEP
+        handler.removeCallbacks(recheck)
+        val link = current(automatic = true)
         val saved = prefs.getString(MANUAL, null)
-        if (saved != null && saved != link.id) prefs.edit { clearChoice(this) }
-        val manual = if (saved == link.id) prefs.getBoolean(CHOICE, false) else null
-        return policy.decide(link, prefs.getInt(TYPES, 0), names(prefs),
-            manual, running, alwaysOn, blocked, prefs.getBoolean(THROUGH, false))
+        if (link != null && saved != null && saved != link.id) prefs.edit { clearChoice(this) }
+        val manual = if (link != null && saved == link.id) prefs.getBoolean(CHOICE, false) else null
+        val action = policy.decide(link, prefs.getInt(TYPES, 0), names(prefs),
+            manual, running, alwaysOn, blocked, prefs.getBoolean(THROUGH, false),
+            delay(prefs), SystemClock.uptimeMillis())
+        // A timeout only requests a fresh reading of the physical link and preferences.
+        if (policy.deadline > 0) handler.postAtTime(recheck, policy.deadline)
+        return action
     }
 }
 

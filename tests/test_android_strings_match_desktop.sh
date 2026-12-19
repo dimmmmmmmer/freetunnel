@@ -349,6 +349,17 @@ network_rule
 network_default
 network_trusted
 network_trusted_hint
+network_delay
+network_now
+network_seconds
+network_minutes
+network_manual
+network_bypass
+network_not_selected
+network_portal
+network_offline
+network_unknown
+network_literal
 network_name
 network_add_by_name
 network_invalid_name

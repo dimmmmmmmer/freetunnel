@@ -65,7 +65,7 @@ struct NetworkSettingsView: View {
 
     private var wifiSection: some View {
         AppSection("Wi-Fi networks") {
-            Text("A name matches every network with that exact name.")
+            Text("iOS uses exact Wi-Fi names. The disconnect delay cannot be set.")
                 .font(AppStyle.caption).foregroundStyle(AppStyle.faint)
             if !draft.selected.names.isEmpty {
                 ChipFlow {

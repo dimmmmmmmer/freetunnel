@@ -17,14 +17,14 @@ Item {
     property bool reading: false
     Component.onCompleted: {
         const saved = backend.networkRules
-        draft = { active: saved.active, through: saved.through,
+        draft = { active: saved.active, through: saved.through, delaySeconds: saved.delaySeconds ?? 10,
                   included: copyList(saved.included), excluded: copyList(saved.excluded) }
         back.forceActiveFocus()
     }
     function copyList(list) {
         return list ? { wifi: list.wifi, mobile: list.mobile, ethernet: list.ethernet,
-                        names: Array.from(list.names) }
-                    : { wifi: false, mobile: false, ethernet: false, names: [] }
+                        names: Array.from(list.names), patterns: Array.from(list.patterns || []) }
+                    : { wifi: false, mobile: false, ethernet: false, names: [], patterns: [] }
     }
     function update(key, value) {
         const next = Object.assign({}, draft)
@@ -37,18 +37,20 @@ Item {
         next[key] = value
         update(draft.through ? "included" : "excluded", next)
     }
-    function add(name) {
+    function hasWildcard(name) { return name.indexOf("*") >= 0 || name.indexOf("?") >= 0 }
+    function add(name, typed) {
         if (!backend.validWifiName(name)) {
             error = qsTr("Enter a Wi-Fi name up to 32 bytes.")
             return false
         }
-        if (selected.names.indexOf(name) < 0)
-            setRule("names", selected.names.concat([name]))
+        const key = typed && hasWildcard(name) ? "patterns" : "names"
+        if (selected[key].indexOf(name) < 0)
+            setRule(key, selected[key].concat([name]))
         error = ""
         return true
     }
     function submitName() {
-        if (!add(field.text)) return false
+        if (!add(field.text, true)) return false
         field.text = ""
         return true
     }
@@ -66,7 +68,7 @@ Item {
         function onCurrentWifiReady(name) {
             if (!dialog.reading) return
             dialog.reading = false
-            if (name.length) dialog.add(name)
+            if (name.length) dialog.add(name, false)
             else dialog.error = qsTr("Wi-Fi name unavailable. Check location access or enter it manually.")
         }
     }
@@ -163,6 +165,17 @@ Item {
                     SwitchRow { label: qsTr("All Wi-Fi networks"); key: "wifi" }
                     SwitchRow { label: qsTr("Mobile data"); key: "mobile" }
                     SwitchRow { label: qsTr("Ethernet"); key: "ethernet" }
+                    Dropdown {
+                        objectName: "networkDelay"; shell: dialog.shell; theme: dialog.theme
+                        label: qsTr("Disconnect on Wi-Fi"); value: String(dialog.draft.delaySeconds)
+                        model: [{v:"0", t:qsTr("Immediately")},
+                                {v:"5", t:qsTr("After %1 s").arg(5)},
+                                {v:"10", t:qsTr("After %1 s").arg(10)},
+                                {v:"30", t:qsTr("After %1 s").arg(30)},
+                                {v:"60", t:qsTr("After %1 min").arg(1)},
+                                {v:"300", t:qsTr("After %1 min").arg(5)}]
+                        onPicked: function(v) { dialog.update("delaySeconds", Number(v)) }
+                    }
                     ColumnLayout {
                         id: names
                         visible: !!dialog.selected && !dialog.selected.wifi
@@ -170,21 +183,24 @@ Item {
                         SectionLabel { text: qsTr("Wi-Fi networks"); theme: dialog.theme }
                         Text {
                             Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: theme.textDim
-                            text: qsTr("A name matches every network with that exact name.")
+                            text: qsTr("Use Office-* to match all names starting with Office-. The * matches any number of characters, ? matches one.")
                         }
                         Flow {
                             Layout.fillWidth: true; spacing: 6; visible: chips.count > 0
                             Repeater {
-                                id: chips; model: dialog.selected ? dialog.selected.names : []
+                                id: chips; model: dialog.selected ? dialog.selected.names.concat(dialog.selected.patterns) : []
                                 Rectangle {
                                     id: chip
                                     required property string modelData
                                     required property int index
+                                    readonly property bool pattern: index >= dialog.selected.names.length
                                     radius: 13; color: theme.surface
                                     implicitWidth: nameText.width + 39; implicitHeight: 28
                                     Text {
                                         id: nameText; anchors.left: parent.left; anchors.leftMargin: 11
-                                        anchors.verticalCenter: parent.verticalCenter; text: chip.modelData
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: !chip.pattern && dialog.hasWildcard(chip.modelData)
+                                              ? qsTr("%1 (exact)").arg(chip.modelData) : chip.modelData
                                         textFormat: Text.PlainText
                                         width: Math.min(implicitWidth, chip.parent ? chip.parent.width - 39 : 190)
                                         elide: Text.ElideRight; color: theme.text; font.pixelSize: 13
@@ -193,9 +209,8 @@ Item {
                                         theme: dialog.theme; anchors.left: nameText.right; anchors.leftMargin: 5
                                         anchors.verticalCenter: parent.verticalCenter
                                         onClicked: {
-                                            const next = dialog.selected.names.slice()
-                                            next.splice(chip.index, 1)
-                                            dialog.setRule("names", next)
+                                            const key = chip.pattern ? "patterns" : "names"
+                                            dialog.setRule(key, dialog.selected[key].filter(name => name !== chip.modelData))
                                         }
                                     }
                                 }

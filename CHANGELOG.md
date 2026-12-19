@@ -4,6 +4,7 @@
 
 ### Changed
 
+- **Auto-connect can match Wi-Fi names like `Office-*` and delay disconnection on Wi-Fi.** The default is 10 seconds. Home explains why VPN stays off. Inspired by [FreeTunnel X](https://github.com/bkaganovich-stack/freetunnel-x).
 - **Duplicate, import and export split-tunnel profiles on desktop and Android.** Open Actions next to Profile. Both modes and geo lists travel together. App rules transfer only between devices running the same operating system.
 - **Home shows the duration and traffic totals of your last session after you disconnect.** On desktop, hover over the graph while connected to see peak download and upload speeds.
 

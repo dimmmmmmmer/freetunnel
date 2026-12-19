@@ -32,6 +32,21 @@ final class NetworkRulesTests: XCTestCase {
         XCTAssertEqual(restored.plan, rules)
     }
 
+    func testExplanationUsesExactOnDemandRules() {
+        var rules = NetworkRules()
+        XCTAssertNil(rules.shouldConnect(on: .wifi))
+        rules.enabled = true
+        XCTAssertTrue(rules.add("Cafe-*"))
+        XCTAssertNil(rules.shouldConnect(on: .wifi))
+        XCTAssertEqual(rules.shouldConnect(on: .wifi, ssid: "Cafe-*"), false)
+        XCTAssertEqual(rules.shouldConnect(on: .wifi, ssid: "Cafe-1"), true)
+        XCTAssertEqual(rules.shouldConnect(on: .cellular), true)
+        rules.through = true
+        rules.selected.wifi = true
+        XCTAssertEqual(rules.shouldConnect(on: .wifi), true)
+        XCTAssertEqual(rules.shouldConnect(on: .any), false)
+    }
+
     func testEmptyNamesDoNotMatchAllWifi() {
         var rules = NetworkRules()
         rules.enabled = true

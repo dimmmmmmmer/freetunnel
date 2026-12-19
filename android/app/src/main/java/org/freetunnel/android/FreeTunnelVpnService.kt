@@ -60,6 +60,21 @@ class FreeTunnelVpnService : VpnService() {
         private const val NETWORK_SETTLE_MS = 1_000L
         // Handler token of the pending automatic attempt.
         private val RETRY = Any()
+        @Volatile private var networkReason = NetworkPolicy.Reason.NONE
+
+        @JvmStatic fun networkMessage(context: Context): String {
+            val text = when (networkReason) {
+                NetworkPolicy.Reason.NONE -> return ""
+                NetworkPolicy.Reason.MANUAL -> R.string.network_manual
+                NetworkPolicy.Reason.BYPASS -> R.string.network_bypass
+                NetworkPolicy.Reason.NOT_SELECTED -> R.string.network_not_selected
+                NetworkPolicy.Reason.PORTAL -> R.string.network_portal
+                NetworkPolicy.Reason.WAITING -> R.string.network_offline
+                NetworkPolicy.Reason.WIFI_UNKNOWN -> R.string.network_unknown
+            }
+            return context.getString(text)
+        }
+
         @Volatile private var currentState = 0
         @Volatile private var owner: FreeTunnelVpnService? = null
         // When the connection last came up, on SystemClock.elapsedRealtime(), or 0 while it is not up: the time
@@ -278,7 +293,10 @@ class FreeTunnelVpnService : VpnService() {
                 false
             }
             if (intent?.action == ACTION_MONITOR || (intent == null && optedIn)) {
-                if (!automatic) automation.stop()
+                if (!automatic) {
+                    automation.stop()
+                    networkReason = NetworkPolicy.Reason.NONE
+                }
                 if (retainedTun == null && systemAlwaysOn()) {
                     // A sticky restart or a boot monitor may be the last start
                     // delivered while Android is restoring its always-on VPN.
@@ -290,13 +308,17 @@ class FreeTunnelVpnService : VpnService() {
                 return@execute
             }
             if (intent?.action == ACTION_STOP) {
-                if (automatic) automation.manual(false)
+                if (automatic) {
+                    automation.manual(false)
+                    networkReason = automation.reason
+                }
                 close()
                 idleOrStop()
                 return@execute
             }
             if (automatic && intent?.action == ACTION_START && !intent.getBooleanExtra(EXTRA_REFRESH, false)) {
                 automation.manual(true)
+                networkReason = automation.reason
             }
             // Android's Always-on start, which AOSP may send a second time while
             // the first is still setting up, and the reconnect after an update
@@ -347,7 +369,12 @@ class FreeTunnelVpnService : VpnService() {
 
     private fun evaluateNetwork() {
         if (destroyed || owner !== this || latestStartId != servedStartId || !NetworkAutomation.enabled(prefs)) return
-        when (automation.action(retainedTun != null, systemAlwaysOn(), blocked)) {
+        val action = automation.action(retainedTun != null, systemAlwaysOn(), blocked)
+        if (networkReason != automation.reason) {
+            networkReason = automation.reason
+            if (currentState == 0) sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))
+        }
+        when (action) {
             NetworkPolicy.Action.CONNECT -> startConnection(null, servedStartId, permissionEpoch)
             NetworkPolicy.Action.DISCONNECT -> {
                 close()
@@ -656,7 +683,10 @@ class FreeTunnelVpnService : VpnService() {
         destroyed = true
         prefs.unregisterOnSharedPreferenceChangeListener(loggingPreferences)
         publishState(0)
-        if (owner === this) owner = null
+        if (owner === this) {
+            owner = null
+            networkReason = NetworkPolicy.Reason.NONE
+        }
         execute {
             close(publish = false)
             automation.stop()
