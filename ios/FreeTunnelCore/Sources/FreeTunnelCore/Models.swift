@@ -179,6 +179,11 @@ public struct GeoSnapshot: Codable {
     public let entries: [String]
     public let skipped: Int
     public let updated: Date
+    /// Refresh timestamps and skipped entries do not change the live tunnel.
+    public func hasSameRules(as previous: GeoSnapshot?) -> Bool {
+        guard let previous else { return false }
+        return source == previous.source && kind == previous.kind && entries == previous.entries
+    }
     public init(source: String, kind: ListKind, entries: [String], skipped: Int, updated: Date = Date()) {
         self.source = source
         self.kind = kind

@@ -5,13 +5,17 @@ public enum LogLines {
         pattern: "^(\\d{2})\\.(\\d{2})\\.(\\d{4})\\s+(\\d{2}:\\d{2}:\\d{2})\\.\\d+\\s+(\\w+)\\s+(.*)$")
     private static let stored = try? NSRegularExpression(
         pattern: "^\\d{4}-\\d{2}-\\d{2} (\\d{2}:\\d{2}:\\d{2})\\t([A-Z]+)\\t(.*)$")
+    private static let timestamp: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return formatter
+    }()
     public static func entry(
         _ message: String, level: String = "INFO", isCore: Bool = false, date: Date = Date()
     ) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        var stamp = formatter.string(from: date)
+        var stamp: String?
         var tag = level
         var body = message
         if isCore {
@@ -32,7 +36,7 @@ public enum LogLines {
             body.unicodeScalars.prefix(2000).map {
                 CharacterSet.controlCharacters.contains($0) ? " " : String($0)
             }.joined())
-        return stamp + "\t" + tag + "\t" + clean
+        return (stamp ?? timestamp.string(from: date)) + "\t" + tag + "\t" + clean
     }
     public static func shownText(_ text: String) -> String {
         text.split(whereSeparator: { $0.isNewline }).suffix(1000).map { value in

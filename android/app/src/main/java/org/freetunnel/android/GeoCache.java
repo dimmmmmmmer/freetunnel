@@ -1,8 +1,8 @@
 package org.freetunnel.android;
 
-import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,16 +62,18 @@ final class GeoCache {
 
     Result load(String source, GeoLists.Kind kind, boolean bypass) throws IOException, GeoLists.Refused {
         Path file = path(source, kind, bypass);
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (InputStream input = Files.newInputStream(file)) {
-            byte[] buffer = new byte[16384];
-            int count;
-            while ((count = input.read(buffer)) != -1) {
-                if (count > MAX_BYTES - bytes.size()) throw new GeoLists.Refused("Geo list is too large");
-                bytes.write(buffer, 0, count);
-            }
+        // A refresh replaces the file atomically. Measure the same open file we
+        // read and keep one bounded buffer, even for large GeoIP databases.
+        byte[] data;
+        try (FileInputStream stream = new FileInputStream(file.toFile());
+             DataInputStream input = new DataInputStream(stream)) {
+            long length = stream.getChannel().size();
+            if (length > MAX_BYTES) throw new GeoLists.Refused("Geo list is too large");
+            data = new byte[(int) length];
+            input.readFully(data);
+            if (input.read() != -1) throw new IOException("Geo list changed while reading");
         }
-        return parse(source, kind, bypass, bytes.toByteArray(), Files.getLastModifiedTime(file).toMillis());
+        return parse(source, kind, bypass, data, Files.getLastModifiedTime(file).toMillis());
     }
 
     Result store(String source, GeoLists.Kind kind, boolean bypass, byte[] data)

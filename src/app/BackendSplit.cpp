@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <utility>
 
 void Backend::setSplitEnabled(bool v) {
     if (m_settings.domain_bypass_enabled == v) return;
@@ -532,26 +533,27 @@ bool Backend::selectiveModeWouldLeak() const {
 
 void Backend::applySplitRules(bool warnOfLeak) {
     const bool on = m_settings.domain_bypass_enabled && geoRulesFit(activeConfigProfile());
-    const QStringList profileDomains = m_settings.profiles.value(activeConfigProfile());
-    const QStringList coreDomains = coreBypassRules(profileDomains);
     std::vector<std::string> ex;
     if (on) {
-        ex.reserve(static_cast<size_t>(coreDomains.size()));
-        std::transform(coreDomains.cbegin(), coreDomains.cend(), std::back_inserter(ex),
-                       [](const QString &d) { return d.toStdString(); });
-    }
-    if (on && m_geoLists) {
-        std::vector<std::string> geo;
-        for (const auto &list : m_settings.profile_geo_lists.value(activeConfigProfile())) {
-            if (!list.enabled) continue;
-            const char *prefix = list.direction == freetunnel::GeoDirection::ThroughVpn ? "@2:" : "@3:";
-            for (const auto &entry : m_geoLists->state(list).list.entries)
-                geo.emplace_back(std::string(prefix) + entry);
+        const auto profile = activeConfigProfile();
+        const auto coreDomains = coreBypassRules(m_settings.profiles.value(profile));
+        const auto lists = m_settings.profile_geo_lists.value(profile);
+        size_t geoCount = 0;
+        if (m_geoLists) {
+            for (const auto &list : lists)
+                if (list.enabled) geoCount += m_geoLists->state(list).list.entries.size();
         }
-        if (!geo.empty()) {
-            const char *manual = m_settings.vpn_mode == QLatin1String("selective") ? "@0:" : "@1:";
-            for (auto &entry : ex) entry.insert(0, manual);
-            ex.insert(ex.end(), std::make_move_iterator(geo.begin()), std::make_move_iterator(geo.end()));
+        ex.reserve(static_cast<size_t>(coreDomains.size()) + geoCount);
+        const char *manual = m_settings.vpn_mode == QLatin1String("selective") ? "@0:" : "@1:";
+        for (const auto &domain : coreDomains)
+            ex.emplace_back(geoCount ? manual + domain.toStdString() : domain.toStdString());
+        if (geoCount) {
+            for (const auto &list : lists) {
+                if (!list.enabled) continue;
+                const char *prefix = list.direction == freetunnel::GeoDirection::ThroughVpn ? "@2:" : "@3:";
+                for (const auto &entry : m_geoLists->state(list).list.entries)
+                    ex.emplace_back(prefix + entry);
+            }
         }
     }
     // Gated on `on` exactly as the domain list is, and the reason is a leak.
@@ -584,7 +586,7 @@ void Backend::applySplitRules(bool warnOfLeak) {
     // One command for the rules, the mode and the programs. A running session
     // takes them live, and sent one by one they would route it, for a moment, by
     // a mix of old and new: the domain list of one with the mode of the other.
-    m_client.setSplitRouting(ex, selectiveModeActive(), appRules);
+    m_client.setSplitRouting(std::move(ex), selectiveModeActive(), std::move(appRules));
     std::vector<std::string> routes;
     routes.reserve(static_cast<size_t>(m_settings.excluded_routes.size()));
     std::transform(m_settings.excluded_routes.cbegin(), m_settings.excluded_routes.cend(),

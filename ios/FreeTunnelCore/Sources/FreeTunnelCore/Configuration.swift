@@ -135,6 +135,10 @@ public struct Configuration {
         return rules
     }
     public static func quote(_ value: String) -> String {
+        // The large routing array usually contains no characters that need TOML escapes.
+        if !value.utf8.contains(where: { $0 < 32 || $0 == 34 || $0 == 92 || $0 == 127 }) {
+            return "\"" + value + "\""
+        }
         var out = "\""
         for scalar in value.unicodeScalars {
             switch scalar.value {

@@ -54,8 +54,8 @@ public:
     // The three above as one command, which is how an edit made while connected
     // has to travel: the helper hands them to the running session together, so
     // nothing is routed by half of an edit.
-    void setSplitRouting(const std::vector<std::string> &exclusions, bool selective,
-                         const std::vector<std::string> &appRules);
+    void setSplitRouting(std::vector<std::string> exclusions, bool selective,
+                         std::vector<std::string> appRules);
     void setKillSwitch(bool enabled);
     void setPrivacyRouting(bool dns, bool stun);
     // Whether the config's own kill-switch exceptions apply. The helper drops

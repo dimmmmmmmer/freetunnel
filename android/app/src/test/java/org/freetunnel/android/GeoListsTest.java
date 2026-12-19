@@ -139,6 +139,20 @@ public final class GeoListsTest {
         assertFalse(r.has("ya.ru"));
     }
 
+    @Test public void lateCategoryAndMalformedUnselectedRecord() {
+        String url = "https://x.test/geosite.dat#ru";
+        byte[] record = lenField(1, cat(lenField(1, b("other")), lenField(2, domain(3, "one.example")),
+                lenField(1, b("RU"))));
+        byte[] data = cat(record, geosite("RU", domain(3, "two.example")));
+        Read result = read(data, url, GeoLists.Kind.SITES);
+        assertTrue(result.error, result.ok());
+        assertEquals(Arrays.asList("one.example", "two.example"), result.entries);
+        byte[] broken = lenField(1, cat(lenField(1, b("other")), key(2, 2), varint(50)));
+        Read rejected = read(cat(data, broken), url, GeoLists.Kind.SITES);
+        assertFalse(rejected.ok());
+        assertTrue(rejected.entries.isEmpty());
+    }
+
     @Test public void geositeDomainTypesMapToWhatTheCoreMatches() {
         byte[] data = geosite("X", domain(0, "keyword"), domain(1, "^re.*gex$"), domain(2, "root.example"),
                 domain(3, "full.example"));

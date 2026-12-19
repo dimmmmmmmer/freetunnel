@@ -12,10 +12,16 @@ void Backend::startGeoLists()
     m_geoLists = new freetunnel::GeoListController(
             QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
                 + QStringLiteral("/geo"), this);
-    connect(m_geoLists, &freetunnel::GeoListController::changed, this, [this] {
-        applySplitRules(false);
-        reapplyIfConnected();
-        emit splitChanged();
+    connect(m_geoLists, &freetunnel::GeoListController::changed, this, &Backend::splitChanged);
+    connect(m_geoLists, &freetunnel::GeoListController::rulesChanged, this, [this](const QString &identity) {
+        if (!m_settings.domain_bypass_enabled) return;
+        for (const auto &list : m_settings.profile_geo_lists.value(activeConfigProfile())) {
+            if (list.enabled && freetunnel::GeoListController::key(list) == identity) {
+                applySplitRules(false);
+                reapplyIfConnected();
+                break;
+            }
+        }
     });
     syncGeoLists();
 }

@@ -102,9 +102,19 @@ void Backend::loadLogTail() {
     QFile f(logPath());
     if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
         return;
-    const QStringList lines = QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-    f.close();
-    const int start = qMax(0, lines.size() - 200);
+    // A long session can leave several MiB here. Read enough complete
+    // lines for the view, expanding for long records or runs of empty lines.
+    constexpr int limit = 200;
+    const qint64 size = f.size();
+    QStringList lines;
+    for (qint64 window = 32 * 1024; ; window *= 2) {
+        const qint64 offset = qMax<qint64>(0, size - window);
+        if (!f.seek(offset)) return;
+        if (offset > 0) f.readLine(); // Drop a partial line before decoding UTF-8.
+        lines = QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        if (offset == 0 || lines.size() >= limit) break;
+    }
+    const int start = qMax(0, lines.size() - limit);
     for (int i = start; i < lines.size(); ++i) {
         const QStringList parts = lines.at(i).split(QLatin1Char('\t'));
         if (parts.size() >= 3)

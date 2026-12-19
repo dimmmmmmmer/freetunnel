@@ -21,10 +21,19 @@ GeoListController::GeoListController(QString directory, QObject *parent)
     m_timer.start();
     connect(&m_updater, &GeoListUpdater::finished, this,
             [this](const GeoListDefinition &definition, const CachedGeoList &list, const QString &error) {
-        auto &state = m_states[key(definition)];
+        const QString identity = key(definition);
+        auto &state = m_states[identity];
         state.busy = false;
         state.error = error;
-        if (error.isEmpty()) state.list = list;
+        if (error.isEmpty()) {
+            if (state.list.entries != list.entries) {
+                state.list = list;
+                emit rulesChanged(identity);
+            } else {
+                state.list.stats = list.stats;
+                state.list.updated = list.updated;
+            }
+        }
         emit changed();
         pump();
     });
@@ -89,6 +98,7 @@ void GeoListController::pump()
                 loaded.busy = false;
                 m_loading = false;
                 m_queue.prepend(identity);
+                if (!loaded.list.entries.empty()) emit rulesChanged(identity);
                 emit changed();
                 pump();
             });

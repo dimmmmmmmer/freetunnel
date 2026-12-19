@@ -27,6 +27,7 @@ private slots:
 
     void startupRestoresTheOnDiskTail();
     void onlyTheMostRecentLinesAreRestored();
+    void startupWithLargeLog();
     void unparsableLinesSurviveVerbatim();
     void aHugeLogIsTrimmedToItsTail();
     void loggingDisabledWritesNothingAnywhere();
@@ -115,6 +116,32 @@ void TestBackendLogs::onlyTheMostRecentLinesAreRestored()
     const QString text = backend.logText();
     QVERIFY2(text.contains(QStringLiteral("line 499")), "the newest line was dropped");
     QVERIFY2(!text.contains(QStringLiteral("line 0\n")), "an ancient line was restored");
+}
+
+// Close to the 5 MiB trim threshold. The last 200 nonempty lines span
+// multiple blocks and include CRLF, UTF-8 and a final line without a newline.
+void TestBackendLogs::startupWithLargeLog()
+{
+    QSettings().setValue(QStringLiteral("geo/profiles/Default"), QVariantList{});
+    QByteArray body = QByteArray("2026-07-01 10:00:00\tINFO\told session\n").repeated(100000);
+    body += "not-restored\n";
+    for (int i = 0; i < 199; ++i) {
+        body += "2026-07-01 10:00:00\tINFO\trow " + QByteArray::number(i) + " "
+                + QStringLiteral("пример").toUtf8().repeated(30) + "\r\n\r\n";
+    }
+    body += "final line";
+    writeLog(logPath(), body);
+
+    QString text;
+    QBENCHMARK_ONCE {
+        Backend backend;
+        text = backend.logText();
+    }
+    QVERIFY(!text.contains(QStringLiteral("not-restored")));
+    QVERIFY(text.contains(QStringLiteral("row 0 пример")));
+    QVERIFY(text.contains(QStringLiteral("row 198 пример")));
+    QVERIFY(text.contains(QStringLiteral("final line")));
+    QVERIFY(!text.contains(QChar::ReplacementCharacter));
 }
 
 // The file also holds the trim marker and, historically, core lines that were

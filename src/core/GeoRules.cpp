@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
-#include <unordered_set>
+#include <utility>
 
 namespace freetunnel {
 
@@ -157,34 +157,17 @@ std::optional<std::string> normalisedDomain(QString name)
     return std::string(latin.constData(), static_cast<size_t>(latin.size()));
 }
 
-// "a.b.c.d/n" or "x::/n", with the host bits cleared; an address alone gets its
-// full length. Empty when it is neither.
-QString normalisedSubnet(const QString &text)
+QString formattedSubnet(const QHostAddress &address, int prefix)
 {
-    const QString t = text.trimmed();
-    if (t.isEmpty())
-        return {};
-    QPair<QHostAddress, int> subnet;
-    if (t.contains(QLatin1Char('/'))) {
-        subnet = QHostAddress::parseSubnet(t);
-    } else {
-        const QHostAddress a(t);
-        if (a.isNull())
-            return {};
-        subnet = {a, a.protocol() == QAbstractSocket::IPv6Protocol ? 128 : 32};
-    }
-    if (subnet.first.isNull() || subnet.second < 0)
-        return {};
     // Host bits cleared here: QHostAddress::parseSubnet leaves them in place
     // within a partly covered byte of an IPv6 address (2a14:e900::/29 stays as
     // it is), and two spellings of one subnet would not be the same entry.
-    const int prefix = subnet.second;
     QHostAddress network;
-    if (subnet.first.protocol() == QAbstractSocket::IPv4Protocol) {
+    if (address.protocol() == QAbstractSocket::IPv4Protocol) {
         const quint32 mask = prefix == 0 ? 0 : ~quint32(0) << (32 - prefix);
-        network = QHostAddress(subnet.first.toIPv4Address() & mask);
+        network = QHostAddress(address.toIPv4Address() & mask);
     } else {
-        Q_IPV6ADDR a = subnet.first.toIPv6Address();
+        Q_IPV6ADDR a = address.toIPv6Address();
         for (int i = 0; i < 16; ++i) {
             const int keep = std::clamp(prefix - i * 8, 0, 8);
             a.c[i] = static_cast<quint8>(a.c[i] & (0xff00 >> keep));
@@ -194,17 +177,33 @@ QString normalisedSubnet(const QString &text)
     return network.toString() + QLatin1Char('/') + QString::number(prefix);
 }
 
-QString subnetFromBytes(std::string_view ip, uint64_t prefix)
+using Subnet = QPair<QHostAddress, int>;
+
+bool tooWide(const Subnet &subnet)
+{
+    return subnet.second < (subnet.first.protocol() == QAbstractSocket::IPv6Protocol ? 16 : 8);
+}
+
+Subnet textSubnet(const QString &text)
+{
+    const QString t = text.trimmed();
+    if (t.contains(QLatin1Char('/')))
+        return QHostAddress::parseSubnet(t);
+    const QHostAddress address(t);
+    return {address, address.protocol() == QAbstractSocket::IPv6Protocol ? 128 : 32};
+}
+
+Subnet subnetFromBytes(std::string_view ip, uint64_t prefix)
 {
     if (ip.size() == 4 && prefix <= 32) {
         const auto *b = reinterpret_cast<const uint8_t *>(ip.data());
         const quint32 v = (quint32(b[0]) << 24) | (quint32(b[1]) << 16) | (quint32(b[2]) << 8) | b[3];
-        return normalisedSubnet(QHostAddress(v).toString() + QLatin1Char('/') + QString::number(prefix));
+        return {QHostAddress(v), int(prefix)};
     }
     if (ip.size() == 16 && prefix <= 128) {
         Q_IPV6ADDR a{};
         std::copy(ip.begin(), ip.end(), reinterpret_cast<char *>(a.c));
-        return normalisedSubnet(QHostAddress(a).toString() + QLatin1Char('/') + QString::number(prefix));
+        return {QHostAddress(a), int(prefix)};
     }
     return {};
 }
@@ -212,6 +211,8 @@ QString subnetFromBytes(std::string_view ip, uint64_t prefix)
 // What one list adds, kept to itself until the whole list has been read: a list
 // that fails half way adds nothing.
 struct Collector {
+    explicit Collector(GeoDirection route) : direction(route) {}
+
     GeoDirection direction;
     std::vector<std::string> entries;
     GeoListStats stats;
@@ -229,18 +230,16 @@ struct Collector {
         ++stats.entries;
     }
 
-    void subnet(const QString &cidr)
+    void subnet(const Subnet &network)
     {
-        if (cidr.isEmpty() || (direction == GeoDirection::Bypass && isTooWideToBypass(cidr))) {
+        // Check the binary prefix before formatting. Parsing the resulting
+        // text again for each GeoIP entry used to dominate list loading.
+        if (network.first.isNull() || network.second <= 0
+                || (direction == GeoDirection::Bypass && tooWide(network))) {
             ++stats.skipped;
             return;
         }
-        // Every address of its kind is refused either way: a list cannot mean it.
-        if (cidr.endsWith(QLatin1String("/0"))) {
-            ++stats.skipped;
-            return;
-        }
-        entries.push_back(cidr.toStdString());
+        entries.push_back(formattedSubnet(network.first, network.second).toStdString());
         ++stats.entries;
     }
 };
@@ -306,7 +305,6 @@ bool readIpCidr(std::string_view msg, Collector *c)
 
 struct DatCategory {
     QString code;
-    std::vector<std::string_view> items;
     bool reverse = false;
 };
 
@@ -316,13 +314,10 @@ bool decodeDatCategory(std::string_view msg, GeoListKind kind, DatCategory *cate
     uint32_t field = 0;
     uint32_t wire = 0;
     while (r.next(&field, &wire)) {
-        if ((field == 1 || field == 2) && wire == 2) {
+        if (field == 1 && wire == 2) {
             std::string_view value;
             if (!r.bytes(&value)) return false;
-            if (field == 1)
-                category->code = QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
-            else
-                category->items.push_back(value);
+            category->code = QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
         } else if (kind == GeoListKind::Ips && field == 3 && wire == 0) {
             uint64_t flag = 0;
             if (!r.varint(&flag)) return false;
@@ -334,7 +329,8 @@ bool decodeDatCategory(std::string_view msg, GeoListKind kind, DatCategory *cate
     return !r.failed();
 }
 
-// Decode all spans first: protobuf does not require the category name to come first.
+// The last code and reverse flag may follow the members. Validate framing for
+// all categories, then visit members only for the ones we actually need.
 bool readDatEntry(std::string_view msg, const QString &category, GeoListKind kind, Collector *c,
                   bool *matched, QString *error)
 {
@@ -346,11 +342,20 @@ bool readDatEntry(std::string_view msg, const QString &category, GeoListKind kin
         *error = QCoreApplication::translate("GeoRules", "category %1 is an inverted match, which cannot be used").arg(decoded.code);
         return false;
     }
-    for (const std::string_view item : decoded.items) {
+    WireReader reader(msg);
+    uint32_t field = 0;
+    uint32_t wire = 0;
+    while (reader.next(&field, &wire)) {
+        if (field != 2 || wire != 2) {
+            if (!reader.skip(wire)) return false;
+            continue;
+        }
+        std::string_view item;
+        if (!reader.bytes(&item)) return false;
         const bool ok = kind == GeoListKind::Sites ? readSiteDomain(item, c) : readIpCidr(item, c);
         if (!ok) return false;
     }
-    return true;
+    return !reader.failed();
 }
 
 bool readDat(const QByteArray &data, const GeoSource &source, GeoListKind kind, Collector *c,
@@ -426,7 +431,7 @@ void readText(const QByteArray &data, Collector *c)
         } else if (prefix == QLatin1String("keyword") || prefix == QLatin1String("regexp")
                    || prefix == QLatin1String("include")) {
             ++c->stats.skipped;
-        } else if (const QString cidr = normalisedSubnet(line); !cidr.isEmpty()) {
+        } else if (const auto cidr = textSubnet(line); !cidr.first.isNull() && cidr.second >= 0) {
             c->subnet(cidr);
         } else {
             c->domain(line, true);
@@ -482,7 +487,7 @@ bool appendGeoEntries(const QByteArray &data, const GeoSource &source, GeoListKi
                       GeoDirection direction, std::vector<std::string> *out,
                       GeoListStats *stats, QString *error)
 {
-    Collector c{direction, {}, {}};
+    Collector c(direction);
     QString why;
     if (source.dat) {
         if (!readDat(data, source, kind, &c, &why)) {
@@ -498,8 +503,11 @@ bool appendGeoEntries(const QByteArray &data, const GeoSource &source, GeoListKi
             *error = QCoreApplication::translate("GeoRules", "the list has no entries that can be used");
         return false;
     }
-    out->insert(out->end(), std::make_move_iterator(c.entries.begin()),
-                std::make_move_iterator(c.entries.end()));
+    if (out->empty())
+        *out = std::move(c.entries);
+    else
+        out->insert(out->end(), std::make_move_iterator(c.entries.begin()),
+                    std::make_move_iterator(c.entries.end()));
     if (stats) {
         stats->entries += c.stats.entries;
         stats->skipped += c.stats.skipped;
@@ -528,8 +536,7 @@ bool isTooWideToBypass(const QString &cidr)
     const QPair<QHostAddress, int> subnet = QHostAddress::parseSubnet(cidr);
     if (subnet.first.isNull())
         return false;
-    const bool v6 = subnet.first.protocol() == QAbstractSocket::IPv6Protocol;
-    return subnet.second < (v6 ? 16 : 8);
+    return tooWide(subnet);
 }
 
 } // namespace freetunnel

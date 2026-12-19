@@ -18,6 +18,7 @@
 #include <QTcpSocket>
 #include <QTemporaryFile>
 #include <QTimer>
+#include <utility>
 
 #if defined(Q_OS_UNIX)
 #include <sys/stat.h>
@@ -166,11 +167,11 @@ void VpnHelperClient::setAppRules(const std::vector<std::string> &rules) {
     }
 }
 
-void VpnHelperClient::setSplitRouting(const std::vector<std::string> &exclusions, bool selective,
-                                      const std::vector<std::string> &appRules) {
-    m_exclusions = exclusions;
+void VpnHelperClient::setSplitRouting(std::vector<std::string> exclusions, bool selective,
+                                      std::vector<std::string> appRules) {
+    m_exclusions = std::move(exclusions);
     m_selective = selective;
-    m_appRules = appRules;
+    m_appRules = std::move(appRules);
     if (!m_helloAcked || m_stageRoutingForConnect)
         return; // handleReadyEvent() sends them all
     QJsonArray domains;

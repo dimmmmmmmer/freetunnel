@@ -5,10 +5,8 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.TreeSet;
 
 /**
@@ -103,19 +101,28 @@ final class GeoLists {
             fail();
             return 0;
         }
+        private int byteCount() {
+            long length = varint();
+            if (failed || length < 0 || length > end - pos) { fail(); return -1; }
+            return (int) length;
+        }
         /** The span of a length-delimited field: [start, end) in data; null on bad data. */
         int[] bytes() {
-            long len = varint();
-            if (failed || len < 0 || len > end - pos) { fail(); return null; }
-            int[] span = {pos, pos + (int) len};
-            pos += (int) len;
-            return span;
+            int length = byteCount();
+            if (length < 0) return null;
+            int start = pos;
+            pos += length;
+            return new int[] {start, pos};
         }
         boolean skip() {
             switch (wire) {
                 case 0: varint(); return !failed;
                 case 1: return advance(8);
-                case 2: return bytes() != null;
+                case 2:
+                    int length = byteCount();
+                    if (length < 0) return false;
+                    pos += length;
+                    return true;
                 case 5: return advance(4);
                 default: return fail(); // groups are not in these files
             }
@@ -348,22 +355,17 @@ final class GeoLists {
         if (!found) throw new Refused("the file has no category " + source.category);
     }
 
-    // One GeoSite or GeoIP message: its code (field 1), and if it is the category asked for, its entries (field 2). The code comes
-    // first in every file seen, but nothing in the format says so: the entries' spans are kept until it is known.
+    // The final code and reverse flag may follow the members. Check every field's framing,
+    // but walk the members a second time only in the selected category.
     private static boolean readEntry(byte[] data, int[] span, String category, Kind kind, Collector c) throws Refused {
         Wire r = new Wire(data, span[0], span[1]);
         String code = "";
-        List<int[]> items = new ArrayList<>();
         boolean reverse = false;
         while (r.next()) {
             if (r.field == 1 && r.wire == 2) {
                 int[] v = r.bytes();
                 if (v == null) break;
                 code = new String(data, v[0], v[1] - v[0], StandardCharsets.UTF_8);
-            } else if (r.field == 2 && r.wire == 2) {
-                int[] v = r.bytes();
-                if (v == null) break;
-                items.add(v);
             } else if (kind == Kind.IPS && r.field == 3 && r.wire == 0) {
                 // GeoIP.reverse_match (inverse_match in V2Ray).
                 reverse = r.varint() != 0;
@@ -375,11 +377,23 @@ final class GeoLists {
         if (!code.equalsIgnoreCase(category)) return false;
         // "Every address but these": nothing the core can be given as a list.
         if (reverse) throw new Refused("category " + code + " is an inverted match, which cannot be used");
-        for (int[] item : items) {
+        readMembers(data, span, kind, c);
+        return true;
+    }
+
+    private static void readMembers(byte[] data, int[] span, Kind kind, Collector c) throws Refused {
+        Wire r = new Wire(data, span[0], span[1]);
+        while (r.next()) {
+            if (r.field != 2 || r.wire != 2) {
+                if (!r.skip()) break;
+                continue;
+            }
+            int[] item = r.bytes();
+            if (item == null) break;
             boolean ok = kind == Kind.SITES ? readDomain(data, item, c) : readCidr(data, item, c);
             if (!ok) throw new Refused("the file is damaged");
         }
-        return true;
+        if (r.failed) throw new Refused("the file is damaged");
     }
 
     private static boolean readDomain(byte[] data, int[] span, Collector c) {
