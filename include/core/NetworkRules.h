@@ -117,15 +117,7 @@ public:
     std::optional<bool> observe(const NetworkLink &link, const NetworkRules &rules,
                                 bool running = false, qint64 now = 0)
     {
-        if (!rules.active || link.type == Transport::Unknown || link.type == Transport::Offline) {
-            cancelPending();
-            if (link.type == Transport::Offline) {
-                m_last.reset();
-                m_manual = false;
-            }
-            if (!m_manual) m_status = rules.active ? QStringLiteral("waiting") : QString{};
-            return {};
-        }
+        if (!available(link, rules)) return {};
         if (m_skipFirst) {
             m_skipFirst = false;
             m_last = link;
@@ -134,34 +126,51 @@ public:
         if (m_manual) return {};
 
         const bool connect = rules.shouldConnect(link);
-        m_status.clear();
-        if (!connect) {
-            if (link.type == Transport::Wifi && rules.needsName() && !validWifiName(link.ssid))
-                m_status = QStringLiteral("unknown");
-            else
-                m_status = rules.through ? QStringLiteral("unselected") : QStringLiteral("bypass");
-        }
+        m_status = connect ? QString{} : explanation(link, rules);
         if (link == m_last) {
             cancelPending();
             return {};
         }
-        if (!connect) {
-            // Wi-Fi uses the chosen delay. Keep the two-sample guard for
-            // other transient routes and never delay a connection.
-            const bool timed = running && link.type == Transport::Wifi;
-            if (m_pending != link) {
-                m_pending = link;
-                m_deadline = timed ? now + 1000 * rules.delaySeconds : 0;
-                if (!timed) return {};
-            }
-            if (timed && now < m_deadline) return {};
-        }
+        if (!connect && waitingToStop(link, rules, running, now)) return {};
         m_last = link;
         cancelPending();
         return connect;
     }
 
 private:
+    bool available(const NetworkLink &link, const NetworkRules &rules)
+    {
+        if (rules.active && link.type != Transport::Unknown && link.type != Transport::Offline)
+            return true;
+        cancelPending();
+        if (link.type == Transport::Offline) {
+            m_last.reset();
+            m_manual = false;
+        }
+        if (!m_manual) m_status = rules.active ? QStringLiteral("waiting") : QString{};
+        return false;
+    }
+
+    static QString explanation(const NetworkLink &link, const NetworkRules &rules)
+    {
+        if (link.type == Transport::Wifi && rules.needsName() && !validWifiName(link.ssid))
+            return QStringLiteral("unknown");
+        return rules.through ? QStringLiteral("unselected") : QStringLiteral("bypass");
+    }
+
+    bool waitingToStop(const NetworkLink &link, const NetworkRules &rules, bool running, qint64 now)
+    {
+        const bool changed = m_pending != link;
+        m_pending = link;
+        // Keep the two-sample guard for transient routes outside Wi-Fi.
+        if (!running || link.type != Transport::Wifi) {
+            m_deadline = 0;
+            return changed;
+        }
+        if (changed || !m_deadline) m_deadline = now + 1000 * rules.delaySeconds;
+        return now < m_deadline;
+    }
+
     std::optional<NetworkLink> m_last;
     std::optional<NetworkLink> m_pending;
     qint64 m_deadline = 0;

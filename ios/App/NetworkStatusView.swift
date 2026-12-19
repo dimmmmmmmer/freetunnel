@@ -29,7 +29,7 @@ struct NetworkStatusView: View {
             }
             guard enabled == true, phase == .active else { return }
             let monitor = NWPathMonitor()
-            let paths = AsyncStream<NWPath>(bufferingPolicy: .bufferingNewest(1)) { stream in
+            let paths = AsyncStream<Network.NWPath>(bufferingPolicy: .bufferingNewest(1)) { stream in
                 stream.onTermination = { _ in monitor.cancel() }
                 monitor.pathUpdateHandler = { path in stream.yield(path) }
                 monitor.start(queue: DispatchQueue(label: "org.freetunnel.networkStatus"))
