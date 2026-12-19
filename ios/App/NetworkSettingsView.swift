@@ -83,7 +83,7 @@ struct NetworkSettingsView: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Toggle("Enable auto-connect", isOn: $draft.enabled)
+            Toggle("Manage VPN automatically", isOn: $draft.enabled)
                 .accessibilityIdentifier("network-enabled")
             if draft.enabled {
                 AppPicker(
@@ -117,11 +117,9 @@ struct NetworkSettingsView: View {
     }
 
     var body: some View {
-        AppDialog(title: "Auto-connect", close: close) {
-            ViewThatFits(in: .vertical) {
-                form.fixedSize(horizontal: false, vertical: true)
-                ScrollView { form }
-            }
+        AppDialog(title: "VPN by network", close: close) {
+            // Keep the text field in one view when the keyboard reduces the available height.
+            ContentSizedScrollView { form }
             HStack(spacing: 10) {
                 if draft.enabled && !draft.selected.wifi {
                     Button("Add current network", action: addCurrent)

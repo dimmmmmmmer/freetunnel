@@ -347,6 +347,7 @@ class FreeTunnelVpnService : VpnService() {
     }
 
     private fun startConnection(intent: Intent?, startId: Int, epoch: Long) {
+        main.removeCallbacks(refreshPausedNotice)
         val previous = client
         establishedThisRequest = false
         try {
@@ -391,21 +392,39 @@ class FreeTunnelVpnService : VpnService() {
         }
     }
 
+    // Android may drop a rapid burst of notification updates when the tunnel stops.
+    // Retry once after it settles, and only for the current idle, manually paused service.
+    private val refreshPausedNotice = Runnable {
+        execute {
+            if (owner === this && !destroyed && servedStartId == latestStartId &&
+                currentState == 0 && retainedTun == null && NetworkAutomation.enabled(prefs) &&
+                networkReason == NetworkPolicy.Reason.MANUAL) {
+                startForeground(NOTIFICATION_ID, idleNotification())
+            }
+        }
+    }
+
+    private fun idleNotification(): Notification {
+        val waiting = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_popup_sync)
+            .setContentTitle("FreeTunnel")
+            .setContentText(networkMessage(this).ifBlank { getString(R.string.network_waiting) })
+            .setContentIntent(openApp()).setOngoing(true).setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+        if (networkReason == NetworkPolicy.Reason.MANUAL) {
+            waiting.addAction(0, getString(R.string.network_resume), serviceAction(ACTION_RESUME_RULES, 3))
+        }
+        return waiting.build()
+    }
+
     // Keep the existing foreground service while opted in. A network callback
     // alone cannot reliably launch a new service from the background.
     private fun idleOrStop() {
         if (destroyed || servedStartId != latestStartId) return
+        main.removeCallbacks(refreshPausedNotice)
         if (NetworkAutomation.enabled(prefs)) {
-            val waiting = NotificationCompat.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_popup_sync)
-                .setContentTitle("FreeTunnel")
-                .setContentText(networkMessage(this).ifBlank { getString(R.string.network_waiting) })
-                .setContentIntent(openApp()).setOngoing(true).setOnlyAlertOnce(true)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-            if (networkReason == NetworkPolicy.Reason.MANUAL) {
-                waiting.addAction(0, getString(R.string.network_resume), serviceAction(ACTION_RESUME_RULES, 3))
-            }
-            startForeground(NOTIFICATION_ID, waiting.build())
+            startForeground(NOTIFICATION_ID, idleNotification())
+            if (networkReason == NetworkPolicy.Reason.MANUAL) main.postDelayed(refreshPausedNotice, 2_000)
         } else {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelfResult(servedStartId)
@@ -689,6 +708,7 @@ class FreeTunnelVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        main.removeCallbacks(refreshPausedNotice)
         GeoRepository.get(this).removeObserver(geoListener)
         geoGate.cancel()
         destroyed = true

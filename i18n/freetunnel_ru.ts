@@ -1300,12 +1300,12 @@
         <translation>Имя сети недоступно. Проверьте доступ к геопозиции или введите имя вручную.</translation>
     </message>
     <message>
-        <source>Auto-connect</source>
-        <translation>Автоподключение</translation>
+        <source>VPN by network</source>
+        <translation>VPN по сетям</translation>
     </message>
     <message>
-        <source>Enable auto-connect</source>
-        <translation>Включить автоподключение</translation>
+        <source>Manage VPN automatically</source>
+        <translation>Управлять VPN автоматически</translation>
     </message>
     <message>
         <source>Mode</source>
@@ -1648,8 +1648,8 @@
         <translation>В звонках WebRTC запрос внешнего IP (STUN) идёт через VPN. Приложения из списка «Без VPN» сохраняют свой маршрут.</translation>
     </message>
     <message>
-        <source>Auto-connect</source>
-        <translation>Автоподключение</translation>
+        <source>VPN by network</source>
+        <translation>VPN по сетям</translation>
     </message>
     <message>
         <source>Edit</source>

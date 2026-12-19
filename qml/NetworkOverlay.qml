@@ -121,7 +121,7 @@ Item {
         MouseArea { anchors.fill: parent; onClicked: card.forceActiveFocus() }
         DialogHeader {
             id: header; theme: dialog.theme; backName: "networkBack"
-            title: qsTr("Auto-connect")
+            title: qsTr("VPN by network")
             onBack: dialog.shell.overlay = ""
         }
         Flickable {
@@ -137,7 +137,7 @@ Item {
             contentWidth: width; contentHeight: form.implicitHeight; clip: true
             ColumnLayout {
                 id: form; width: parent.width; spacing: 10; enabled: !dialog.reading
-                SwitchRow { label: qsTr("Enable auto-connect"); key: "active" }
+                SwitchRow { label: qsTr("Manage VPN automatically"); key: "active" }
                 ColumnLayout {
                     visible: !!dialog.draft.active
                     Layout.fillWidth: true; spacing: 10

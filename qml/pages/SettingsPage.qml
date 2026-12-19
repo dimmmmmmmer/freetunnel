@@ -41,14 +41,14 @@ Item {
             Sep { theme: settingsRoot.theme }
             RowLayout { Layout.fillWidth: true; Layout.preferredHeight: 42
                 Text { Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight
-                       text: qsTr("Auto-connect"); color: theme.text; font.pixelSize: 14 }
+                       text: qsTr("VPN by network"); color: theme.text; font.pixelSize: 14 }
                 Text {
                     objectName: "networkSettings"
                     text: backend.networkRules.active ? qsTr("Edit") : qsTr("Set up")
                     color: networkMouse.containsMouse || activeFocus ? theme.text : theme.accent
                     font.pixelSize: 14; activeFocusOnTab: true
                     Accessible.role: Accessible.Button
-                    Accessible.name: qsTr("Auto-connect")
+                    Accessible.name: qsTr("VPN by network")
                     Accessible.onPressAction: settingsRoot.shell.overlay = "networks"
                     Keys.onReturnPressed: settingsRoot.shell.overlay = "networks"
                     Keys.onSpacePressed: settingsRoot.shell.overlay = "networks"

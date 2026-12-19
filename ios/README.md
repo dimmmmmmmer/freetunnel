@@ -9,7 +9,7 @@ automatic list refresh, connection controls, kill switch, logs, and Russian/Engl
 Desktop tray/hotkeys and consumer per-app split tunnelling are not iOS features.
 Apple only supports per-app VPN for managed apps on MDM-enrolled devices.
 
-Auto-connect uses iOS VPN On Demand with the selected configuration.
+*VPN by network* uses iOS VPN On Demand with the selected configuration.
 Bypass VPN disconnects on selected networks. Through VPN connects only on
 selected networks. Each mode saves its own Wi-Fi names and network types.
 Selecting all Wi-Fi preserves the names. The final rule covers other

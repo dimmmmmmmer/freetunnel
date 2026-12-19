@@ -128,15 +128,15 @@ Android-only list.
 - **General**: *Language* (English or Русский; it recreates the activity, which comes back on Settings;
   Android 13 and up keeps the choice itself, with its own per-app language setting listing the same two,
   and before that the app wraps its contexts, the VPN service's notifications and the tile's words
-  too, in the saved one), *Theme* (System, Light or Dark), *Connect on startup* and *Auto-connect*.
+  too, in the saved one), *Theme* (System, Light or Dark), *Connect on startup* and *VPN by network*.
   *Bypass VPN* disconnects on the selected networks and connects everywhere else.
   *Through VPN* connects only on the selected networks. Each mode saves its own set of
   Wi-Fi names, all Wi-Fi, mobile data and Ethernet. The all-Wi-Fi switch takes priority
-  over individual names without deleting them. Auto-connect is off by default and
+  over individual names without deleting them. *Manage VPN automatically* is off by default and
   takes precedence over *Connect on startup*. FreeTunnel keeps a monitoring notification while
   disconnected and resumes monitoring after a reboot. A manual choice lasts until the default
   network changes. On a recognized Wi-Fi network, a manual pause survives reconnection
-  and reboot. Tap *Resume auto-connect* in the notification to apply your rules again.
+  and reboot. Tap *Resume network rules* in the notification to apply your rules again.
   When Android reports a sign-in page, a new automatic connection waits
   for sign-in and an existing VPN stays up. System Always-on takes priority.
   In *Wi-Fi networks*, adding the current network records both its name and Android network ID.

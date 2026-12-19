@@ -47,7 +47,7 @@ struct SettingsView: View {
                         Divider().overlay(AppStyle.border)
                         Button { state.dialog = .networks } label: {
                             HStack {
-                                Text("Auto-connect")
+                                Text("VPN by network")
                                 Spacer()
                                 Text(LocalizedStringKey(state.preferences.networks.enabled ? "Edit" : "Set up"))
                                     .foregroundStyle(AppStyle.accent)

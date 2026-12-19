@@ -257,20 +257,20 @@
 /* Subscription fetch statuses, as on desktop */
 "subscriptionDenied" = "Access denied; import a new link from your provider";
 "subscriptionNoUpdates" = "This server doesn't offer updates now";
-"Auto-connect" = "Auto-connect";
+"VPN by network" = "VPN by network";
 "Set up" = "Set up";
-"Enable auto-connect" = "Enable auto-connect";
+"Manage VPN automatically" = "Manage VPN automatically";
 "Mobile data" = "Mobile data";
 "All Wi-Fi networks" = "All Wi-Fi networks";
 "Wi-Fi networks" = "Wi-Fi networks";
 "Wi-Fi network name" = "Wi-Fi network name";
 "Add current network" = "Add current network";
 "Use exact Wi-Fi names on iOS." = "Use exact Wi-Fi names on iOS.";
-"Auto-connect is off in iOS" = "Auto-connect is off in iOS";
+"Network rules are off in iOS" = "Network rules are off in iOS";
 "Waiting for a network" = "Waiting for a network";
 "This network bypasses VPN" = "This network bypasses VPN";
 "This network is not selected for VPN" = "This network is not selected for VPN";
-"iOS manages auto-connect" = "iOS manages auto-connect";
+"iOS manages VPN by network" = "iOS manages VPN by network";
 "Other networks (including Ethernet)" = "Other networks (including Ethernet)";
 "Enter a Wi-Fi name up to 32 bytes." = "Enter a Wi-Fi name up to 32 bytes.";
 "Wi-Fi name unavailable. Enter it manually." = "Wi-Fi name unavailable. Enter it manually.";
