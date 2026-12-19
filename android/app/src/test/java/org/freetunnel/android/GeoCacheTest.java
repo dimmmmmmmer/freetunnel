@@ -32,12 +32,29 @@ public class GeoCacheTest {
         }
     }
 
+    @Test public void oversizedFileIsRejectedBeforeAllocation() throws Exception {
+        Path directory = temporary.newFolder().toPath();
+        GeoCache cache = new GeoCache(directory);
+        cache.store(SOURCE, GeoLists.Kind.SITES, false, bytes("domain:example.com\n"));
+        try (java.util.stream.Stream<Path> files = Files.list(directory);
+             java.io.RandomAccessFile file = new java.io.RandomAccessFile(
+                     files.findFirst().orElseThrow(AssertionError::new).toFile(), "rw")) {
+            file.setLength(GeoCache.MAX_BYTES + 1L);
+        }
+        try {
+            cache.load(SOURCE, GeoLists.Kind.SITES, false);
+            fail("An oversized file must be refused");
+        } catch (GeoLists.Refused expected) {
+            assertEquals("Geo list is too large", expected.getMessage());
+        }
+    }
+
     @Test public void corruptedCacheIsRejected() throws Exception {
         Path directory = temporary.newFolder().toPath();
         GeoCache cache = new GeoCache(directory);
         cache.store(SOURCE, GeoLists.Kind.SITES, false, bytes("domain:example.com\n"));
         try (java.util.stream.Stream<Path> files = Files.list(directory)) {
-            Files.write(files.findFirst().orElseThrow(), bytes("<html>Unavailable</html>"));
+            Files.write(files.findFirst().orElseThrow(AssertionError::new), bytes("<html>Unavailable</html>"));
         }
         try {
             cache.load(SOURCE, GeoLists.Kind.SITES, false);

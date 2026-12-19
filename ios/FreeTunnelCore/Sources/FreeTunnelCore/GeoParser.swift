@@ -88,14 +88,21 @@ private struct ListParser {
 
     mutating func readDatabase(_ data: Data, category: String) throws {
         var root = ProtoReader(data)
+        let requested = category.lowercased()
         var found = false
         while let field = try root.next() {
-            guard field.number == 1, let blob = field.bytes else { continue }
-            let record = try DatabaseRecord(blob)
-            guard record.code.lowercased() == category.lowercased() else { continue }
-            guard kind != .ips || !record.inverted else { throw ClientError.unsupportedFormat }
+            guard field.number == 1, let range = field.range else { continue }
+            let record = data[range]
+            // The final code and inversion flag can come after the members. Check
+            // framing in every category, then visit members only in matches.
+            let metadata = try DatabaseRecord(record)
+            guard metadata.code.lowercased() == requested else { continue }
+            guard kind != .ips || !metadata.inverted else { throw ClientError.unsupportedFormat }
             found = true
-            for member in record.members { try readMember(member) }
+            var reader = ProtoReader(record)
+            while let member = try reader.next() {
+                if member.number == 2, let bytes = member.range { try readMember(data[bytes]) }
+            }
         }
         guard found else { throw ClientError.emptyList }
     }
@@ -108,7 +115,7 @@ private struct ListParser {
         let dataField = kind == .sites ? 2 : 1
         while let part = try reader.next() {
             if part.number == typeField { type = part.integer ?? 0 }
-            if part.number == dataField { bytes = part.bytes ?? Data() }
+            if part.number == dataField { bytes = part.range.map { data[$0] } ?? Data() }
         }
         if kind == .sites {
             try readDomain(bytes, type: type)
@@ -175,16 +182,13 @@ private struct ListParser {
 
 private struct DatabaseRecord {
     var code = ""
-    var members: [Data] = []
     var inverted = false
 
     init(_ data: Data) throws {
         var reader = ProtoReader(data)
         while let field = try reader.next() {
             switch field.number {
-            case 1: code = field.bytes.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-            case 2:
-                if let bytes = field.bytes { members.append(bytes) }
+            case 1: code = field.range.flatMap { String(data: data[$0], encoding: .utf8) } ?? ""
             case 3: inverted = (field.integer ?? 0) != 0
             default: break
             }
@@ -196,15 +200,18 @@ private struct ProtoReader {
     struct Field {
         var number: Int
         var integer: UInt64?
-        var bytes: Data?
+        var range: Range<Int>?
     }
     let data: Data
-    var offset = 0
-    init(_ data: Data) { self.data = Data(data) }
+    var offset: Int
+    init(_ data: Data) {
+        self.data = data
+        offset = data.startIndex  // Slices keep the original file's indices.
+    }
     mutating func varint() throws -> UInt64 {
         var result: UInt64 = 0
         for shift in stride(from: 0, through: 63, by: 7) {
-            guard offset < data.count else { throw ClientError.invalidList }
+            guard offset < data.endIndex else { throw ClientError.invalidList }
             let byte = data[offset]
             offset += 1
             if shift == 63 && byte > 1 { throw ClientError.invalidList }
@@ -214,7 +221,7 @@ private struct ProtoReader {
         throw ClientError.invalidList
     }
     mutating func next() throws -> Field? {
-        if offset == data.count { return nil }
+        if offset == data.endIndex { return nil }
         let tag = try varint()
         guard tag >> 3 > 0 else { throw ClientError.invalidList }
         var field = Field(number: Int(tag >> 3))
@@ -222,12 +229,12 @@ private struct ProtoReader {
         case 0: field.integer = try varint()
         case 2:
             let length = try varint()
-            guard length <= UInt64(data.count - offset) else { throw ClientError.invalidList }
-            field.bytes = data.subdata(in: offset..<(offset + Int(length)))
+            guard length <= UInt64(data.endIndex - offset) else { throw ClientError.invalidList }
+            field.range = offset..<(offset + Int(length))
             offset += Int(length)
         case 1, 5:
             let length = tag & 7 == 1 ? 8 : 4
-            guard length <= data.count - offset else { throw ClientError.invalidList }
+            guard length <= data.endIndex - offset else { throw ClientError.invalidList }
             offset += length
         default: throw ClientError.invalidList
         }

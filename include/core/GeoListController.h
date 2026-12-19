@@ -26,6 +26,8 @@ public:
     static QString key(const GeoListDefinition &definition);
 signals:
     void changed();
+    // Status, errors and refresh timestamps update the UI without replacing live rules.
+    void rulesChanged(const QString &identity);
 private:
     void schedule();
     void enqueue(const QString &key, bool force);

@@ -229,12 +229,14 @@ extension AppState {
             try encoder.encode(snapshot).write(
                 to: cachePath(list.id),
                 options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            let previous = snapshots[list.id]
             snapshots[list.id] = snapshot
             geoErrors.removeValue(forKey: list.id)
-            if let selected,
-                preferences.routing(for: selected).lists.contains(where: {
-                    $0.id == list.id && $0.enabled
-                }) {
+            guard let selected else { return }
+            let routing = preferences.routing(for: selected)
+            if routing.enabled, routing.lists.contains(where: {
+                $0.id == list.id && $0.enabled && $0.source == list.source && $0.kind == list.kind
+            }), !snapshot.hasSameRules(as: previous) {
                 reapplySelected()
             }
         } catch {

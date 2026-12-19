@@ -8,9 +8,12 @@ import java.util.Locale
 object SplitRules {
     // Compile once for the tens of thousands of addresses in the geo lists.
     private val IPV6 = Regex("[0-9a-fA-F:.]+")
-    private val OCTET = Regex("0|[1-9][0-9]{0,2}")
     private val LABEL = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
     fun tokens(raw: String) = raw.split(Regex("[\\s,;]+")).filter { it.isNotBlank() }
+    private fun validOctet(value: String): Boolean =
+        value.length in 1..3 && (value.length == 1 || value[0] != '0') &&
+            value.all { it in '0'..'9' } && value.toInt() <= 255
+
     fun subnet(raw: String): String? {
         val parts = raw.trim().split('/')
         if (parts.size > 2) return null
@@ -20,7 +23,7 @@ object SplitRules {
             128
         } else {
             val octets = host.split('.')
-            if (octets.size != 4 || octets.any { !it.matches(OCTET) || it.toInt() > 255 }) return null
+            if (octets.size != 4 || !octets.all(::validOctet)) return null
             32
         }
         val prefix = if (parts.size == 2) parts[1].toIntOrNull()?.takeIf { it in 0..bits } ?: return null else bits
@@ -28,10 +31,22 @@ object SplitRules {
     }
     /** Numeric CIDRs only; preserve IPv6 mapped addresses as a 128-bit family. */
     fun coversAddressFamily(routes: List<String>): Boolean = listOf(32, 128).any { bits ->
-        val intervals = routes.mapNotNull { raw ->
+        val counts = IntArray(bits + 1)
+        val cidrs = routes.mapNotNull { raw ->
+            if ((':' in raw) != (bits == 128)) return@mapNotNull null
             val cidr = subnet(raw) ?: return@mapNotNull null
+            counts[cidr.substringAfter('/').toInt()]++
+            cidr
+        }
+        // Even counting every overlapping range in full, most geo lists are
+        // too small to cover a family. Only sort intervals if coverage is possible.
+        val total = counts.indices.filter { counts[it] != 0 }.sumOf { prefix ->
+            BigInteger.valueOf(counts[prefix].toLong()).shiftLeft(bits - prefix)
+        }
+        val size = BigInteger.ONE.shiftLeft(bits)
+        if (total < size) return@any false
+        val intervals = cidrs.map { cidr ->
             val host = cidr.substringBefore('/')
-            if ((if (':' in host) 128 else 32) != bits) return@mapNotNull null
             var bytes = InetAddress.getByName(host).address
             if (bits == 128 && bytes.size == 4) {
                 bytes = ByteArray(10) + byteArrayOf(0xff.toByte(), 0xff.toByte()) + bytes
@@ -45,7 +60,7 @@ object SplitRules {
             if (first > next) break
             if (last >= next) next = last.add(BigInteger.ONE)
         }
-        next >= BigInteger.ONE.shiftLeft(bits)
+        next >= size
     }
     fun core(raw: String): String? {
         val v = raw.trim().lowercase(Locale.ROOT)

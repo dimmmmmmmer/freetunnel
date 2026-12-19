@@ -109,6 +109,8 @@ private slots:
     void geositeTakesOneCategoryInEveryCase();
     void geositeDomainTypesMapToWhatTheCoreMatches();
     void geoipGivesNormalisedSubnets();
+    void lateCategoryAndMalformedUnselectedRecord();
+    void binarySubnetLimits();
     void aMissingCategoryIsAnError();
     void anInvertedGeoipCategoryIsRefused();
     void aDamagedDatFileAddsNothing_data();
@@ -216,6 +218,39 @@ void TestGeoRules::geoipGivesNormalisedSubnets()
     QVERIFY(has(r, "1.1.1.1/32"));
     QVERIFY(has(r, "2a14:e000::/20"));
     QCOMPARE(r.stats.entries, 3);
+}
+
+void TestGeoRules::lateCategoryAndMalformedUnselectedRecord()
+{
+    const QString url = QStringLiteral("https://x.test/geosite.dat#ru");
+    const auto member = lenField(2, domain(3, "one.example"));
+    const auto data = lenField(1, lenField(1, "other") + member + lenField(1, "RU"))
+            + geosite("RU", {domain(3, "two.example")});
+    const auto result = parseFixture(data, url, GeoListKind::Sites);
+    QVERIFY(result.ok);
+    QCOMPARE(result.entries, (std::vector<std::string>{"one.example", "two.example"}));
+    const auto broken = lenField(1, lenField(1, "other") + key(2, 2) + varint(50));
+    const auto rejected = parseFixture(data + broken, url, GeoListKind::Sites);
+    QVERIFY(!rejected.ok);
+    QVERIFY(rejected.entries.empty());
+}
+
+void TestGeoRules::binarySubnetLimits()
+{
+    const QString url = QStringLiteral("https://x.test/geoip.dat#ru");
+    QByteArray v6(16, 0);
+    v6[0] = 0x20;
+    v6[1] = 0x01;
+    const auto ip = v4(10, 1, 2, 3);
+    const auto data = geoip("ru", {cidr(ip, 0), cidr(ip, 7), cidr(ip, 8), cidr(ip, 33),
+                                   cidr(v6, 0), cidr(v6, 15), cidr(v6, 16), cidr(v6, 129)});
+    const auto bypass = parseFixture(data, url, GeoListKind::Ips, GeoDirection::Bypass);
+    QVERIFY(bypass.ok);
+    QCOMPARE(bypass.entries, (std::vector<std::string>{"10.0.0.0/8", "2001::/16"}));
+    QCOMPARE(bypass.stats.skipped, 6);
+    const auto through = parseFixture(data, url, GeoListKind::Ips);
+    QCOMPARE(through.stats.entries, 4);
+    QCOMPARE(through.stats.skipped, 4);
 }
 
 void TestGeoRules::aMissingCategoryIsAnError()
