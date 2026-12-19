@@ -71,7 +71,10 @@ void Backend::failConnectWithoutSecrets(freetunnel::ConnectConfig::Problem probl
 }
 
 void Backend::connectVpn() {
-    if (m_settings.networks.active) m_networkMonitor.manual();
+    if (m_settings.networks.active && !m_applyingNetwork) {
+        m_networkMonitor.manual(true);
+        emit networkStatusChanged();
+    }
     if (m_activePath.isEmpty()) {
         emit errorOccurred(tr("Select a config first"));
         return;
@@ -197,7 +200,10 @@ void Backend::onConnectTomlReady(quint64 generation, const freetunnel::ConnectCo
 }
 
 void Backend::disconnectVpn() {
-    if (m_settings.networks.active) m_networkMonitor.manual();
+    if (m_settings.networks.active && !m_applyingNetwork) {
+        m_networkMonitor.manual(false);
+        emit networkStatusChanged();
+    }
     // A disconnect wins over a connect-on-startup that has not started yet.
     // "Disconnect" handed over with the launch, by a script or a Stream Deck,
     // found nothing up to take down, and the auto-connect brought the tunnel up

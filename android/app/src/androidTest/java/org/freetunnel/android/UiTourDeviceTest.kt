@@ -1094,7 +1094,11 @@ class UiTourDeviceTest {
                 awaitOverlay("networks")
                 activate("network:enabled")
                 activate("network:mobile")
-                typeInto("network:name", "Studio")
+                activate("network:delay")
+                awaitOverlay("select")
+                shot("settings-networks-delay", "Choose the delay before leaving VPN on Wi-Fi")
+                activate("select:3")
+                typeInto("network:name", "Studio-*")
                 activate("network:plus")
                 shot("settings-networks-trusted", "A saved network and a name added manually")
                 checkNetworkControls()
@@ -1103,7 +1107,7 @@ class UiTourDeviceTest {
                 awaitOverlay("select")
                 activate("select:1")
                 check(onMain { root().findViewWithTag<View?>("network:remove:0") == null })
-                typeInto("network:name", "Cafe")
+                typeInto("network:name", "Cafe-?")
                 activate("network:plus")
                 shot("settings-networks-through", "Only connect on the selected Wi-Fi name")
                 activate("network:mode")
@@ -1115,6 +1119,21 @@ class UiTourDeviceTest {
                 check(prefs.getStringSet(NetworkAutomation.TRUSTED, emptySet()) == setOf("3:Home"))
             } finally {
                 prefs.edit().remove(NetworkAutomation.TRUSTED).commit()
+            }
+        }
+        screen("home-network-off") {
+            val reason = serviceField("networkReason")
+            val previous = reason.get(null)
+            try {
+                prefs.edit().putInt(NetworkAutomation.TYPES, NetworkPolicy.ACTIVE).commit()
+                reason.set(null, NetworkPolicy.Reason.BYPASS)
+                goTo(0)
+                render()
+                shot("home-network-off", "Home explains why this network bypasses VPN")
+            } finally {
+                reason.set(null, previous)
+                prefs.edit().remove(NetworkAutomation.TYPES).commit()
+                render()
             }
         }
         screen("settings-theme-dropdown") {

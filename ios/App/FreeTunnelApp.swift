@@ -245,6 +245,13 @@ struct HomeView: View {
                         Text(vpn.status == .disconnecting ? "Disconnecting…" : "Connecting…")
                             .font(.custom("Inter-Medium", size: 15)).foregroundStyle(
                                 AppStyle.secondary)
+                    } else if state.preferences.networks.enabled && state.selected != nil {
+                        NetworkStatusView(
+                            rules: state.preferences.networks, enabled: vpn.onDemandEnabled,
+                            preview: state.isPreview)
+                        .font(.custom("Inter-Medium", size: 15))
+                        .foregroundStyle(AppStyle.secondary)
+                        .multilineTextAlignment(.center).padding(.horizontal, 18)
                     }
                 }
                 HStack(spacing: 6) {

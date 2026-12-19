@@ -266,7 +266,12 @@
 "Wi-Fi network name" = "Wi-Fi network name";
 "Add Wi-Fi by name" = "Add Wi-Fi by name";
 "Add current network" = "Add current network";
-"A name matches every network with that exact name." = "A name matches every network with that exact name.";
+"iOS uses exact Wi-Fi names. The disconnect delay cannot be set." = "iOS uses exact Wi-Fi names. The disconnect delay cannot be set.";
+"Auto-connect is off in iOS" = "Auto-connect is off in iOS";
+"Waiting for a network" = "Waiting for a network";
+"This network bypasses VPN" = "This network bypasses VPN";
+"This network is not selected for VPN" = "This network is not selected for VPN";
+"iOS manages auto-connect" = "iOS manages auto-connect";
 "Other networks (including Ethernet)" = "Other networks (including Ethernet)";
 "VPN disconnects on selected networks and connects everywhere else." = "VPN disconnects on selected networks and connects everywhere else.";
 "VPN connects only on selected networks and disconnects everywhere else." = "VPN connects only on selected networks and disconnects everywhere else.";

@@ -260,11 +260,12 @@ AppSettings loadAppSettings() {
     out.minimize_to_tray = s.value("ui/minimize_to_tray", false).toBool();
     out.auto_connect_on_start = s.value("vpn/auto_connect_on_start", false).toBool();
     out.networks.active = s.value("networks/enabled", false).toBool();
+    out.networks.delaySeconds = freetunnel::networkDelay(s.value("networks/delaySeconds", 10).toInt());
     out.networks.through = s.value("networks/through", false).toBool();
     const auto selection = [&s](const QString &prefix) {
         return freetunnel::NetworkSelection{s.value(prefix + "wifi").toBool(),
                 s.value(prefix + "mobile").toBool(), s.value(prefix + "ethernet").toBool(),
-                s.value(prefix + "names").toStringList()};
+                s.value(prefix + "names").toStringList(), s.value(prefix + "patterns").toStringList()};
     };
     out.networks.excluded = selection(QStringLiteral("networks/excluded/"));
     out.networks.included = selection(QStringLiteral("networks/included/"));
@@ -297,12 +298,14 @@ bool saveAppSettings(const AppSettings &cfg) {
     s.setValue("ui/minimize_to_tray", cfg.minimize_to_tray);
     s.setValue("vpn/auto_connect_on_start", cfg.auto_connect_on_start);
     s.setValue("networks/enabled", cfg.networks.active);
+    s.setValue("networks/delaySeconds", cfg.networks.delaySeconds);
     s.setValue("networks/through", cfg.networks.through);
     const auto selection = [&s](const QString &prefix, const freetunnel::NetworkSelection &list) {
         s.setValue(prefix + "wifi", list.wifi);
         s.setValue(prefix + "mobile", list.mobile);
         s.setValue(prefix + "ethernet", list.ethernet);
         s.setValue(prefix + "names", list.names);
+        s.setValue(prefix + "patterns", list.patterns);
     };
     selection(QStringLiteral("networks/excluded/"), cfg.networks.excluded);
     selection(QStringLiteral("networks/included/"), cfg.networks.included);

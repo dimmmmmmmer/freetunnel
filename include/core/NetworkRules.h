@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QStringList>
+#include <array>
 #include <optional>
 
 namespace freetunnel {
@@ -33,16 +34,52 @@ inline QString wifiNameFromBytes(const QByteArray &bytes)
     return validWifiName(name) && name.toUtf8() == bytes ? name : QString{};
 }
 
+// Match the entire SSID by Unicode scalar. Punctuation other than * and ?
+// stays literal (in particular, brackets and slashes are common in SSIDs).
+inline bool matchesWifiPattern(const QString &pattern, const QString &name)
+{
+    if (!validWifiName(name) || !validWifiName(pattern)) return false;
+    const auto input = name.toUcs4();
+    std::array<bool, 33> matched{true}; // At most 32 UTF-8 bytes.
+    for (const auto token : pattern.toUcs4()) {
+        if (token == U'*') {
+            for (qsizetype i = 0; i < input.size(); ++i)
+                matched[i + 1] = matched[i + 1] || matched[i];
+        } else {
+            for (qsizetype i = input.size(); i > 0; --i)
+                matched[i] = matched[i - 1] && (token == U'?' || token == input[i - 1]);
+            matched[0] = false;
+        }
+    }
+    return matched[input.size()];
+}
+
+inline int networkDelay(int seconds)
+{
+    switch (seconds) {
+    case 0: case 5: case 10: case 30: case 60: case 300: return seconds;
+    default: return 10;
+    }
+}
+
 struct NetworkSelection {
     bool wifi = false;
     bool mobile = false;
     bool ethernet = false;
     QStringList names;
+    QStringList patterns{};
     bool operator==(const NetworkSelection &) const = default;
 
     bool matches(const NetworkLink &link) const {
-        if (link.type == Transport::Wifi)
-            return wifi || (validWifiName(link.ssid) && names.contains(link.ssid));
+        if (link.type == Transport::Wifi) {
+            if (wifi) return true;
+            if (!validWifiName(link.ssid)) return false;
+            if (names.contains(link.ssid)) return true;
+            for (const auto &pattern : patterns) {
+                if (matchesWifiPattern(pattern, link.ssid)) return true;
+            }
+            return false;
+        }
         return (link.type == Transport::Mobile && mobile)
             || (link.type == Transport::Ethernet && ethernet);
     }
@@ -53,9 +90,10 @@ struct NetworkRules {
     bool through = false;
     NetworkSelection excluded;
     NetworkSelection included;
+    int delaySeconds = 10;
     bool operator==(const NetworkRules &) const = default;
     const NetworkSelection &selected() const { return through ? included : excluded; }
-    bool needsName() const { return !selected().wifi && !selected().names.isEmpty(); }
+    bool needsName() const { return !selected().wifi && (!selected().names.isEmpty() || !selected().patterns.isEmpty()); }
     bool shouldConnect(const NetworkLink &link) const { return through == selected().matches(link); }
 };
 
@@ -63,39 +101,72 @@ struct NetworkRules {
 // (including one while the first sample is pending) wins until a change.
 class NetworkMonitor {
 public:
-    void manual() { if (!m_last) m_skipFirst = true; }
-
-    std::optional<bool> observe(const NetworkLink &link, const NetworkRules &rules)
+    void manual(bool on = false)
     {
-        if (!rules.active || link.type == Transport::Unknown)
-            return {};
-        if (link.type == Transport::Offline) {
-            m_last.reset();
-            m_pending.reset();
+        if (m_pending) m_last = m_pending;
+        cancelPending();
+        m_skipFirst = !m_last;
+        m_manual = true;
+        m_status = on ? QString{} : QStringLiteral("manual");
+    }
+
+    QString status() const { return m_status; }
+    qint64 deadline() const { return m_deadline; }
+    void cancelPending() { m_pending.reset(); m_deadline = 0; }
+
+    std::optional<bool> observe(const NetworkLink &link, const NetworkRules &rules,
+                                bool running = false, qint64 now = 0)
+    {
+        if (!rules.active || link.type == Transport::Unknown || link.type == Transport::Offline) {
+            cancelPending();
+            if (link.type == Transport::Offline) {
+                m_last.reset();
+                m_manual = false;
+            }
+            if (!m_manual) m_status = rules.active ? QStringLiteral("waiting") : QString{};
             return {};
         }
-        // Never tear down a working tunnel for a transient intermediate route.
-        if (link == m_last) {
-            m_pending.reset();
-            return {};
-        }
-        const bool connect = rules.shouldConnect(link);
-        if (!connect && m_pending != link) {
-            m_pending = link;
-            return {};
-        }
-        m_last = link;
-        m_pending.reset();
         if (m_skipFirst) {
             m_skipFirst = false;
+            m_last = link;
+        }
+        if (link != m_last) m_manual = false;
+        if (m_manual) return {};
+
+        const bool connect = rules.shouldConnect(link);
+        m_status.clear();
+        if (!connect) {
+            if (link.type == Transport::Wifi && rules.needsName() && !validWifiName(link.ssid))
+                m_status = QStringLiteral("unknown");
+            else
+                m_status = rules.through ? QStringLiteral("unselected") : QStringLiteral("bypass");
+        }
+        if (link == m_last) {
+            cancelPending();
             return {};
         }
+        if (!connect) {
+            // Wi-Fi uses the chosen delay. Keep the two-sample guard for
+            // other transient routes and never delay a connection.
+            const bool timed = running && link.type == Transport::Wifi;
+            if (m_pending != link) {
+                m_pending = link;
+                m_deadline = timed ? now + 1000 * rules.delaySeconds : 0;
+                if (!timed) return {};
+            }
+            if (timed && now < m_deadline) return {};
+        }
+        m_last = link;
+        cancelPending();
         return connect;
     }
 
 private:
     std::optional<NetworkLink> m_last;
     std::optional<NetworkLink> m_pending;
+    qint64 m_deadline = 0;
+    QString m_status;
+    bool m_manual = false;
     bool m_skipFirst = false;
 };
 

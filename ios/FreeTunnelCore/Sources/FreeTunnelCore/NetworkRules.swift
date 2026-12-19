@@ -43,6 +43,17 @@ public struct NetworkRules: Codable, Equatable, Sendable {
         return true
     }
 
+    /// Explain the same first matching rule that we install in VPN On Demand.
+    /// Without an SSID, a name-specific rule could change the result.
+    public func shouldConnect(on link: Link, ssid: String? = nil) -> Bool? {
+        for rule in plan where rule.link == link || rule.link == .any {
+            if rule.names.isEmpty { return rule.connect }
+            guard let ssid, Self.valid(ssid) else { return nil }
+            if rule.names.contains(where: { $0.utf8.elementsEqual(ssid.utf8) }) { return rule.connect }
+        }
+        return nil
+    }
+
     public var plan: [Rule] {
         guard enabled else { return [] }
         var rules: [Rule] = []

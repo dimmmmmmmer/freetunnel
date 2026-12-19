@@ -3,6 +3,8 @@
 
 #include <QCoreApplication>
 #include <QStandardPaths>
+#include <QScopedValueRollback>
+#include <chrono>
 #include <QFutureWatcher>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -12,9 +14,10 @@ QVariantMap Backend::networkRules() const
 {
     const auto &rules = m_settings.networks;
     const auto selection = [](const freetunnel::NetworkSelection &list) -> QVariantMap {
-        return {{"wifi", list.wifi}, {"mobile", list.mobile}, {"ethernet", list.ethernet}, {"names", list.names}};
+        return {{"wifi", list.wifi}, {"mobile", list.mobile}, {"ethernet", list.ethernet}, {"names", list.names},
+                {"patterns", list.patterns}};
     };
-    return {{"active", rules.active}, {"through", rules.through},
+    return {{"active", rules.active}, {"through", rules.through}, {"delaySeconds", rules.delaySeconds},
             {"excluded", selection(rules.excluded)}, {"included", selection(rules.included)}};
 }
 
@@ -28,20 +31,30 @@ bool Backend::saveNetworks(const QVariantMap &draft)
     const auto selection = [](const QVariantMap &list) {
         QStringList names = list.value("names").toStringList();
         names.removeDuplicates();
+        QStringList patterns = list.value("patterns").toStringList();
+        patterns.removeDuplicates();
         return freetunnel::NetworkSelection{list.value("wifi").toBool(), list.value("mobile").toBool(),
-                                             list.value("ethernet").toBool(), names};
+                                             list.value("ethernet").toBool(), names, patterns};
     };
     const freetunnel::NetworkRules rules{draft.value("active").toBool(), draft.value("through").toBool(),
-        selection(draft.value("excluded").toMap()), selection(draft.value("included").toMap())};
+        selection(draft.value("excluded").toMap()), selection(draft.value("included").toMap()),
+        freetunnel::networkDelay(draft.value("delaySeconds", 10).toInt())};
     for (const auto *list : {&rules.included, &rules.excluded}) {
-        for (const QString &name : list->names) {
+        for (const QString &name : list->names + list->patterns) {
             if (!freetunnel::validWifiName(name)) return false;
         }
     }
     if (rules == m_settings.networks) return true;
     ++m_networkRevision;
+    // A timing-only edit must not end a manual choice on the current network.
+    m_settings.networks.delaySeconds = rules.delaySeconds;
+    if (rules != m_settings.networks) {
+        m_networkMonitor = {};
+        emit networkStatusChanged();
+    } else {
+        m_networkMonitor.cancelPending();
+    }
     m_settings.networks = rules;
-    m_networkMonitor = {};
     m_autoConnectTimer.stop();
     m_networkTimer.stop();
     persistSettings();
@@ -86,8 +99,19 @@ void Backend::refreshNetwork()
 void Backend::applyNetwork(const freetunnel::NetworkLink &link)
 {
     if (m_quitting || m_disconnecting || m_reapplying || m_activePath.isEmpty()) return;
-    const auto action = m_networkMonitor.observe(link, m_settings.networks);
+    using namespace std::chrono;
+    const auto now = duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+    const auto deadline = m_networkMonitor.deadline();
+    const auto status = networkStatus();
+    const auto action = m_networkMonitor.observe(link, m_settings.networks, m_connected || m_connecting, now);
+    if (status != networkStatus()) emit networkStatusChanged();
+    const auto due = m_networkMonitor.deadline();
+    if (due > now && due != deadline) {
+        // Never disconnect from a timer alone. Re-sample the physical network.
+        QTimer::singleShot(milliseconds(due - now), Qt::PreciseTimer, this, &Backend::refreshNetwork);
+    }
     if (!action.has_value()) return;
+    const QScopedValueRollback<bool> applying(m_applyingNetwork, true);
     if (*action) connectVpn();
     else disconnectVpn();
 }

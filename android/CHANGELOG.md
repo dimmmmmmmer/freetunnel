@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Reduce work when connecting with geo lists. Reuse compiled rules and combine updates that finish together. Thanks to bkaganovich-stack for FreeTunnel X.
+- **Auto-connect can match Wi-Fi names like `Office-*` and delay disconnection on Wi-Fi.** The default is 10 seconds. Home explains why VPN stays off. Inspired by [FreeTunnel X](https://github.com/bkaganovich-stack/freetunnel-x).
 - **Auto-connect by network.** Bypass VPN or connect only on selected networks. Each mode remembers its own network types and Wi-Fi names. A manual change lasts until the network changes. Auto-connect starts off.
 
 ## 1.3.4

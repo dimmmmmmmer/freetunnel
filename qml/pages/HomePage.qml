@@ -179,11 +179,24 @@ Item {
                 // below jumped 12 px in one frame while the logo slid.
                 Behavior on Layout.preferredHeight { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
                 readonly property bool sessionActive: backend.connected || backend.connecting || backend.disconnecting
+                readonly property string notice: {
+                    if (sessionActive || backend.activeIndex < 0 || !backend.networkRules.active) return ""
+                    switch (backend.networkStatus) {
+                    case "manual": return qsTr("Paused until the network changes")
+                    case "unselected": return qsTr("This network is not selected for VPN")
+                    case "bypass": return qsTr("This network bypasses VPN")
+                    case "waiting": return qsTr("Waiting for a network")
+                    case "unknown": return qsTr("Wi-Fi name unavailable")
+                    default: return ""
+                    }
+                }
+                readonly property bool showStatus: sessionActive || notice.length > 0
                 Column {
                     id: heroCol
                     anchors.horizontalCenter: parent.horizontalCenter
                     spacing: 6
                     Item {
+                        anchors.horizontalCenter: parent.horizontalCenter
                         width: 132; height: 132
                         // The connecting pulse is this box's, and the press is the
                         // logo's own. On one property, the press's Behavior restarted
@@ -193,7 +206,7 @@ Item {
                         Image {
                             id: heroLogo
                             anchors.horizontalCenter: parent.horizontalCenter
-                            y: hero.sessionActive ? 0 : 12
+                            y: hero.showStatus ? 0 : 12
                             Behavior on y { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
                             source: "qrc:/assets/logo.svg"; width: 132; height: 132
                             sourceSize: Qt.size(264, 264)
@@ -252,12 +265,12 @@ Item {
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        visible: hero.sessionActive
-                        opacity: hero.sessionActive ? 1.0 : 0.0
+                        visible: hero.showStatus
+                        opacity: hero.showStatus ? 1.0 : 0.0
                         Behavior on opacity { NumberAnimation { duration: 220 } }
                         text: backend.disconnecting ? qsTr("Disconnecting…")
                               : backend.connecting ? qsTr("Connecting…")
-                              : (backend.connected ? backend.sessionTime : "")
+                              : (backend.connected ? backend.sessionTime : hero.notice)
                         color: theme.textDim
                         font.pixelSize: 15; font.weight: Font.Medium
                     }

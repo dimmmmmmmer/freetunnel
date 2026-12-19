@@ -65,6 +65,7 @@ class Backend : public QObject {
     // settings (read/write; persisted on set)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QString themeMode READ themeMode WRITE setThemeMode NOTIFY settingsChanged)
+    Q_PROPERTY(QString networkStatus READ networkStatus NOTIFY networkStatusChanged)
     Q_PROPERTY(QVariantMap networkRules READ networkRules NOTIFY settingsChanged)
     Q_PROPERTY(bool autoConnect READ autoConnect WRITE setAutoConnect NOTIFY settingsChanged)
     Q_PROPERTY(bool dnsThroughVpn READ dnsThroughVpn WRITE setDnsThroughVpn NOTIFY settingsChanged)
@@ -173,6 +174,7 @@ public:
     void setLanguage(const QString &v);
     void setThemeMode(const QString &v);
     void setAutoConnect(bool v);
+    QString networkStatus() const { return m_networkMonitor.status(); }
     QVariantMap networkRules() const;
     Q_INVOKABLE bool saveNetworks(const QVariantMap &draft);
     Q_INVOKABLE bool validWifiName(const QString &name) const;
@@ -377,6 +379,7 @@ signals:
     void tick();
     void configChanged();
     void configsChanged();
+    void networkStatusChanged();
     void settingsChanged();
     void currentWifiReady(const QString &name);
     void splitChanged();
@@ -557,6 +560,7 @@ private:
     freetunnel::NetworkMonitor m_networkMonitor;
     QTimer m_networkTimer;
     int m_networkRevision = 0;
+    bool m_applyingNetwork = false;
     bool m_networkBusy = false;
     std::optional<ProfileFile> m_importProfile;
     void insertProfile(const ProfileFile &profile);

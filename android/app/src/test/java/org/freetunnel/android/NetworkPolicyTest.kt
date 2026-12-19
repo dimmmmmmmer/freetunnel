@@ -95,6 +95,56 @@ class NetworkPolicyTest {
         assertEquals(CONNECT, check(home.copy(wifi = null), false, false))
     }
 
+    @Test fun onlyExplicitPatternsMatchWholeWifiNames() {
+        val rules = setOf("3:Home*", "ssid:Cafe?", requireNotNull(NetworkPolicy.typedRule("A.[?]**")))
+        for (name in listOf("A.[я]", "A.[🚲]x", "Cafe?")) {
+            assertEquals(true, NetworkPolicy.isTrusted("5:$name", rules))
+        }
+        for (name in listOf("Home1", "Cafe3", "a.[x]", "A.[]", "Ax[y]", "XA.[y]")) {
+            assertEquals(false, NetworkPolicy.isTrusted("5:$name", rules))
+        }
+        assertEquals(false, NetworkPolicy.isTrusted(null, setOf("pattern:*")))
+        assertEquals(false, NetworkPolicy.isTrusted("5:<unknown ssid>", setOf("pattern:*")))
+    }
+
+    @Test fun delayOnlyAutomaticWifiStopsAndRecheckTheNetwork() {
+        fun sample(time: Long, link: NetworkPolicy.Link? = home, manual: Boolean? = null,
+                   delay: Int = 10, blocked: Boolean = false) =
+            policy.decide(link, NetworkPolicy.mask(false, MOBILE), setOf("pattern:H*"),
+                manual, true, false, blocked, delaySeconds = delay, now = time)
+        assertEquals(KEEP, sample(100))
+        assertEquals(10100L, policy.deadline)
+        assertEquals(KEEP, sample(1010))
+        assertEquals(10100L, policy.deadline)
+        assertEquals(KEEP, sample(2000, cafe))
+        assertEquals(0L, policy.deadline)
+        assertEquals(KEEP, sample(10100))
+        assertEquals(KEEP, sample(20100, blocked = true))
+        assertEquals(0L, policy.deadline)
+        assertEquals(KEEP, sample(21000))
+        assertEquals(KEEP, sample(31000, manual = true))
+        assertEquals(NetworkPolicy.Reason.NONE, policy.reason)
+        assertEquals(KEEP, sample(32000))
+        assertEquals(DISCONNECT, sample(42000))
+        assertEquals(NetworkPolicy.Reason.BYPASS, policy.reason)
+        assertEquals(KEEP, sample(43000))
+        assertEquals(DISCONNECT, sample(44000, data))
+        assertEquals(DISCONNECT, sample(45000, delay = 0))
+    }
+
+    @Test fun explainOnlyCurrentDecisions() {
+        decide(null)
+        assertEquals(NetworkPolicy.Reason.WAITING, policy.reason)
+        decide(cafe.copy(portal = true))
+        assertEquals(NetworkPolicy.Reason.PORTAL, policy.reason)
+        decide(home, manual = false)
+        assertEquals(NetworkPolicy.Reason.MANUAL, policy.reason)
+        decide(cafe)
+        assertEquals(NetworkPolicy.Reason.NONE, policy.reason)
+        policy.decide(cafe, NetworkPolicy.ACTIVE, setOf("pattern:H*"), null, false, false, false, true)
+        assertEquals(NetworkPolicy.Reason.NOT_SELECTED, policy.reason)
+    }
+
     @Test fun neverDropSystemOrKillSwitchProtection() {
         assertEquals(KEEP, decide(home, running = true, alwaysOn = true))
         assertEquals(KEEP, decide(home, running = true, blocked = true))

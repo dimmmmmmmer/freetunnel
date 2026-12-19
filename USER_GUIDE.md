@@ -416,7 +416,11 @@ setting is under the kill switch in Settings.
 
 Open **Settings → Auto-connect**, enable it and choose a mode. **Bypass VPN** disconnects on selected networks and connects on the rest. **Through VPN** connects only on selected networks. Each mode remembers its own selection. With an empty list, Bypass VPN connects everywhere and Through VPN disconnects everywhere.
 
-Choose all Wi-Fi, Ethernet or mobile data, or add individual Wi-Fi names. Selecting all Wi-Fi keeps individual names for later. Names match exactly, including case and spaces. Different access points can share a name. On macOS and Windows you may need location access, and Linux reads names through NetworkManager. If a name is unavailable, the network follows the rule for unlisted Wi-Fi.
+Choose all Wi-Fi, Ethernet or mobile data, or add individual Wi-Fi names. Selecting all Wi-Fi keeps individual names for later. Names match the whole SSID, including case and spaces. When you type a new name, `*` matches any number of characters and `?` matches one. For example, `Office-*` covers both `Office-East` and `Office-West`. Names already saved and names added with **Add current network** stay literal. Different access points can share a name. Use specific patterns to avoid bypassing VPN on unrelated networks.
+
+**Disconnect on Wi-Fi** sets how long to keep a running VPN when a Wi-Fi rule calls for disconnection. Choose immediately, 5, 10 (default) or 30 seconds, or 1 or 5 minutes. FreeTunnel checks the network again before disconnecting. Connections and manual actions have no added delay. Home explains when a network rule or a manual pause keeps VPN off.
+
+On macOS and Windows you may need location access, and Linux reads names through NetworkManager. If a name is unavailable, the network follows the rule for unlisted Wi-Fi.
 
 Save applies the rules to the selected configuration. The app must be running, including in the tray. Rules take priority over Connect on startup. A manual change lasts until the physical network changes. Turning off auto-connect leaves the current connection as it is.
 

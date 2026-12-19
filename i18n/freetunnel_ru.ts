@@ -1132,6 +1132,26 @@
         <source>Peak  ↓ %1  ↑ %2 MB/s</source>
         <translation>Пик  ↓ %1  ↑ %2 МБ/с</translation>
     </message>
+    <message>
+        <source>Paused until the network changes</source>
+        <translation>Пауза до смены сети</translation>
+    </message>
+    <message>
+        <source>This network is not selected for VPN</source>
+        <translation>Эта сеть не выбрана для VPN</translation>
+    </message>
+    <message>
+        <source>This network bypasses VPN</source>
+        <translation>Эта сеть работает без VPN</translation>
+    </message>
+    <message>
+        <source>Waiting for a network</source>
+        <translation>Ожидание сети</translation>
+    </message>
+    <message>
+        <source>Wi-Fi name unavailable</source>
+        <translation>Имя Wi-Fi недоступно</translation>
+    </message>
 </context>
 <context>
     <name>HotkeyField</name>
@@ -1317,10 +1337,6 @@
         <translation>Сети Wi-Fi</translation>
     </message>
     <message>
-        <source>A name matches every network with that exact name.</source>
-        <translation>Правило действует во всех сетях с таким же именем.</translation>
-    </message>
-    <message>
         <source>Wi-Fi network name</source>
         <translation>Имя сети Wi-Fi</translation>
     </message>
@@ -1335,6 +1351,30 @@
     <message>
         <source>Save</source>
         <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>Disconnect on Wi-Fi</source>
+        <translation>Отключение на Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Immediately</source>
+        <translation>Сразу</translation>
+    </message>
+    <message>
+        <source>After %1 s</source>
+        <translation>Через %1 с</translation>
+    </message>
+    <message>
+        <source>After %1 min</source>
+        <translation>Через %1 мин</translation>
+    </message>
+    <message>
+        <source>Use Office-* to match all names starting with Office-. The * matches any number of characters, ? matches one.</source>
+        <translation>В шаблоне Office-* знак * заменяет любое число символов, а ? — один.</translation>
+    </message>
+    <message>
+        <source>%1 (exact)</source>
+        <translation>%1 (точно)</translation>
     </message>
 </context>
 <context>

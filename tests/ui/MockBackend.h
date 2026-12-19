@@ -40,6 +40,7 @@ class MockBackend : public QObject {
     Q_PROPERTY(int activeIndex READ activeIndex NOTIFY configChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QString themeMode READ themeMode WRITE setThemeMode NOTIFY settingsChanged)
+    Q_PROPERTY(QString networkStatus READ networkStatus NOTIFY networkStatusChanged)
     Q_PROPERTY(QVariantMap networkRules READ networkRules NOTIFY settingsChanged)
     Q_PROPERTY(bool autoConnect READ autoConnect WRITE setAutoConnect NOTIFY settingsChanged)
     Q_PROPERTY(bool dnsThroughVpn READ dnsThroughVpn WRITE setDnsThroughVpn NOTIFY settingsChanged)
@@ -116,6 +117,11 @@ public:
     bool disconnecting() const { return m_disconnecting; }
     void setDisconnecting(bool v);
     QString sessionTime() const { return m_sessionTime; }
+    void setSpeeds(const QString &down, const QString &up) {
+        m_downSpeed = down;
+        m_upSpeed = up;
+        emit tick();
+    }
     QString downSpeed() const { return m_downSpeed; }
     QString upSpeed() const { return m_upSpeed; }
     QVariantList downHistory() const { return m_downHistory; }
@@ -178,6 +184,8 @@ public:
     void setThemeMode(const QString &v);
     bool autoConnect() const { return m_autoConnect; }
     void setAutoConnect(bool v);
+    QString networkStatus() const { return networkNotice; }
+    QString networkNotice;
     QVariantMap networkRules() const { return m_networkRules; }
     Q_INVOKABLE bool saveNetworks(const QVariantMap &draft) {
         m_networkRules = draft;
@@ -449,6 +457,7 @@ signals:
     void tick();
     void configChanged();
     void configsChanged();
+    void networkStatusChanged();
     void settingsChanged();
     void currentWifiReady(const QString &name);
     void splitChanged();

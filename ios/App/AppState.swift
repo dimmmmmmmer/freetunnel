@@ -98,6 +98,10 @@ import VpnClientFramework
                     "*.example.org"
                 ], skipped: 0)
             let scenario = ProcessInfo.processInfo.environment["FT_PREVIEW_SCENARIO"] ?? ""
+            if scenario == "network-off" {
+                preferences.networks.enabled = true
+                preferences.networks.excluded.names = ["Home"]
+            }
             vpn.preparePreview(scenario)
             if scenario == "connected" { pings[profile.id] = "38 ms" }
             loaded = true
