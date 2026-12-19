@@ -19,6 +19,7 @@ baseline. Timing varies by machine, database version and runtime.
 | Android, parse Russian sites | 5.79 | 1.35 |
 | Android, parse Russian IP addresses | 16.32 | 10.36 |
 | Android, read and parse cached IP file | 42.80 | 16.04 |
+| Android, check for full address family bypass | 49.89 | 15.79 |
 | iOS core, parse Russian sites | 17.77 | 5.72 |
 | iOS core, parse Russian IP addresses | 107.13 | 33.54 |
 | iOS core, decode cached IP snapshot | 6.87 | 6.33 |
@@ -48,7 +49,8 @@ The sample used these SHA-256 digests.
 
 Run the following from the source root, setting `data` to that directory
 and `label` to a new name for each build. Use the same benchmark sources for
-both builds. Each executable warms up and prints the median of seven runs.
+both builds. The parsers report the median of seven runs after warmup. The Kotlin
+coverage check uses eleven runs after five warmups.
 The sample uses the median of three fresh process runs, alternating their
 order. Use `cmp` on each pair of output files before comparing timings.
 
@@ -67,6 +69,11 @@ c++ -O3 -std=c++20 -Iinclude src/core/GeoRules.cpp tests/performance/bench.cpp \
 javac -d "$out" android/app/src/main/java/org/freetunnel/android/{GeoLists,GeoCache}.java \
     tests/performance/GeoBench.java
 (cd "$data" && java -Xms256m -Xmx256m -cp "$out" org.freetunnel.android.GeoBench "$out/android.txt")
+
+# Kotlin on the JVM, using the Android output from above
+kotlinc android/app/src/main/java/org/freetunnel/android/SplitRules.kt \
+    tests/performance/bench-rules.kt -include-runtime -d "$out/rules.jar"
+java -jar "$out/rules.jar" "$out/android.txt"
 
 # FreeTunnelCore on macOS
 swift build -c release --package-path ios/FreeTunnelCore
