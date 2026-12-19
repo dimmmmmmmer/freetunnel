@@ -1,17 +1,23 @@
 # Changelog
 
-## Unreleased
+## 1.3.5
+
+### Highlights
+
+- **Choose when FreeTunnel connects automatically.** In Settings → Auto-connect, choose Bypass VPN to skip selected networks or Through VPN to connect only on those networks. Each mode remembers its own list. Auto-connect is off by default.
+- **Match Wi-Fi names with patterns like `Office-*`.** A manual choice lasts until the network changes. Before disconnecting automatically on Wi-Fi, FreeTunnel waits 10 seconds by default. You can change the delay or turn it off.
+- **Duplicate, export or import split-tunnel profiles.** Open Actions next to Profile. Both modes and geo lists transfer together. App rules transfer only between devices running the same operating system.
+- **See session statistics on Home.** Hover over the graph to see peak download and upload speeds. After disconnecting, you can see the session duration and traffic totals.
 
 ### Changed
 
-- **Auto-connect can match Wi-Fi names like `Office-*` and delay disconnection on Wi-Fi.** The default is 10 seconds. Home explains why VPN stays off. Inspired by [FreeTunnel X](https://github.com/bkaganovich-stack/freetunnel-x).
-- **Duplicate, import and export split-tunnel profiles on desktop and Android.** Open Actions next to Profile. Both modes and geo lists travel together. App rules transfer only between devices running the same operating system.
-- **Home shows the duration and traffic totals of your last session after you disconnect.** On desktop, hover over the graph while connected to see peak download and upload speeds.
+- **Home explains when a network rule or a manual pause keeps VPN off.** Thanks to [FreeTunnel X](https://github.com/bkaganovich-stack/freetunnel-x) for the auto-connect ideas.
+- **FreeTunnel does less work when refreshing geo lists.** Unchanged lists no longer trigger unnecessary routing updates.
 
 ### Fixed
 
 - **Apps can try IPv4 sooner when the selected route cannot reach an IPv6 address over TCP.**
-- **The desktop app retries failed settings saves and warns you if it still cannot save your changes.**
+- **FreeTunnel retries saving your settings and warns you if it still cannot save your changes.**
 
 ## 1.3.4
 
