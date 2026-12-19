@@ -212,6 +212,7 @@ jobs:
         if: needs.changes.outputs.desktop != 'false'
         env:
           QT_QPA_PLATFORM: offscreen
+          FT_NETWORK_PREVIEW_DIR: ${{ github.workspace }}/ui-previews
           FT_GEO_PREVIEW_DIR: ${{ github.workspace }}/ui-previews
           # windeployqt relocates the helper's QtCore beside all test binaries;
           # GUI tests still need the SDK's offscreen and QML plugins.
@@ -231,7 +232,7 @@ jobs:
             build-tests/failed-*.txt
           if-no-files-found: warn
 
-      - name: Upload geo-list UI preview
+      - name: Upload desktop UI previews
         if: always() && needs.changes.outputs.desktop != 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

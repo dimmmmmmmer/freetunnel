@@ -34,6 +34,7 @@ import java.util.concurrent.RejectedExecutionException
 /** All native resources belong to this instance and are used on its single worker. */
 class FreeTunnelVpnService : VpnService() {
     companion object {
+        private const val ACTION_RESUME_RULES = "org.freetunnel.android.RESUME_RULES"
         private const val ACTION_MONITOR = "org.freetunnel.android.MONITOR"
         private const val EXTRA_REFRESH = "refresh_rules"
         const val ACTION_START = "org.freetunnel.android.START_VPN"
@@ -69,6 +70,7 @@ class FreeTunnelVpnService : VpnService() {
                 NetworkPolicy.Reason.BYPASS -> R.string.network_bypass
                 NetworkPolicy.Reason.NOT_SELECTED -> R.string.network_not_selected
                 NetworkPolicy.Reason.PORTAL -> R.string.network_portal
+                NetworkPolicy.Reason.DELAY -> R.string.network_pending
                 NetworkPolicy.Reason.WAITING -> R.string.network_offline
                 NetworkPolicy.Reason.WIFI_UNKNOWN -> R.string.network_unknown
             }
@@ -292,7 +294,9 @@ class FreeTunnelVpnService : VpnService() {
                 showFailure(getString(R.string.network_watch_error))
                 false
             }
-            if (intent?.action == ACTION_MONITOR || (intent == null && optedIn)) {
+            val resumeRules = intent?.action == ACTION_RESUME_RULES
+            if (resumeRules || intent?.action == ACTION_MONITOR || (intent == null && optedIn)) {
+                if (automatic && resumeRules && networkReason == NetworkPolicy.Reason.MANUAL) automation.resumeRules()
                 if (!automatic) {
                     automation.stop()
                     networkReason = NetworkPolicy.Reason.NONE
@@ -372,7 +376,10 @@ class FreeTunnelVpnService : VpnService() {
         val action = automation.action(retainedTun != null, systemAlwaysOn(), blocked)
         if (networkReason != automation.reason) {
             networkReason = automation.reason
-            if (currentState == 0) sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))
+            if (currentState == 0) {
+                sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))
+                if (action == NetworkPolicy.Action.KEEP && retainedTun == null) idleOrStop()
+            }
         }
         when (action) {
             NetworkPolicy.Action.CONNECT -> startConnection(null, servedStartId, permissionEpoch)
@@ -391,10 +398,14 @@ class FreeTunnelVpnService : VpnService() {
         if (NetworkAutomation.enabled(prefs)) {
             val waiting = NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_popup_sync)
-                .setContentTitle("FreeTunnel").setContentText(getString(R.string.network_waiting))
+                .setContentTitle("FreeTunnel")
+                .setContentText(networkMessage(this).ifBlank { getString(R.string.network_waiting) })
                 .setContentIntent(openApp()).setOngoing(true).setOnlyAlertOnce(true)
-                .setPriority(NotificationCompat.PRIORITY_LOW).build()
-            startForeground(NOTIFICATION_ID, waiting)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+            if (networkReason == NetworkPolicy.Reason.MANUAL) {
+                waiting.addAction(0, getString(R.string.network_resume), serviceAction(ACTION_RESUME_RULES, 3))
+            }
+            startForeground(NOTIFICATION_ID, waiting.build())
         } else {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelfResult(servedStartId)

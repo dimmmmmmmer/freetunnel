@@ -898,6 +898,13 @@
     </message>
 </context>
 <context>
+    <name>DialogHeader</name>
+    <message>
+        <source>Back</source>
+        <translation>Назад</translation>
+    </message>
+</context>
+<context>
     <name>GeoListOverlay</name>
     <message>
         <source>Add your own list</source>
@@ -1152,6 +1159,10 @@
         <source>Wi-Fi name unavailable</source>
         <translation>Имя Wi-Fi недоступно</translation>
     </message>
+    <message>
+        <source>Waiting to connect to VPN</source>
+        <translation>Ожидание подключения VPN</translation>
+    </message>
 </context>
 <context>
     <name>HotkeyField</name>
@@ -1289,10 +1300,6 @@
         <translation>Имя сети недоступно. Проверьте доступ к геопозиции или введите имя вручную.</translation>
     </message>
     <message>
-        <source>Back</source>
-        <translation>Назад</translation>
-    </message>
-    <message>
         <source>Auto-connect</source>
         <translation>Автоподключение</translation>
     </message>
@@ -1311,14 +1318,6 @@
     <message>
         <source>Through VPN</source>
         <translation>Через VPN</translation>
-    </message>
-    <message>
-        <source>VPN connects only on selected networks and disconnects everywhere else.</source>
-        <translation>В выбранных сетях VPN включится, в остальных — отключится.</translation>
-    </message>
-    <message>
-        <source>VPN disconnects on selected networks and connects everywhere else.</source>
-        <translation>В выбранных сетях VPN отключится, в остальных — включится.</translation>
     </message>
     <message>
         <source>All Wi-Fi networks</source>
@@ -1341,20 +1340,12 @@
         <translation>Имя сети Wi-Fi</translation>
     </message>
     <message>
-        <source>Add Wi-Fi by name</source>
-        <translation>Добавить сеть Wi-Fi по имени</translation>
-    </message>
-    <message>
         <source>Add current network</source>
         <translation>Добавить текущую сеть</translation>
     </message>
     <message>
         <source>Save</source>
         <translation>Сохранить</translation>
-    </message>
-    <message>
-        <source>Disconnect on Wi-Fi</source>
-        <translation>Отключение на Wi-Fi</translation>
     </message>
     <message>
         <source>Immediately</source>
@@ -1369,12 +1360,20 @@
         <translation>Через %1 мин</translation>
     </message>
     <message>
-        <source>Use Office-* to match all names starting with Office-. The * matches any number of characters, ? matches one.</source>
-        <translation>В шаблоне Office-* знак * заменяет любое число символов, а ? — один.</translation>
-    </message>
-    <message>
         <source>%1 (exact)</source>
         <translation>%1 (точно)</translation>
+    </message>
+    <message>
+        <source>VPN connection delay</source>
+        <translation>Задержка подключения VPN</translation>
+    </message>
+    <message>
+        <source>VPN disconnection delay</source>
+        <translation>Задержка отключения VPN</translation>
+    </message>
+    <message>
+        <source>In Name-*, * matches any number of characters. Use ? for one.</source>
+        <translation>В Name-* звёздочка заменяет любое число символов, а ? — один.</translation>
     </message>
 </context>
 <context>

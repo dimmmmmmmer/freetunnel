@@ -146,6 +146,9 @@ void TestBackendSettings::networkPoliciesRemainIndependent()
     auto draft = backend.networkRules();
     QVERIFY(!draft.value("active").toBool());
     QCOMPARE(draft.value("delaySeconds").toInt(), 10);
+    QCOMPARE(draft.value("connectDelaySeconds").toInt(), 0);
+    QCOMPARE(networkDelay(11, 0), 0);
+    draft["connectDelaySeconds"] = 5;
     draft["delaySeconds"] = 30;
     draft["excluded"] = QVariantMap{{"names", QStringList{"Home", "Home"}},
                                     {"patterns", QStringList{"A.[?]**"}}, {"mobile", true}};
@@ -154,6 +157,7 @@ void TestBackendSettings::networkPoliciesRemainIndependent()
     auto rules = loadAppSettings().networks;
     QCOMPARE(rules.excluded.names, QStringList{"Home"});
     QCOMPARE(rules.delaySeconds, 30);
+    QCOMPARE(rules.connectDelaySeconds, 5);
     QCOMPARE(rules.excluded.patterns, QStringList{"A.[?]**"});
     QVERIFY(!rules.shouldConnect({Transport::Wifi, "wifi", QString::fromUtf8("A.[🚲]")}));
     QVERIFY(!rules.shouldConnect({Transport::Wifi, "wifi", "A.[x]/abc"}));
@@ -209,6 +213,30 @@ void TestBackendSettings::networkPolicyDebouncesAndHonorsManualControl()
     timed.manual(false);
     QVERIFY(!timed.observe(home, rules));
     QCOMPARE(timed.status(), QStringLiteral("manual"));
+    NetworkRules only;
+    only.active = only.through = true;
+    only.included.names = {"Home"};
+    NetworkMonitor immediate;
+    QVERIFY(immediate.observe(home, only, false, 1000) == true);
+    QVERIFY(immediate.observe(outside, only, true, 1001) == false);
+    QCOMPARE(immediate.deadline(), 0);
+    only.connectDelaySeconds = 5;
+    only.included.mobile = true;
+    NetworkMonitor delayed;
+    QVERIFY(!delayed.observe(home, only, false, 1000));
+    QCOMPARE(delayed.status(), QStringLiteral("delay"));
+    QCOMPARE(delayed.deadline(), 6000);
+    QVERIFY(!delayed.observe(home, only, false, 5999));
+    QVERIFY(delayed.observe(home, only, false, 6000) == true);
+    QVERIFY(delayed.status().isEmpty());
+    QVERIFY(delayed.observe(outside, only, true, 6001) == false);
+    QVERIFY(!delayed.observe(home, only, false, 7000));
+    QVERIFY(delayed.observe({Transport::Mobile, "sim", {}}, only, false, 8000) == true);
+    QCOMPARE(delayed.deadline(), 0);
+    QVERIFY(!delayed.observe(home, only, false, 9000));
+    delayed.manual(false);
+    QVERIFY(!delayed.observe(home, only, false, 15000));
+    QCOMPARE(delayed.status(), QStringLiteral("manual"));
     rules.delaySeconds = 0;
     QVERIFY(NetworkMonitor{}.observe(home, rules, true, 1000) == false);
     monitor.manual();

@@ -18,6 +18,7 @@ QVariantMap Backend::networkRules() const
                 {"patterns", list.patterns}};
     };
     return {{"active", rules.active}, {"through", rules.through}, {"delaySeconds", rules.delaySeconds},
+            {"connectDelaySeconds", rules.connectDelaySeconds},
             {"excluded", selection(rules.excluded)}, {"included", selection(rules.included)}};
 }
 
@@ -38,7 +39,8 @@ bool Backend::saveNetworks(const QVariantMap &draft)
     };
     const freetunnel::NetworkRules rules{draft.value("active").toBool(), draft.value("through").toBool(),
         selection(draft.value("excluded").toMap()), selection(draft.value("included").toMap()),
-        freetunnel::networkDelay(draft.value("delaySeconds", 10).toInt())};
+        freetunnel::networkDelay(draft.value("delaySeconds", 10).toInt()),
+        freetunnel::networkDelay(draft.value("connectDelaySeconds", 0).toInt(), 0)};
     for (const auto *list : {&rules.included, &rules.excluded}) {
         for (const QString &name : list->names + list->patterns) {
             if (!freetunnel::validWifiName(name)) return false;
@@ -47,6 +49,7 @@ bool Backend::saveNetworks(const QVariantMap &draft)
     if (rules == m_settings.networks) return true;
     ++m_networkRevision;
     // A timing-only edit must not end a manual choice on the current network.
+    m_settings.networks.connectDelaySeconds = rules.connectDelaySeconds;
     m_settings.networks.delaySeconds = rules.delaySeconds;
     if (rules != m_settings.networks) {
         m_networkMonitor = {};
@@ -107,7 +110,7 @@ void Backend::applyNetwork(const freetunnel::NetworkLink &link)
     if (status != networkStatus()) emit networkStatusChanged();
     const auto due = m_networkMonitor.deadline();
     if (due > now && due != deadline) {
-        // Never disconnect from a timer alone. Re-sample the physical network.
+        // Never switch VPN from a timer alone. Re-sample the physical network.
         QTimer::singleShot(milliseconds(due - now), Qt::PreciseTimer, this, &Backend::refreshNetwork);
     }
     if (!action.has_value()) return;

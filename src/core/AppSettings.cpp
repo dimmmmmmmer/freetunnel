@@ -260,6 +260,7 @@ AppSettings loadAppSettings() {
     out.minimize_to_tray = s.value("ui/minimize_to_tray", false).toBool();
     out.auto_connect_on_start = s.value("vpn/auto_connect_on_start", false).toBool();
     out.networks.active = s.value("networks/enabled", false).toBool();
+    out.networks.connectDelaySeconds = freetunnel::networkDelay(s.value("networks/connectDelaySeconds", 0).toInt(), 0);
     out.networks.delaySeconds = freetunnel::networkDelay(s.value("networks/delaySeconds", 10).toInt());
     out.networks.through = s.value("networks/through", false).toBool();
     const auto selection = [&s](const QString &prefix) {
@@ -298,6 +299,7 @@ bool saveAppSettings(const AppSettings &cfg) {
     s.setValue("ui/minimize_to_tray", cfg.minimize_to_tray);
     s.setValue("vpn/auto_connect_on_start", cfg.auto_connect_on_start);
     s.setValue("networks/enabled", cfg.networks.active);
+    s.setValue("networks/connectDelaySeconds", cfg.networks.connectDelaySeconds);
     s.setValue("networks/delaySeconds", cfg.networks.delaySeconds);
     s.setValue("networks/through", cfg.networks.through);
     const auto selection = [&s](const QString &prefix, const freetunnel::NetworkSelection &list) {

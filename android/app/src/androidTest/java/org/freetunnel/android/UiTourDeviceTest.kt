@@ -1069,6 +1069,15 @@ class UiTourDeviceTest {
             kotlin.math.abs(left[1] + add.height / 2 - right[1] - save.height / 2) <= 1)
     }
 
+    private fun submitWifiName() {
+        onMain {
+            val name = root().findViewWithTag<EditText>("network:name")
+            name.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE)
+            check(name.length() == 0)
+        }
+        settle(200)
+    }
+
     private fun tourSettings() {
         screen("settings-top") { goTo(3); shot("settings-top", "Settings from the top: General, Security") }
         screen("settings-networks") {
@@ -1099,7 +1108,7 @@ class UiTourDeviceTest {
                 shot("settings-networks-delay", "Choose the delay before leaving VPN on Wi-Fi")
                 activate("select:3")
                 typeInto("network:name", "Studio-*")
-                activate("network:plus")
+                submitWifiName()
                 shot("settings-networks-trusted", "A saved network and a name added manually")
                 checkNetworkControls()
                 check(onMain { root().findViewWithTag<View?>("network:remove:1") != null })
@@ -1107,8 +1116,11 @@ class UiTourDeviceTest {
                 awaitOverlay("select")
                 activate("select:1")
                 check(onMain { root().findViewWithTag<View?>("network:remove:0") == null })
+                activate("network:delay")
+                awaitOverlay("select")
+                activate("select:1")
                 typeInto("network:name", "Cafe-?")
-                activate("network:plus")
+                submitWifiName()
                 shot("settings-networks-through", "Only connect on the selected Wi-Fi name")
                 activate("network:mode")
                 awaitOverlay("select")

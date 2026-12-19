@@ -6,14 +6,15 @@ Item {
     id: dd
     required property var shell
     required property var theme
+    property bool compact: false
     property string label: ""
     property var model: []     // [{ v: "...", t: "..." }]
     property string value: ""
     property real maximumValueWidth: 132
     signal picked(string v)
     Layout.fillWidth: true
-    Layout.preferredHeight: 42
-    implicitHeight: 42
+    Layout.preferredHeight: implicitHeight
+    implicitHeight: compact ? 32 : 42
     function labelFor(v) {
         for (var i = 0; i < model.length; i++) if (model[i].v === v) return model[i].t
         return ""
@@ -22,7 +23,7 @@ Item {
         anchors.fill: parent
         spacing: 8
         Text {
-            text: dd.label; color: theme.text; font.pixelSize: 14
+            text: dd.label; color: dd.compact ? theme.textDim : theme.text; font.pixelSize: dd.compact ? 13 : 14
             Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight
         }
         // Cap the value column so long labels (e.g. on Settings) don't shove

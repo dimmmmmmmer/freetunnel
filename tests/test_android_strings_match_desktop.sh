@@ -345,11 +345,14 @@ network_types
 network_wifi
 network_mobile
 network_ethernet
-network_rule
-network_default
 network_trusted
 network_trusted_hint
 network_delay
+network_connect_delay
+network_pending
+network_resume
+network_location_off
+network_location_settings
 network_now
 network_seconds
 network_minutes
@@ -361,7 +364,6 @@ network_offline
 network_unknown
 network_literal
 network_name
-network_add_by_name
 network_invalid_name
 network_add
 network_no_wifi

@@ -8,9 +8,10 @@ Rectangle {
     signal clicked()
     implicitWidth: Math.max(80, buttonText.implicitWidth + 24)
     implicitHeight: 34; radius: 8
-    color: primary ? button.theme.accent
+    color: primary ? (pointer.containsMouse ? Qt.darker(button.theme.accent, 1.12) : button.theme.accent)
                    : pointer.containsMouse ? button.theme.surfaceHover : button.theme.surface
-    border.color: activeFocus ? button.theme.text : button.theme.border
+    Behavior on color { ColorAnimation { duration: 120 } }
+    border.color: activeFocus ? button.theme.text : primary ? "transparent" : button.theme.border
     opacity: enabled ? 1 : 0.45
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
