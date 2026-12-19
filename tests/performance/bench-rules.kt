@@ -2,6 +2,7 @@ import java.io.File
 import kotlin.system.measureNanoTime
 import org.freetunnel.android.SplitRules
 
+/** Measure the full-family bypass check using the rule file written by GeoBench. */
 fun main(args: Array<String>) {
     // Default bypass lists plus the two automatic adapter exclusions.
     val entries = File(args.single()).readLines() + listOf("0.0.0.0/8", "224.0.0.0/3")
