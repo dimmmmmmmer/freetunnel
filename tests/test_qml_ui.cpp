@@ -1986,6 +1986,18 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     const auto initialColor = saveButton->property("color");
     QVERIFY(pointAtUntil(*window, saveButton, [&] { return saveButton->property("color") != initialColor; }));
     QVERIFY(capture(QStringLiteral("desktop-through.png")));
+    if (!qEnvironmentVariableIsEmpty("FT_NETWORK_PREVIEW_DIR")) {
+        QCoreApplication::removeTranslator(&russian);
+        m_engine.retranslate();
+        QCOMPARE(delay->property("label").toString(), QStringLiteral("VPN connection delay"));
+        QVERIFY(capture(QStringLiteral("desktop-en-through.png")));
+        QVERIFY(QMetaObject::invokeMethod(mode, "picked", Q_ARG(QString, QStringLiteral("bypass"))));
+        QCOMPARE(delay->property("label").toString(), QStringLiteral("VPN disconnection delay"));
+        QVERIFY(capture(QStringLiteral("desktop-en-bypass.png")));
+        QVERIFY(QMetaObject::invokeMethod(mode, "picked", Q_ARG(QString, QStringLiteral("through"))));
+        QCoreApplication::installTranslator(&russian);
+        m_engine.retranslate();
+    }
     QVERIFY(click("networkSave"));
     QTRY_COMPARE(root->property("overlay").toString(), QString{});
     const auto saved = m_backend.networkRules();
@@ -2004,6 +2016,8 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     root->setProperty("overlay", QStringLiteral("networks"));
     QTRY_VERIFY(item("networkBack"));
     QTRY_VERIFY(centreOf(item("networkSave")).y() < window->height());
+    QCOMPARE(item("networkDelay")->property("value").toString(), QStringLiteral("5"));
+    QVERIFY(capture(QStringLiteral("desktop-small.png")));
     QVERIFY(click("network-active"));
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_COMPARE(root->property("overlay").toString(), QString{});

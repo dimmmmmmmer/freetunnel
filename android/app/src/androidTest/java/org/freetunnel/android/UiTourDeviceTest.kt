@@ -1069,6 +1069,14 @@ class UiTourDeviceTest {
             kotlin.math.abs(left[1] + add.height / 2 - right[1] - save.height / 2) <= 1)
     }
 
+    private fun checkNetworkDelay(title: Int, seconds: Int) = onMain {
+        val words = descendants(root()).filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }
+        val value = if (seconds == 0) act().getString(R.string.network_now)
+                    else act().getString(R.string.network_seconds, seconds)
+        assertTrue("Delay label must match the selected mode", act().getString(title) in words)
+        assertTrue("Each mode keeps its own delay", value in words)
+    }
+
     private fun submitWifiName() {
         onMain {
             val name = root().findViewWithTag<EditText>("network:name")
@@ -1107,6 +1115,7 @@ class UiTourDeviceTest {
                 awaitOverlay("select")
                 shot("settings-networks-delay", "Choose the delay before leaving VPN on Wi-Fi")
                 activate("select:3")
+                checkNetworkDelay(R.string.network_delay, 30)
                 typeInto("network:name", "Studio-*")
                 submitWifiName()
                 shot("settings-networks-trusted", "A saved network and a name added manually")
@@ -1116,15 +1125,18 @@ class UiTourDeviceTest {
                 awaitOverlay("select")
                 activate("select:1")
                 check(onMain { root().findViewWithTag<View?>("network:remove:0") == null })
+                checkNetworkDelay(R.string.network_connect_delay, 0)
                 activate("network:delay")
                 awaitOverlay("select")
                 activate("select:1")
+                checkNetworkDelay(R.string.network_connect_delay, 5)
                 typeInto("network:name", "Cafe-?")
                 submitWifiName()
                 shot("settings-networks-through", "Only connect on the selected Wi-Fi name")
                 activate("network:mode")
                 awaitOverlay("select")
                 activate("select:0")
+                checkNetworkDelay(R.string.network_delay, 30)
                 check(onMain { root().findViewWithTag<View?>("network:remove:1") != null })
                 activate("network:remove:0")
                 activate("network:back")

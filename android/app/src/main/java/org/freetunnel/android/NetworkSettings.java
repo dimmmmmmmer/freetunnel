@@ -196,10 +196,11 @@ final class NetworkSettings {
         }
         TextView[] label = new TextView[1];
         int title = mode == 1 ? R.string.network_connect_delay : R.string.network_delay;
-        int delay = delaysByMode[mode];
-        body.addView(ui.dropdown(text(title), options[delays.indexOf(delay)], "network:delay",
-                label, v -> host.selectNetworkOption("network:delay", options, delays.indexOf(delay), index -> {
-                    delaysByMode[mode] = delays.get(index);
+        int selectedMode = mode;
+        String value = options[delays.indexOf(delaysByMode[selectedMode])];
+        body.addView(ui.dropdown(text(title), value, "network:delay", label, v ->
+                host.selectNetworkOption("network:delay", options, delays.indexOf(delaysByMode[selectedMode]), index -> {
+                    delaysByMode[selectedMode] = delays.get(index);
                     label[0].setText(options[index]);
                 })), delayPosition, ui.lp(-1, -2));
     }

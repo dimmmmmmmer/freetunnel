@@ -17,8 +17,8 @@ interfaces, including Ethernet. iOS controls when it re-evaluates the rules afte
 a manual stop and during captive portal sign-in. Enable Access Wi-Fi Information
 on the app's provisioning profile for Add current network. Manual entry works
 without reading the current SSID. Only trust unique names. VPN On Demand uses
-exact names. FreeTunnel does not offer wildcard matching or a disconnect timer
-on iOS. Home explains the matching rule when the network is identifiable.
+exact names. Press Return or Save to add a name. The iOS rules support neither
+wildcards nor configurable connection and disconnection delays. Home explains the matching rule when the network is identifiable.
 If iOS hides a required Wi-Fi name, Home leaves the decision to iOS.
 
 Configuration secrets belong in a shared Keychain access group; the system VPN
