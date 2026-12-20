@@ -2078,6 +2078,12 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     QVERIFY(!item("routeDecision")->isVisible());
     QVERIFY(click("routeBack"));
     QTRY_COMPARE(root->property("overlay").toString(), QString{});
+    window->resize(430, 890);
+    QVERIFY(root->setProperty("currentPage", 1));
+    QVERIFY(root->setProperty("editIndex", 0));
+    QVERIFY(root->setProperty("overlay", QStringLiteral("create")));
+    QTRY_VERIFY(item("tlsProfileBox"));
+    QVERIFY(capture(QStringLiteral("desktop-editor.png")));
 }
 
 void TestQmlUi::customGeoListUsesAModalDialog()
@@ -2763,7 +2769,7 @@ void TestQmlUi::theConfigPickerIsAsWideAsItsNames()
 }
 
 // The name above the logo was held to 260 px, which cut names the window had
-// room for. Cut where it has to be, the ▾ keeps to the text.
+// room for. Cut where it has to be, the arrow keeps to the text.
 void TestQmlUi::theActiveConfigNameUsesTheRoomItHas()
 {
     const QStringList saved = m_backend.configs();
@@ -2780,7 +2786,7 @@ void TestQmlUi::theActiveConfigNameUsesTheRoomItHas()
     auto *page = showInWindow(root, window, 400, 460);
     QVERIFY(page);
     auto *label = root->findChild<QQuickItem *>(QStringLiteral("activeConfigLabel"));
-    auto *arrow = textIn(page, QStringLiteral("▾"));
+    auto *arrow = root->findChild<QQuickItem *>(QStringLiteral("activeConfigArrow"));
     QVERIFY(label && arrow);
     QVERIFY2(!label->property("truncated").toBool(),
              qPrintable(QStringLiteral("a %1 px name given %2 px").arg(label->implicitWidth()).arg(label->width())));
@@ -2790,11 +2796,11 @@ void TestQmlUi::theActiveConfigNameUsesTheRoomItHas()
     QVERIFY(label->property("truncated").toBool());
     const qreal textRight = sceneRect(label).left() + label->property("contentWidth").toReal();
     QVERIFY2(sceneRect(arrow).left() - textRight <= 7,
-             qPrintable(QStringLiteral("the ▾ %1 px after the text").arg(sceneRect(arrow).left() - textRight)));
+             qPrintable(QStringLiteral("the arrow %1 px after the text").arg(sceneRect(arrow).left() - textRight)));
     // Room is left for the + beside it, and the page's margin. Once laid out: the
     // column centres the selector in its next polish.
     QTRY_VERIFY2(sceneRect(arrow).right() <= 400 - 18 - 6 - 22 + 0.5,
-             qPrintable(QStringLiteral("the ▾ ends at %1").arg(sceneRect(arrow).right())));
+             qPrintable(QStringLiteral("the arrow ends at %1").arg(sceneRect(arrow).right())));
     delete root;
 }
 

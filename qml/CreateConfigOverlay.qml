@@ -186,8 +186,7 @@ Item {
                             Behavior on border.color { ColorAnimation { duration: 120 } }
                             Text { anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter
                                    text: cform.protocol === "http3" ? "HTTP/3" : "HTTP/2"; color: theme.text; font.pixelSize: 14 }
-                            Text { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                                   text: "▾"; color: theme.textDim; font.pixelSize: 16 }
+                            DropdownArrow { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; color: theme.textDim }
                             MouseArea { id: protoMa; anchors.fill: parent; hoverEnabled: true
                                 onClicked: shell.showSelect(protoBox,
                                     [{v:"http2",t:"HTTP/2"},{v:"http3",t:"HTTP/3"}],
@@ -201,8 +200,7 @@ Item {
                         border.color: tlsMa.containsMouse ? theme.accent : theme.inputBorder; border.width: 1
                         Text { anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter
                                text: cform.tlsLabel(cform.tlsProfile); color: theme.text; font.pixelSize: 14 }
-                        Text { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                               text: "▾"; color: theme.textDim; font.pixelSize: 16 }
+                        DropdownArrow { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; color: theme.textDim }
                         MouseArea { id: tlsMa; anchors.fill: parent; hoverEnabled: true
                             onClicked: shell.showSelect(tlsBox, cform.tlsChoices(), cform.tlsProfile, function(v){ cform.tlsProfile = v }) } }
                     Text { width: parent.width; wrapMode: Text.WordWrap; color: theme.textFaint; font.pixelSize: 12
@@ -229,8 +227,7 @@ Item {
                         Text { anchors.left: parent.left; anchors.leftMargin: 10; anchors.right: profArrow.left; anchors.rightMargin: 6
                                anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
                                text: createRoot.profileLabel(cform.splitProfile); color: theme.text; font.pixelSize: 14 }
-                        Text { id: profArrow; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                               text: "▾"; color: theme.textDim; font.pixelSize: 16 }
+                        DropdownArrow { id: profArrow; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; color: theme.textDim }
                         MouseArea { id: profMa; anchors.fill: parent; hoverEnabled: true
                             onClicked: shell.showSelect(profBox,
                                 backend.profiles.map(function(p){ return {v:p, t:createRoot.profileLabel(p)} }),

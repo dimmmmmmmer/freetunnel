@@ -348,14 +348,9 @@ QSet<char32_t> nonAsciiCharactersDrawn(QStringList *places)
 
 } // namespace
 
-// A character the font lacks is drawn by another font, a different size and weight
-// from its neighbours, or as a box. The whole of Russian is in Inter, and so is
-// everything else the interface says; the one that is not is ▾ (U+25BE, Inter has
-// ▼ U+25BC only), which the system's font draws, as it did before Inter. A new
-// translation or a new symbol is checked here before a user sees it.
+// A missing character may draw as a box on a system without fallback fonts.
 void TestAppFont::everyCharacterTheInterfaceDrawsIsInTheFont()
 {
-    static const QSet<char32_t> drawnByAnotherFont = {U'\u25BE'};
     QStringList places;
     const QSet<char32_t> characters = nonAsciiCharactersDrawn(&places);
     // Reading nothing would pass for everything.
@@ -368,7 +363,7 @@ void TestAppFont::everyCharacterTheInterfaceDrawsIsInTheFont()
         const QRawFont raw(resourceBytes(file), 15);
         QVERIFY(raw.isValid());
         for (const char32_t ch : characters) {
-            if (!raw.supportsCharacter(ch) && !drawnByAnotherFont.contains(ch))
+            if (!raw.supportsCharacter(ch))
                 lacking << QStringLiteral("U+%1 %2 (%3)")
                                    .arg(uint(ch), 4, 16, QLatin1Char('0')).arg(QString::fromUcs4(&ch, 1)).arg(file.mid(8));
         }

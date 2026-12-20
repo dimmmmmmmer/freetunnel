@@ -315,7 +315,7 @@ Item {
                         id: cfgLabelBlock
                         implicitHeight: 24
                         implicitWidth: cfgLabelRow.implicitWidth
-                        // The ▾ follows the text as painted, so an elided name keeps it
+                        // The arrow follows the text as painted, so an elided name keeps it
                         // as close as a whole one does.
                         Item {
                             id: cfgLabelRow
@@ -337,11 +337,13 @@ Item {
                                 font.underline: cfgSelMa.containsMouse
                                 font.pixelSize: 15; font.weight: Font.Medium
                             }
-                            Text { id: cfgArrow
-                                   x: Math.ceil(cfgLabel.contentWidth) + 6
-                                   anchors.verticalCenter: cfgLabel.verticalCenter
-                                   visible: backend.configs.length > 0; text: "▾"
-                                   color: cfgLabel.labelColor; font.pixelSize: 15 }
+                            DropdownArrow {
+                                id: cfgArrow; objectName: "activeConfigArrow"
+                                x: Math.ceil(cfgLabel.contentWidth) + 6
+                                anchors.verticalCenter: cfgLabel.verticalCenter
+                                visible: backend.configs.length > 0
+                                color: cfgLabel.labelColor
+                            }
                         }
                         MouseArea { id: cfgSelMa; anchors.fill: parent; hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
