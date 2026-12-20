@@ -921,7 +921,12 @@ void TestBackendSplit::thePickersListComesFromABackgroundScan()
     QVERIFY2(!backend.installedAppsReady(), "the list was read on this thread");
     QTRY_VERIFY_WITH_TIMEOUT(backend.installedAppsReady(), 30000);
     QVERIFY(changed.count() >= 1);
-    QCOMPARE(backend.installedApplications().size(), freetunnel::installedApplications().size());
+    const auto rows = backend.installedApplications();
+    QCOMPARE(rows.size(), freetunnel::installedApplications().size());
+    backend.refreshInstalledApps();
+    QVERIFY(!backend.installedAppsReady());
+    QCOMPARE(backend.installedApplications(), rows);
+    QTRY_VERIFY_WITH_TIMEOUT(backend.installedAppsReady(), 30000);
 }
 
 void TestBackendSplit::modesKeepIndependentProfilesAndBatchApplications() {

@@ -1071,6 +1071,41 @@ class UiTourDeviceTest {
 
     // ---- Settings ----
 
+    private fun captureNetworkCountdown() {
+        val deadline = serviceField("networkDeadline")
+        val initialDeadline = deadline.getLong(null)
+        val a = act()
+        val initialState = onMain { field("vpnState").getInt(a) }
+        val originalTypes = prefs.getInt(NetworkAutomation.TYPES, 0)
+        try {
+            prefs.edit().putInt(NetworkAutomation.TYPES, NetworkPolicy.ACTIVE).commit()
+            goTo(3)
+            render()
+            scrollPageTo("settings:networks")
+            shot("network-mode", "The current network mode in Settings")
+            goTo(0)
+            for (state in listOf(0, 2)) {
+                onMain {
+                    field("vpnState").setInt(a, state)
+                    deadline.setLong(null, SystemClock.uptimeMillis() + 10_000L)
+                    method("render").invoke(a)
+                }
+                val status = onMain { root().findViewWithTag<TextView>("home:status").text.toString() }
+                val text = if (state == 0) R.string.network_starting_in else R.string.network_stopping_in
+                assertTrue((1..10).any { status == a.getString(text, it) })
+                if (state == 0) shot("network-connect", "Seconds until automatic connection")
+                else shot("network-disconnect", "Seconds until automatic disconnection")
+            }
+        } finally {
+            prefs.edit().putInt(NetworkAutomation.TYPES, originalTypes).commit()
+            onMain {
+                deadline.setLong(null, initialDeadline)
+                field("vpnState").setInt(a, initialState)
+                method("render").invoke(a)
+            }
+        }
+    }
+
     private fun checkNetworkControls() = onMain {
         val toggle = root().findViewWithTag<View>("network:mobile")
         val row = toggle.parent as ViewGroup
@@ -1166,6 +1201,7 @@ class UiTourDeviceTest {
                 prefs.edit().remove(NetworkAutomation.TRUSTED).commit()
             }
         }
+        screen("network-countdown") { captureNetworkCountdown() }
         screen("home-network-off") {
             val reason = serviceField("networkReason")
             val previous = reason.get(null)

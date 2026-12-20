@@ -383,6 +383,7 @@ public:
     Q_INVOKABLE bool addApplicationFromPath(const QString &) { return false; }
     // Two rows so the picker renders with content, one of them a long path,
     // which is what the left elide in the delegate is for.
+    Q_INVOKABLE void refreshInstalledApps() {}
     Q_INVOKABLE QVariantList installedApplications() {
         QVariantList out;
         if (!installedAppsReady)

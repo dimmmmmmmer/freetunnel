@@ -29,6 +29,24 @@ cat > "$TMP/table.jsonl" <<'TABLE'
 ["settings_verbose_logs", "SettingsPage", "Verbose logs"]
 ["settings_verbose_hint", "SettingsPage", "full VPN core detail for debugging (noisy)"]
 ["text_add_configuration", "ConfigsPage", "Add a config"]
+["network_starting_in", "HomePage", "Connecting in %1 s"]
+["network_stopping_in", "HomePage", "Disconnecting in %1 s"]
+["network_resume", "HomePage", "Resume network rules"]
+["route_manual", "RouteOverlay", "Manual rule · %1"]
+["route_geo", "RouteOverlay", "Geo list · %1"]
+["route_off", "RouteOverlay", "Split tunneling is off"]
+["route_limit", "RouteOverlay", "Geo lists exceed the size limit"]
+["route_fallback", "RouteOverlay", "No usable VPN rules"]
+["route_default", "RouteOverlay", "Default route"]
+["route_invalid", "RouteOverlay", "Enter a domain without a URL or IP address"]
+["route_check", "RouteOverlay", "Check route"]
+["route_profile", "RouteOverlay", "Profile · %1"]
+["route_submit", "RouteOverlay", "Check"]
+["route_help", "RouteOverlay", "Domain rules only. App and IP rules can change the route."]
+["network_delay", "NetworkOverlay", "VPN disconnection delay on Wi-Fi"]
+["network_connect_delay", "NetworkOverlay", "VPN connection delay on Wi-Fi"]
+["network_title", "SettingsPage", "VPN by network"]
+["network_configure", "SettingsPage", "Set up"]
 ["text_connecting", "HomePage", "Connecting…"]
 ["text_connected", "Backend", "Connected"]
 ["text_ms", "Backend", " ms"]
@@ -338,31 +356,13 @@ picker_none
 split_apps_hint
 export_no_picker
 profile_no_picker
-network_title
-network_configure
-route_manual
-route_geo
-route_off
-route_limit
-route_fallback
-route_default
-route_invalid
-route_check
-route_profile
-route_submit
-route_help
-network_starting_in
-network_stopping_in
 network_types
 network_wifi
 network_mobile
 network_ethernet
 network_trusted
 network_trusted_hint
-network_delay
-network_connect_delay
 network_pending
-network_resume
 network_location_off
 network_location_settings
 network_now

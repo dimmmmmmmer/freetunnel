@@ -247,7 +247,7 @@
     <string name="network_delay">"Задержка отключения в Wi-Fi"</string>
     <string name="network_connect_delay">"Задержка подключения в Wi-Fi"</string>
     <string name="network_pending">"Ожидание подключения VPN"</string>
-    <string name="network_resume">"Возобновить правила"</string>
+    <string name="network_resume">"Возобновить правила сети"</string>
     <string name="network_location_off">"Геолокация выключена. Включите её для распознавания имён Wi-Fi."</string>
     <string name="network_location_settings">"Геолокация"</string>
     <string name="network_now">"Сразу"</string>

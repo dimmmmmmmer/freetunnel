@@ -20,7 +20,9 @@ public struct DomainRoute: Equatable {
         }
         return result
     }
-    public static func preview(_ domain: String, routing: Routing, snapshots: [String: GeoSnapshot]) throws -> DomainRoute {
+    public static func preview(
+        _ domain: String, routing: Routing, snapshots: [String: GeoSnapshot]
+    ) throws -> DomainRoute {
         let keys = try keys(domain)
         guard routing.enabled else { return DomainRoute(direction: .vpn, reason: .disabled) }
         var best: (tier: Int, result: DomainRoute)?
@@ -40,8 +42,10 @@ public struct DomainRoute: Equatable {
 extension Routing {
     // Share validation, list availability and precedence with the tunnel configuration.
     @discardableResult
-    func visitRules(snapshots: [String: GeoSnapshot], initialCount: Int = 0,
-        visit: (Int, [String], String?) -> Void) throws -> Int {
+    func visitRules(
+        snapshots: [String: GeoSnapshot], initialCount: Int = 0,
+        visit: (Int, [String], String?) -> Void
+    ) throws -> Int {
         var count = initialCount
         for (text, tier) in [(manualVPN, 0), (manualBypass, 1)] {
             let entries = try text.split(whereSeparator: { $0.isNewline }).compactMap { line -> String? in

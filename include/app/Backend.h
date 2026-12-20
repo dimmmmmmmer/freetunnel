@@ -287,6 +287,7 @@ public:
     // the scan has to resolve every Start Menu shortcut through the shell. Empty
     // until the scan finishes, which installedAppsReady tells.
     Q_INVOKABLE QVariantList installedApplications();
+    Q_INVOKABLE void refreshInstalledApps();
     bool installedAppsReady() const { return m_installedAppsScanned; }
     QStringList appRuleLabels();
     // Installed applications whose name or path contains `query`, at most

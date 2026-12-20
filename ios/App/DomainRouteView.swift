@@ -36,8 +36,9 @@ struct DomainRouteView: View {
         case .disabled: return Text("Split tunneling is off")
         }
     }
+    private func close() { state.dialog = nil }
     var body: some View {
-        AppDialog(title: "Check route", close: { state.dialog = nil }) {
+        AppDialog(title: "Check route", close: close) {
             ContentSizedScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Profile · \(profileLabel)").font(AppStyle.label).foregroundStyle(AppStyle.secondary)

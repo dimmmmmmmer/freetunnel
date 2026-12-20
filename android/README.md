@@ -224,9 +224,7 @@ editing another profile, or choosing which to edit, restarts nothing.
 come from `data/geo/presets.json`, shared with the desktop. Existing installations keep
 their profiles; removing a default list does not add it back. An update from 1.0.0 puts
 the saved domains and applications into Default, sorted. Words typed into the field are
-added if they are rules, and the ones that are not are named in the desktop's words. Applications
-are added from the picker, one to a visit; one that is no longer installed is listed by its package
-name, so that it can be removed.
+added if they are rules, and the ones that are not are named in the desktop's words. Choose multiple apps in one visit and tap **Apply**. An uninstalled app stays listed by package name so you can remove it.
 
 **Storage.** The profiles are the preferences' `split_profiles`, as JSON. Each saved config has a
 `profile` of its own (absent for Default). 1.0.0's `domains` and `apps` stay, written with every change
@@ -362,7 +360,7 @@ window of ours to appear in.
 - **Mode** and **Theme** open a list under their value, with the current choice
   in the accent and a check mark.
 - **App picker**: a search box and a row for each installed app, its name over
-  its package. A tap adds that one app and closes it. The search box has the
+  its package. Tap to toggle a selection, then choose **Apply**. The search box has the
   focus first, as the desktop's does, and on a phone the keyboard; Down goes on
   to the rows. The same list is under the field on Split, below the
   applications: what is typed there names the installed apps that match, up to

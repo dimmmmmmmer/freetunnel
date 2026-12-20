@@ -16,13 +16,13 @@ struct InstalledApp {
 
 // Everything the system lists as an installed application: .desktop entries on
 // Linux (including Flatpak and Snap, since those register entries like anything
-// else), Start Menu shortcuts on Windows, .app bundles on macOS.
+// else), Start Menu shortcuts and registered App Paths on Windows, .app bundles on macOS.
 //
 // Sorted by name and deduplicated by executable, because one program routinely
 // has several entries — a Flatpak and a distribution package, or a Start Menu
 // shortcut in both the machine-wide and the per-user tree.
 //
-// Called on a worker thread (Backend::startInstalledAppsScan), once, when the
+// Called on a worker thread (Backend::startInstalledAppsScan) when the
 // Split page or the picker first wants the list, so it must stay safe to call
 // off the interface thread. It used to run there when the picker opened, and on
 // Windows, where every Start Menu shortcut is resolved through the shell to find

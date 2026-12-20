@@ -3326,18 +3326,18 @@ public final class MainActivity extends Activity {
     }
 
     private String routeDescription(DomainRoute.Result route) {
-        int reason;
+        String reason;
         switch (route.getReason()) {
-            case OFF: reason = R.string.route_off; break;
-            case LIMIT: reason = R.string.route_limit; break;
-            case MANUAL: reason = R.string.route_manual; break;
-            case GEO: reason = R.string.route_geo; break;
-            case FALLBACK: reason = R.string.route_fallback; break;
-            case DEFAULT: reason = R.string.route_default; break;
+            case OFF: reason = getString(R.string.route_off); break;
+            case LIMIT: reason = getString(R.string.route_limit); break;
+            case MANUAL: reason = getString(R.string.route_manual, route.getDetail()); break;
+            case GEO: reason = getString(R.string.route_geo, route.getDetail()); break;
+            case FALLBACK: reason = getString(R.string.route_fallback); break;
+            case DEFAULT: reason = getString(R.string.route_default); break;
             default: return getString(R.string.route_invalid);
         }
         return getString(Boolean.TRUE.equals(route.getVpn()) ? R.string.text_through_vpn_62 : R.string.text_bypass_vpn_61)
-                + "\n" + getString(reason, route.getDetail());
+                + "\n" + reason;
     }
 
     private void showGeoForm() {

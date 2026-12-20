@@ -241,6 +241,15 @@ QVariantList Backend::installedApplications() {
     return m_installedApps;
 }
 
+void Backend::refreshInstalledApps() {
+    // Reopen with the previous results while the worker looks for installs
+    // and removals. A scan already started by Split can finish normally.
+    if (!m_installedAppsScanned || m_installedAppsScanning) return;
+    m_installedAppsScanned = false;
+    startInstalledAppsScan();
+    emit splitChanged();
+}
+
 void Backend::startInstalledAppsScan() {
     if (m_installedAppsScanned || m_installedAppsScanning) return;
     m_installedAppsScanning = true;
@@ -522,7 +531,7 @@ bool Backend::profileUsesSelectiveMode(const QString &profile) const {
     if (!freetunnel::sanitizedAppRules(apps).isEmpty())
         return true;
     if (!coreBypassRules(m_settings.profiles.value(profile)).isEmpty()) return true;
-    if (m_geoLists && geoRulesFit(profile)) {
+    if (m_geoLists) {
         for (const auto &list : m_settings.profile_geo_lists.value(profile))
             if (list.enabled && list.direction == freetunnel::GeoDirection::ThroughVpn
                     && !m_geoLists->state(list).list.entries.empty()) return true;
@@ -532,8 +541,14 @@ bool Backend::profileUsesSelectiveMode(const QString &profile) const {
 
 // Build the same exact and suffix candidates as DomainFilter::match_domain.
 // Do not look up the domain or turn a cached address into a hostname.
-static std::unordered_set<std::string> domainKeys(const QString &domain)
+static std::unordered_set<std::string> domainKeys(const QString &input)
 {
+    auto typed = input.trimmed().toLower();
+    if (typed.endsWith(QLatin1Char('.'))) typed.chop(1);
+    const auto host = coreBypassRuleFor(typed);
+    if (host.isEmpty() || host.startsWith(QLatin1Char('*')) || host.contains(QLatin1Char('/'))
+            || typed.endsWith(QLatin1Char('.')) || !QHostAddress(host).isNull()) return {};
+    const auto domain = host.toLower();
     auto name = domain.toStdString();
     if (name.starts_with("www.")) name.erase(0, 4);
     std::unordered_set<std::string> keys{name, "www." + name};
@@ -545,18 +560,14 @@ static std::unordered_set<std::string> domainKeys(const QString &domain)
 
 QVariantMap Backend::checkDomainRoute(const QString &input) const
 {
-    auto typed = input.trimmed().toLower();
-    if (typed.endsWith(QLatin1Char('.'))) typed.chop(1);
-    const auto host = coreBypassRuleFor(typed);
-    if (host.isEmpty() || host.startsWith(QLatin1Char('*')) || host.contains(QLatin1Char('/'))
-            || typed.endsWith(QLatin1Char('.')) || !QHostAddress(host).isNull()) return {};
+    const auto keys = domainKeys(input);
+    if (keys.empty()) return {};
     const auto result = [](bool vpn, const QString &reason, const QString &detail = QString{}) {
         return QVariantMap{{"vpn", vpn}, {"reason", reason}, {"detail", detail}};
     };
     if (!splitEnabled()) return result(true, QStringLiteral("off"));
     const auto &profile = activeProfile();
     if (!geoRulesFit(profile)) return result(true, QStringLiteral("limit"));
-    const auto keys = domainKeys(host.toLower());
     const bool through = vpnMode() == QLatin1String("selective");
     for (const auto &rule : m_settings.profiles.value(profile)) {
         if (keys.contains(coreBypassRuleFor(rule).toLower().toStdString()))

@@ -2034,6 +2034,12 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     m_backend.networkNotice = QStringLiteral("delay");
     emit m_backend.networkStatusChanged();
     QVERIFY(capture(QStringLiteral("desktop-countdown.png")));
+    const bool connected = m_backend.connected();
+    m_backend.setConnected(true);
+    m_backend.networkNotice = QStringLiteral("stopDelay");
+    emit m_backend.networkStatusChanged();
+    QVERIFY(capture(QStringLiteral("desktop-disconnect.png")));
+    m_backend.setConnected(connected);
     m_backend.networkNotice = QStringLiteral("manual");
     emit m_backend.networkStatusChanged();
     QVERIFY(capture(QStringLiteral("desktop-manual.png")));

@@ -9,6 +9,9 @@ automatic list refresh, connection controls, kill switch, logs, and Russian/Engl
 Desktop tray/hotkeys and consumer per-app split tunnelling are not iOS features.
 Apple only supports per-app VPN for managed apps on MDM-enrolled devices.
 
+*Check route* in Split tunnelling previews a domain against the selected profile
+and its cached geo lists without a network request. IP rules can change the final route.
+
 *VPN by network* uses iOS VPN On Demand with the selected configuration.
 Bypass VPN disconnects on selected networks. Through VPN connects only on
 selected networks. Each mode saves its own Wi-Fi names and network types.

@@ -192,6 +192,7 @@ import XCTest
         relaunch()
         tab("settings")
         reveal(networks)
+        capture("network-mode")
         networks.tap()
         XCTAssertTrue(app.buttons["Remove Studio"].waitForExistence(timeout: 5))
         capture("networks-through")
