@@ -24,7 +24,10 @@ final class RoutingTests: XCTestCase {
         routing.manualBypass = "api.example.org"
         XCTAssertEqual(try preview("API.EXAMPLE.ORG.").direction, .vpn)
         XCTAssertEqual(try preview("example.org").direction, .bypass)
-        for bad in ["*.example.org", "https://example.org", "192.0.2.256", "2001:::1", "192.0.2.1:443", "192.0.2.0/24"] {
+        let invalid = [
+            "*.example.org", "https://example.org", "192.0.2.256", "2001:::1", "192.0.2.1:443", "192.0.2.0/24"
+        ]
+        for bad in invalid {
             XCTAssertThrowsError(try preview(bad))
         }
         let list = GeoList(name: "Sites", source: "https://example.org/sites.txt", kind: .sites, direction: .vpn)
