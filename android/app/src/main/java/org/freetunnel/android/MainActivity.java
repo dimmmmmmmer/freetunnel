@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
@@ -1526,7 +1527,7 @@ public final class MainActivity extends Activity {
         FrameLayout.LayoutParams contentLp = new FrameLayout.LayoutParams(-1, content.getMeasuredHeight());
         contentLp.topMargin = dp(6);
         line.addView(content, contentLp);
-        homeStatus = kind == HomeState.Line.TIMER ? status : null;
+        homeStatus = status;
         int lineHeight = dp(6) + content.getMeasuredHeight();
         hero.attach(box, logo, line, status, dp(12), lineHeight,
                 HomeState.sessionActive(vpnState, stopping) || status.length() > 0,
@@ -1568,6 +1569,11 @@ public final class MainActivity extends Activity {
     }
 
     private String statusText(HomeState.Line kind) {
+        if (!stopping && (vpnState == 0 || kind == HomeState.Line.TIMER)) {
+            int remaining = FreeTunnelVpnService.networkSeconds();
+            if (remaining > 0) return getString(kind == HomeState.Line.TIMER
+                    ? R.string.network_stopping_in : R.string.network_starting_in, remaining);
+        }
         switch (kind) {
             case CONNECTING: return getString(R.string.text_connecting);
             case DISCONNECTING: return getString(R.string.text_disconnecting);
@@ -1610,15 +1616,18 @@ public final class MainActivity extends Activity {
     // changed, never the page, so that nothing the user is doing on it is touched.
     private final Runnable homeTicker = new Runnable() {
         @Override public void run() {
-            if (page != 0 || !resumed || vpnState != 2 || stopping) return;
+            if (!needsHomeTick()) return;
             tickHome();
             scheduleHomeTick();
         }
     };
+    private boolean needsHomeTick() {
+        return page == 0 && resumed && !stopping && (vpnState == 2 || FreeTunnelVpnService.networkSeconds() > 0);
+    }
     private void scheduleHomeTick() {
         host.removeCallbacks(homeTicker);
-        if (page != 0 || !resumed || vpnState != 2 || stopping) return;
-        host.postDelayed(homeTicker, SessionTime.untilNextSecond(SystemClock.elapsedRealtime() - sessionStart()));
+        if (!needsHomeTick()) return;
+        host.postDelayed(homeTicker, vpnState != 2 ? 1000 : SessionTime.untilNextSecond(SystemClock.elapsedRealtime() - sessionStart()));
     }
     // The counters of this app, which carries the tunnel's traffic: the VPN excludes it, and its own connection to the server is the tunnel.
     // A device that keeps none gives TrafficStats.UNSUPPORTED, and the speeds stay 0.0.
@@ -1627,11 +1636,11 @@ public final class MainActivity extends Activity {
         speedMeter.sample(TrafficStats.getUidRxBytes(uid), TrafficStats.getUidTxBytes(uid), SystemClock.elapsedRealtime());
     }
     private void tickHome() {
-        long now = SystemClock.elapsedRealtime();
         if (homeStatus != null) {
-            String time = SessionTime.format(now - sessionStart());
+            String time = statusText(HomeState.line(vpnState, stopping));
             if (!time.contentEquals(homeStatus.getText())) homeStatus.setText(time);
         }
+        if (vpnState != 2) return;
         sampleSpeeds();
         if (homeDown != null) homeDown.setText(speedText(speedMeter.downBytesPerSecond()));
         if (homeUp != null) homeUp.setText(speedText(speedMeter.upBytesPerSecond()));
@@ -3013,6 +3022,10 @@ public final class MainActivity extends Activity {
         gap(body, 6);
         LinearLayout profileHeader = row();
         profileHeader.addView(ui.sectionLabel(getString(R.string.split_profile)), weighted());
+        TextView checkRoute = ui.link(getString(R.string.route_check), 12, Ui.LinkKind.ACCENT, "route:open");
+        checkRoute.setOnClickListener(v -> showRoute(model));
+        profileHeader.addView(checkRoute, ui.linkLp(true));
+        ui.gapH(profileHeader, 12);
         TextView actions = ui.link(getString(R.string.profile_actions), 12, Ui.LinkKind.ACCENT, "profile:actions");
         actions.setOnClickListener(v -> profileActions(model));
         profileHeader.addView(actions, ui.linkLp(true));
@@ -3241,6 +3254,90 @@ public final class MainActivity extends Activity {
                 value[0].setText(options[index]);
             });
         });
+    }
+
+    private void showRoute(SplitProfiles model) {
+        if (overlay("route") != null) return;
+        LinearLayout card = column();
+        Overlay[] shown = new Overlay[1];
+        card.addView(ui.cardHeader(getString(R.string.route_check), "route:back", getString(R.string.text_back),
+                v -> closeOverlay(shown[0])), lp(-1, -2));
+        LinearLayout form = column();
+        form.setPadding(dp(18), 0, dp(18), dp(16));
+        form.addView(label(getString(R.string.route_profile, profileLabel(model.edited())), 13, t().textDim), lp(-1, -2));
+        gap(form, 10);
+        LinearLayout fields = row();
+        EditText input = ui.pageInput("example.org", "route:domain", true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        input.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        fields.addView(input, new LinearLayout.LayoutParams(0, dp(34), 1));
+        ui.gapH(fields, 8);
+        Button submit = ui.button(getString(R.string.route_submit), Ui.Kind.PRIMARY, 80, "route:submit");
+        fields.addView(submit, lp(-2, 34));
+        form.addView(fields, lp(-1, -2));
+        TextView result = label("", 14, t().text);
+        result.setTag("route:result");
+        result.setVisibility(View.GONE);
+        result.setPadding(0, dp(10), 0, 0);
+        form.addView(result, lp(-1, -2));
+        gap(form, 10);
+        form.addView(label(getString(R.string.route_help), 12, t().textDim), lp(-1, -2));
+        card.addView(form, lp(-1, -2));
+        input.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
+            @Override public void afterTextChanged(Editable text) { result.setVisibility(View.GONE); }
+        });
+        submit.setOnClickListener(v -> {
+            hideKeyboard();
+            String host = input.getText().toString();
+            submit.setEnabled(false);
+            scanWorker.execute(() -> {
+                DomainRoute.Result route = previewRoute(model, host);
+                runOnUiThread(() -> {
+                    if (isDestroyed() || shown[0].closed) return;
+                    submit.setEnabled(true);
+                    if (!host.contentEquals(input.getText())) return;
+                    result.setText(routeDescription(route));
+                    result.setVisibility(View.VISIBLE);
+                });
+            });
+        });
+        input.setOnEditorActionListener((v, action, event) -> {
+            if (submit.isEnabled() && (event == null || event.getAction() == KeyEvent.ACTION_DOWN)) submit.performClick();
+            return true;
+        });
+        shown[0] = showOverlay("route", OverlayLayer.Kind.CARD, card, null, null);
+        shown[0].width(dp(372)); shown[0].defaultKey = "route:domain";
+        shown[0].escape = () -> closeOverlay(shown[0]);
+    }
+
+    private DomainRoute.Result previewRoute(SplitProfiles model, String host) {
+        String name = model.edited();
+        boolean enabled = prefs.getBoolean("split_enabled", false);
+        List<DomainRoute.ListRules> lists = new ArrayList<>();
+        if (enabled) {
+            for (GeoDefinition list : model.geoLists(name)) {
+                if (list.enabled) lists.add(new DomainRoute.ListRules(list.name, list.bypass, GeoRepository.cachedEntries(this, list)));
+            }
+        }
+        boolean apps = enabled && !RoutingConfig.INSTANCE.availableApps(this, model.apps(name)).isEmpty();
+        return DomainRoute.check(host, enabled, model.through(), model.domains(name), apps, lists);
+    }
+
+    private String routeDescription(DomainRoute.Result route) {
+        String reason;
+        switch (route.getReason()) {
+            case OFF: reason = getString(R.string.route_off); break;
+            case LIMIT: reason = getString(R.string.route_limit); break;
+            case MANUAL: reason = getString(R.string.route_manual, route.getDetail()); break;
+            case GEO: reason = getString(R.string.route_geo, route.getDetail()); break;
+            case FALLBACK: reason = getString(R.string.route_fallback); break;
+            case DEFAULT: reason = getString(R.string.route_default); break;
+            default: return getString(R.string.route_invalid);
+        }
+        return getString(Boolean.TRUE.equals(route.getVpn()) ? R.string.text_through_vpn_62 : R.string.text_bypass_vpn_61)
+                + "\n" + reason;
     }
 
     private void showGeoForm() {
@@ -3584,6 +3681,8 @@ public final class MainActivity extends Activity {
         private Overlay overlay;
         private EditText search;
         private LinearLayout list;
+        private ScrollView scroll;
+        private List<AppEntry> filtered = new ArrayList<>();
 
         void open() {
             SplitProfiles model = splitModel();
@@ -3607,6 +3706,7 @@ public final class MainActivity extends Activity {
             }
             // Its "Search" stays while the field has the focus (the desktop's does), and starts 10 in, as the desktop's does.
             search = ui.pageInput(getString(R.string.picker_search), "picker:search", true);
+            search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             search.setPadding(dp(10), 0, dp(10), 0);
             search.setImeOptions(EditorInfo.IME_ACTION_DONE);
             search.addTextChangedListener(new TextWatcher() {
@@ -3626,8 +3726,11 @@ public final class MainActivity extends Activity {
             card.addView(search, searchLp);
             list = column();
             list.setPadding(dp(14), 0, dp(14), dp(14));
-            ScrollView scroll = new ScrollView(MainActivity.this);
+            scroll = new ScrollView(MainActivity.this);
             scroll.setVerticalScrollBarEnabled(false);
+            scroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> {
+                if (y > oldY && list.getHeight() - y - view.getHeight() < dp(400)) appendRows();
+            });
             // The rows are its stops, not it: with none, it would be one with no sign of the focus.
             scroll.setFocusable(false);
             scroll.addView(list);
@@ -3670,19 +3773,15 @@ public final class MainActivity extends Activity {
         // Name or package, as it is typed.
         private List<AppEntry> matches() {
             String query = search.getText().toString().trim().toLowerCase(Locale.ROOT);
-            List<AppEntry> matching = new ArrayList<>();
-            for (AppEntry app : apps) {
-                if (query.isEmpty() || app.label.toLowerCase(Locale.ROOT).contains(query) || app.pkg.toLowerCase(Locale.ROOT).contains(query))
-                    matching.add(app);
-            }
-            return matching;
+            return matchingApps(apps, query, Integer.MAX_VALUE);
         }
 
         private void fill() {
             Theme t = t();
             list.removeAllViews();
-            List<AppEntry> matching = matches();
-            if (matching.isEmpty()) {
+            scroll.scrollTo(0, 0);
+            filtered = matches();
+            if (filtered.isEmpty()) {
                 TextView status = label(getString(scanning ? R.string.picker_scanning : apps.isEmpty() ? R.string.picker_none : R.string.picker_nothing),
                         12, t.textFaint);
                 status.setGravity(Gravity.START);
@@ -3690,8 +3789,17 @@ public final class MainActivity extends Activity {
                 list.addView(status, lp(-1, -2));
                 return;
             }
-            for (int i = 0; i < matching.size(); i++) {
-                AppEntry app = matching.get(i);
+            appendRows();
+        }
+
+        // TVs can have hundreds of background packages. Build rows only as the
+        // user approaches them, without limiting search or the selected set.
+        private void appendRows() {
+            if (filtered.isEmpty()) return;
+            Theme t = t();
+            int end = Math.min(filtered.size(), list.getChildCount() + 40);
+            for (int i = list.getChildCount(); i < end; i++) {
+                AppEntry app = filtered.get(i);
                 LinearLayout row = row();
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(dp(10), 0, dp(10), 0);
@@ -3829,10 +3937,7 @@ public final class MainActivity extends Activity {
             String query = field == null ? "" : field.getText().toString().trim().toLowerCase(Locale.ROOT);
             if (field == null || !field.hasFocus() || query.isEmpty() || choices == null) { close(); return; }
             rows.clear();
-            for (AppEntry app : choices) {
-                if (rows.size() >= MAX_ROWS) break;
-                if (app.label.toLowerCase(Locale.ROOT).contains(query) || app.pkg.toLowerCase(Locale.ROOT).contains(query)) rows.add(app);
-            }
+            rows.addAll(matchingApps(choices, query, MAX_ROWS));
             if (rows.isEmpty()) { close(); return; }
             highlighted = 0;
             show();
@@ -3939,23 +4044,46 @@ public final class MainActivity extends Activity {
         }
     }
 
-    // The apps the launcher shows, and a TV's, named, once each, in alphabetical order. This app's own is left out.
-    // On the scan worker: loadLabel() for every one of them takes long on a TV.
+    private static List<AppEntry> matchingApps(List<AppEntry> apps, String query, int limit) {
+        List<AppEntry> result = new ArrayList<>();
+        for (AppEntry app : apps) {
+            if (app.pkg.equalsIgnoreCase(query)) {
+                if (result.size() == limit) result.remove(limit - 1);
+                result.add(0, app);
+            } else if (result.size() < limit && (query.isEmpty() || app.label.toLowerCase(Locale.ROOT).contains(query)
+                    || app.pkg.toLowerCase(Locale.ROOT).contains(query))) {
+                result.add(app);
+            }
+        }
+        return result;
+    }
+
+    // Only the local split-tunnel picker consumes this list. The launcher
+    // determines order, never eligibility. Keep phone and TV labels intact.
     private List<AppEntry> installedApps() {
         PackageManager pm = getPackageManager();
-        List<ResolveInfo> found = new ArrayList<>(pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0));
-        // Apps made for TVs may have a TV launcher entry only. "seen" drops those with both.
-        found.addAll(pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0));
-        List<AppEntry> entries = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        for (ResolveInfo app : found) {
-            String pkg = app.activityInfo.packageName;
-            if (pkg.equals(getPackageName()) || !seen.add(pkg)) continue;
-            entries.add(new AppEntry(app.loadLabel(pm).toString(), pkg));
+        seen.add(getPackageName());
+        List<AppEntry> entries = new ArrayList<>();
+        for (String category : new String[]{Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_LEANBACK_LAUNCHER}) {
+            Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(category);
+            for (ResolveInfo app : pm.queryIntentActivities(intent, 0)) {
+                String pkg = app.activityInfo.packageName;
+                if (seen.add(pkg)) entries.add(new AppEntry(app.loadLabel(pm).toString(), pkg));
+            }
         }
-        entries.sort((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.label, b.label));
+        java.util.Comparator<AppEntry> order = java.util.Comparator
+                .comparing((AppEntry item) -> item.label, String.CASE_INSENSITIVE_ORDER).thenComparing(item -> item.pkg);
+        entries.sort(order);
+        int background = entries.size();
+        for (ApplicationInfo app : pm.getInstalledApplications(0)) {
+            if (!seen.add(app.packageName)) continue;
+            entries.add(new AppEntry(app.loadLabel(pm).toString(), app.packageName));
+        }
+        entries.subList(background, entries.size()).sort(order);
         return entries;
     }
+
     private void showKeyboard(View view) {
         InputMethodManager input = getSystemService(InputMethodManager.class);
         if (input != null) input.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
@@ -4045,7 +4173,9 @@ public final class MainActivity extends Activity {
         LinearLayout networks = row();
         networks.setMinimumHeight(dp(42));
         networks.addView(label(getString(R.string.network_title), 14, t.text), weighted());
-        TextView configure = ui.link(getString(automatic ? R.string.network_edit : R.string.network_configure),
+        int selectedMode = prefs.getBoolean(NetworkAutomation.THROUGH, false)
+                ? R.string.text_through_vpn_62 : R.string.text_bypass_vpn_61;
+        TextView configure = ui.link(getString(automatic ? selectedMode : R.string.network_configure),
                 14, Ui.LinkKind.ACCENT, "settings:networks");
         configure.setOnClickListener(v -> showNetworkSettings());
         networks.addView(configure, ui.linkLp(true));

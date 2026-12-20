@@ -85,6 +85,26 @@ void Backend::requestCurrentWifi()
     watcher->setFuture(QtConcurrent::run(freetunnel::currentNetwork, true));
 }
 
+static qint64 networkTime()
+{
+    using namespace std::chrono;
+    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+}
+
+int Backend::networkSeconds() const
+{
+    return m_networkMonitor.secondsRemaining(networkTime());
+}
+
+void Backend::resumeNetworkRules()
+{
+    if (!m_settings.networks.active || !networkManual()) return;
+    ++m_networkRevision;
+    m_networkMonitor = {};
+    emit networkStatusChanged();
+    refreshNetwork();
+}
+
 void Backend::refreshNetwork()
 {
     const auto &rules = m_settings.networks;
@@ -96,18 +116,24 @@ void Backend::refreshNetwork()
         m_networkBusy = false;
         if (revision == m_networkRevision) applyNetwork(watcher->result());
     });
-    watcher->setFuture(QtConcurrent::run(freetunnel::currentNetwork, rules.needsName()));
+    bool readName = rules.needsName();
+#ifdef Q_OS_MACOS
+    readName = readName || freetunnel::wifiAuthorized();
+#endif
+    watcher->setFuture(QtConcurrent::run(freetunnel::currentNetwork, readName));
 }
 
 void Backend::applyNetwork(const freetunnel::NetworkLink &link)
 {
     if (m_quitting || m_disconnecting || m_reapplying || m_activePath.isEmpty()) return;
     using namespace std::chrono;
-    const auto now = duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+    const auto now = networkTime();
     const auto deadline = m_networkMonitor.deadline();
     const auto status = networkStatus();
+    const bool manual = networkManual();
     const auto action = m_networkMonitor.observe(link, m_settings.networks, m_connected || m_connecting, now);
-    if (status != networkStatus()) emit networkStatusChanged();
+    if (status != networkStatus() || manual != networkManual() || deadline != m_networkMonitor.deadline())
+        emit networkStatusChanged();
     const auto due = m_networkMonitor.deadline();
     if (due > now && due != deadline) {
         // Never switch VPN from a timer alone. Re-sample the physical network.

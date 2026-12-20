@@ -6,6 +6,12 @@ import org.tomlj.TomlTable
 import org.tomlj.TomlVersion
 
 object RoutingConfig {
+    fun availableApps(context: android.content.Context, apps: List<String>) =
+        apps.filter { it != context.packageName }.filter {
+            try { context.packageManager.getApplicationInfo(it, 0); true }
+            catch (_: android.content.pm.PackageManager.NameNotFoundException) { false }
+        }
+
     internal val platformExcludedRoutes = listOf("0.0.0.0/8", "224.0.0.0/3")
     private fun quote(text: String): String = "\"" + buildString {
         text.forEach { c -> append(when (c) {
@@ -281,10 +287,7 @@ object RoutingConfig {
     @JvmStatic fun prepare(context: android.content.Context, source: String, profile: String): Plan {
         val prefs = context.getSharedPreferences("freetunnel", android.content.Context.MODE_PRIVATE)
         val rules = SplitStore.rules(SplitPrefs(prefs), null, profile)
-        val apps = rules.apps.filter { it != context.packageName }.filter {
-            try { context.packageManager.getApplicationInfo(it, 0); true }
-            catch (_: android.content.pm.PackageManager.NameNotFoundException) { false }
-        }
+        val apps = availableApps(context, rules.apps)
         val geo = if (prefs.getBoolean("split_enabled", false)) rules.geoLists.filter { it.enabled }.flatMap { definition ->
             val prefix = if (definition.bypass) "@3:" else "@2:"
             GeoRepository.cachedEntries(context, definition).map { prefix + it }
@@ -316,7 +319,7 @@ object RoutingConfig {
         var mode = requestedMode
         var warning: Int? = null
         var routeAppsInCore = false
-        val geoTooLarge = geoRules.sumOf { it.length.toLong() + 3 } > 8 * 1024 * 1024
+        val geoTooLarge = DomainRoute.tooLarge(geoRules.sumOf { it.length.toLong() + 3 })
         val geo = if (enabled && !geoTooLarge) geoRules.distinct() else emptyList()
         if (enabled && geoTooLarge) {
             mode = "general"; rules = emptyList(); selectedApps = emptyList(); allowApps = false

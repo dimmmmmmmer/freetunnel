@@ -13,6 +13,7 @@ struct NetworkLink {
     Transport type = Transport::Unknown;
     QString identity;
     QString ssid;
+    bool recognizable = true; // Can this link be identified after a disconnect?
     bool operator==(const NetworkLink &) const = default;
 };
 
@@ -111,6 +112,11 @@ public:
         m_status = on ? QString{} : QStringLiteral("manual");
     }
 
+    bool manualChoice() const { return m_manual; }
+    int secondsRemaining(qint64 now) const
+    {
+        return m_deadline > now ? int((m_deadline - now + 999) / 1000) : 0;
+    }
     QString status() const { return m_status; }
     qint64 deadline() const { return m_deadline; }
     void cancelPending() { m_pending.reset(); m_deadline = 0; }
@@ -133,7 +139,7 @@ public:
             return {};
         }
         if (waiting(link, rules, connect, running, now)) {
-            if (connect) m_status = QStringLiteral("delay");
+            if (m_deadline) m_status = connect ? QStringLiteral("delay") : QStringLiteral("stopDelay");
             return {};
         }
         m_last = link;
@@ -147,7 +153,10 @@ private:
         if (rules.active && link.type != Transport::Unknown && link.type != Transport::Offline)
             return true;
         cancelPending();
-        if (link.type == Transport::Offline) {
+        // A brief outage is not a switch to another network. Keep an override
+        // only if the next sample can positively identify the same Wi-Fi.
+        const bool knownWifi = m_manual && m_last && m_last->type == Transport::Wifi && m_last->recognizable;
+        if (link.type == Transport::Offline && !knownWifi) {
             m_last.reset();
             m_manual = false;
         }
@@ -189,6 +198,7 @@ private:
 NetworkLink currentNetwork(bool readName);
 #ifdef Q_OS_MACOS
 void requestWifiAccess();
+bool wifiAuthorized();
 #endif
 
 } // namespace freetunnel

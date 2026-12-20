@@ -64,7 +64,14 @@ struct RoutingView: View {
                         .font(AppStyle.caption).padding(10).background(
                             AppStyle.selected, in: RoundedRectangle(cornerRadius: 8))
                     }
-                    AppSection("Profile") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("Profile").font(AppStyle.heading).foregroundStyle(AppStyle.faint)
+                            Spacer()
+                            Button("Check route") { state.dialog = .checkRoute }
+                                .buttonStyle(.plain).foregroundStyle(AppStyle.accent).font(AppStyle.caption)
+                                .accessibilityIdentifier("check-route")
+                        }.padding(.bottom, 4)
                         ChipFlow {
                             ForEach(state.preferences.splitProfiles) { profile in
                                 HStack(spacing: 0) {

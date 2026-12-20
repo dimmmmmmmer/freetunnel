@@ -82,6 +82,7 @@ Item {
         targetProfile = backend.activeProfile
         targetMode = backend.vpnMode
         selected = Array.from(backend.appRules)
+        backend.refreshInstalledApps()
         reload()
         searchField.forceActiveFocus()
     }

@@ -71,6 +71,7 @@ struct RootView: View {
             if let dialog = state.dialog {
                 switch dialog {
                 case .networks: NetworkSettingsView(state: state)
+                case .checkRoute: DomainRouteView(state: state)
                 case .server(let id):
                     ServerEditor(
                         state: state, profile: state.preferences.profiles.first { $0.id == id })

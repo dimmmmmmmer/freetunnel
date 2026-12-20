@@ -16,13 +16,13 @@ struct InstalledApp {
 
 // Everything the system lists as an installed application: .desktop entries on
 // Linux (including Flatpak and Snap, since those register entries like anything
-// else), Start Menu shortcuts on Windows, .app bundles on macOS.
+// else), Start Menu shortcuts and registered App Paths on Windows, .app bundles on macOS.
 //
 // Sorted by name and deduplicated by executable, because one program routinely
 // has several entries — a Flatpak and a distribution package, or a Start Menu
 // shortcut in both the machine-wide and the per-user tree.
 //
-// Called on a worker thread (Backend::startInstalledAppsScan), once, when the
+// Called on a worker thread (Backend::startInstalledAppsScan) when the
 // Split page or the picker first wants the list, so it must stay safe to call
 // off the interface thread. It used to run there when the picker opened, and on
 // Windows, where every Start Menu shortcut is resolved through the shell to find
@@ -49,9 +49,8 @@ QList<InstalledApp> installedApplications();
 // about, rather than by reading a list on a screen.
 QStringList applicationDirectories();
 
-// Whether an entry should be offered to a person at all. Entries exist that are
-// deliberately not shown in menus — MIME handlers, per-session helpers — and
-// listing those would bury the programs someone is actually looking for.
+// NoDisplay hides a program from launchers, not from routing. Hidden=true
+// is a deleted desktop entry, and links and folders are not applications.
 bool desktopEntryIsVisibleApplication(const QString &contents);
 
 // The Name= of a .desktop entry. Separated from the file handling so the

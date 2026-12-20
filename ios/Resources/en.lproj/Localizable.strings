@@ -274,3 +274,15 @@
 "Other networks (including Ethernet)" = "Other networks (including Ethernet)";
 "Enter a Wi-Fi name up to 32 bytes." = "Enter a Wi-Fi name up to 32 bytes.";
 "Wi-Fi name unavailable. Enter it manually." = "Wi-Fi name unavailable. Enter it manually.";
+"Manual rule · %@" = "Manual rule · %@";
+"Geo list · %@" = "Geo list · %@";
+"Split tunneling is off" = "Split tunneling is off";
+"Geo lists exceed the size limit" = "Geo lists exceed the size limit";
+"No usable VPN rules" = "No usable VPN rules";
+"Default route" = "Default route";
+"Enter a domain without a URL or IP address" = "Enter a domain without a URL or IP address";
+"Check route" = "Check route";
+"Profile · %@" = "Profile · %@";
+"Check" = "Check";
+"Domain rules only. IP rules can change the route." = "Domain rules only. IP rules can change the route.";
+"Download the VPN geo list first" = "Download the VPN geo list first";

@@ -143,8 +143,8 @@ Android-only list.
   To add a network before joining it, enter its name and press Enter or **Save**.
   Names are case-sensitive and include spaces. In new typed names, `*` matches any number
   of characters and `?` matches one. Existing names and names added from the current network stay literal.
-  *Bypass VPN* has a *VPN disconnection delay* (10 seconds by default). *Through VPN*
-  has a separate *VPN connection delay* (immediate by default). During a connection
+  *Bypass VPN* has a *VPN disconnection delay on Wi-Fi* (10 seconds by default). *Through VPN*
+  has a separate *VPN connection delay on Wi-Fi* (immediate by default). Home counts down to either change. During a connection
   delay, traffic may go outside VPN. Both timers apply only to automatic actions on
   matching Wi-Fi networks. FreeTunnel checks the current network again before acting.
   Avoid common names that other networks might share. The list stays on the device.
@@ -208,6 +208,10 @@ control drops it). A name that differs from another only in letter case is refus
 refuses it. A custom profile's **×** deletes it after a question, and the configs that used it use
 Default from then on.
 
+Use **Check route** beside the profile to see how its domain rules treat a name such as `example.org`. The preview uses saved rules and cached geo lists locally, without a DNS lookup. It shows the matching manual rule, geo list or default. The profile you are editing may differ from the one assigned to your connection. Application, IP and server settings can change the actual route.
+
+The application picker includes installed packages in your Android user profile, even those without a launcher icon, such as Android Auto. Search for a name or package ID. FreeTunnel uses Android’s package visibility permission for this local list. FreeTunnel itself is excluded.
+
 The chips choose only which profile the page shows and edits. **Which profile a config uses is
 chosen in its editor** (*Split profile*); a config that names none, or one that was deleted, uses
 Default. The app, the Quick Settings tile and Android's Always-on VPN all build the session with
@@ -220,9 +224,7 @@ editing another profile, or choosing which to edit, restarts nothing.
 come from `data/geo/presets.json`, shared with the desktop. Existing installations keep
 their profiles; removing a default list does not add it back. An update from 1.0.0 puts
 the saved domains and applications into Default, sorted. Words typed into the field are
-added if they are rules, and the ones that are not are named in the desktop's words. Applications
-are added from the picker, one to a visit; one that is no longer installed is listed by its package
-name, so that it can be removed.
+added if they are rules, and the ones that are not are named in the desktop's words. Choose multiple apps in one visit and tap **Apply**. An uninstalled app stays listed by package name so you can remove it.
 
 **Storage.** The profiles are the preferences' `split_profiles`, as JSON. Each saved config has a
 `profile` of its own (absent for Default). 1.0.0's `domains` and `apps` stay, written with every change
@@ -358,7 +360,7 @@ window of ours to appear in.
 - **Mode** and **Theme** open a list under their value, with the current choice
   in the accent and a check mark.
 - **App picker**: a search box and a row for each installed app, its name over
-  its package. A tap adds that one app and closes it. The search box has the
+  its package. Tap to toggle a selection, then choose **Apply**. The search box has the
   focus first, as the desktop's does, and on a phone the keyboard; Down goes on
   to the rows. The same list is under the field on Split, below the
   applications: what is typed there names the installed apps that match, up to

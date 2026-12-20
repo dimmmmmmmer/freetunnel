@@ -109,29 +109,9 @@ public struct Configuration {
     }
     private func routingRules(_ routing: Routing, snapshots: [String: GeoSnapshot]) throws -> [String] {
         var rules = table["exclusions"] as? [String] ?? []
-        for (text, tier) in [(routing.manualVPN, 0), (routing.manualBypass, 1)] {
-            for line in text.split(whereSeparator: { $0.isNewline }) {
-                let raw = line.trimmingCharacters(in: .whitespaces)
-                if raw.isEmpty { continue }
-                guard let entry = GeoParser.manual(raw) else { throw ClientError.invalidList }
-                rules.append("@\(tier):\(entry)")
-            }
+        try routing.visitRules(snapshots: snapshots, initialCount: rules.count) { tier, entries, _ in
+            rules += entries.map { "@\(tier):\($0)" }
         }
-        for list in routing.lists where list.enabled {
-            guard let snapshot = snapshots[list.id], snapshot.source == list.source,
-                snapshot.kind == list.kind
-            else {
-                // Not downloaded yet. A list that bypasses the VPN is left out, as on desktop: its
-                // traffic goes through the tunnel meanwhile, which leaks nothing, and a fresh install,
-                // whose default lists both bypass, can connect before (or in order to) fetch them.
-                // A list that sends traffic through the VPN still stops the connection: without it,
-                // that traffic would leave the tunnel.
-                if list.direction == .bypass { continue }
-                throw ClientError.emptyList
-            }
-            rules += snapshot.entries.map { "@\(list.direction == .vpn ? 2 : 3):\($0)" }
-        }
-        guard rules.count <= 100_000 else { throw ClientError.tooLarge }
         return rules
     }
     public static func quote(_ value: String) -> String {

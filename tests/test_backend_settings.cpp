@@ -198,6 +198,9 @@ void TestBackendSettings::networkPolicyDebouncesAndHonorsManualControl()
     NetworkMonitor timed;
     QVERIFY(!timed.observe(home, rules, true, 1000));
     QCOMPARE(timed.deadline(), 11000);
+    QCOMPARE(timed.status(), QStringLiteral("stopDelay"));
+    QCOMPARE(timed.secondsRemaining(1001), 10);
+    QCOMPARE(timed.secondsRemaining(10999), 1);
     QVERIFY(!timed.observe(home, rules, true, 10000));
     QCOMPARE(timed.deadline(), 11000);
     QVERIFY(timed.observe(outside, rules, true, 11000) == true);
@@ -237,6 +240,17 @@ void TestBackendSettings::networkPolicyDebouncesAndHonorsManualControl()
     delayed.manual(false);
     QVERIFY(!delayed.observe(home, only, false, 15000));
     QCOMPARE(delayed.status(), QStringLiteral("manual"));
+    QVERIFY(!delayed.observe({Transport::Offline, {}, {}}, only));
+    QVERIFY(!delayed.observe(home, only));
+    QVERIFY(delayed.manualChoice());
+    QVERIFY(!delayed.observe(outside, only));
+    QVERIFY(!delayed.manualChoice());
+    NetworkMonitor unknownWifi;
+    const NetworkLink weak{Transport::Wifi, "en0/192.168.1.1", {}, false};
+    QVERIFY(unknownWifi.observe(weak, rules) == true);
+    unknownWifi.manual();
+    QVERIFY(!unknownWifi.observe({Transport::Offline, {}, {}}, rules));
+    QVERIFY(unknownWifi.observe(weak, rules) == true);
     rules.delaySeconds = 0;
     QVERIFY(NetworkMonitor{}.observe(home, rules, true, 1000) == false);
     monitor.manual();

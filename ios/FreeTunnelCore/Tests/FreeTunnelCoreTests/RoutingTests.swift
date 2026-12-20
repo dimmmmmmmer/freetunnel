@@ -13,6 +13,28 @@ final class RoutingTests: XCTestCase {
         username = "user"
         password = "secret"
         """
+    func testDomainPreviewUsesLocalProfile() throws {
+        var routing = Routing()
+        routing.defaultDirection = .bypass
+        func preview(_ name: String) throws -> DomainRoute {
+            try DomainRoute.preview(name, routing: routing, snapshots: [:])
+        }
+        XCTAssertEqual(try preview("example.org").reason, .fallback)
+        routing.manualVPN = "*.example.org"
+        routing.manualBypass = "api.example.org"
+        XCTAssertEqual(try preview("API.EXAMPLE.ORG.").direction, .vpn)
+        XCTAssertEqual(try preview("example.org").direction, .bypass)
+        for bad in ["*.example.org", "https://example.org", "192.0.2.1", "::1"] {
+            XCTAssertThrowsError(try preview(bad))
+        }
+        let list = GeoList(name: "Sites", source: "https://example.org/sites.txt", kind: .sites, direction: .vpn)
+        routing.lists = [list]
+        XCTAssertThrowsError(try preview("example.net"))
+        let cache = try GeoParser.parse(Data("example.net".utf8), list: list)
+        let route = try DomainRoute.preview("www.example.net", routing: routing, snapshots: [list.id: cache])
+        XCTAssertEqual(route.reason, .list("Sites"))
+    }
+
     func testConfigurationRoundTripAndRoutingPriority() throws {
         let config = try Configuration(source)
         XCTAssertEqual(try Configuration(config.serialized()).name, "Test")

@@ -100,6 +100,7 @@ internal class NetworkAutomation(private val context: Context, private val prefs
     private var policy = NetworkPolicy()
     private val settled = Runnable { evaluate() }
     private val recheck = Runnable { evaluate() }
+    val deadline get() = policy.deadline
     val reason get() = policy.reason
     private var probing: Network? = null
     private var probeDeadline = 0L

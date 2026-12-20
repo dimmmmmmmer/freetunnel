@@ -40,6 +40,7 @@ class MockBackend : public QObject {
     Q_PROPERTY(int activeIndex READ activeIndex NOTIFY configChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QString themeMode READ themeMode WRITE setThemeMode NOTIFY settingsChanged)
+    Q_PROPERTY(bool networkManual READ networkManual NOTIFY networkStatusChanged)
     Q_PROPERTY(QString networkStatus READ networkStatus NOTIFY networkStatusChanged)
     Q_PROPERTY(QVariantMap networkRules READ networkRules NOTIFY settingsChanged)
     Q_PROPERTY(bool autoConnect READ autoConnect WRITE setAutoConnect NOTIFY settingsChanged)
@@ -184,6 +185,9 @@ public:
     void setThemeMode(const QString &v);
     bool autoConnect() const { return m_autoConnect; }
     void setAutoConnect(bool v);
+    bool networkManual() const { return networkNotice == QStringLiteral("manual"); }
+    Q_INVOKABLE void resumeNetworkRules() { networkNotice.clear(); emit networkStatusChanged(); }
+    Q_INVOKABLE int networkSeconds() const { return 8; }
     QString networkStatus() const { return networkNotice; }
     QString networkNotice;
     QVariantMap networkRules() const { return m_networkRules; }
@@ -251,6 +255,13 @@ public:
     QStringList appRuleLabels() const { return m_appRuleLabels; }
     QStringList profiles() const { return m_profiles; }
     void setProfiles(const QStringList &p) { m_profiles = p; emit splitChanged(); }
+    Q_INVOKABLE QVariantMap checkDomainRoute(const QString &host) const {
+        if (host.isEmpty() || !host.contains(QLatin1Char('.'))) return {};
+        if (!splitEnabled()) return {{"vpn", true}, {"reason", QStringLiteral("off")}};
+        const bool listed = domains().contains(host);
+        return {{"vpn", listed == (vpnMode() == QLatin1String("selective"))},
+                {"reason", listed ? QStringLiteral("manual") : QStringLiteral("default")}, {"detail", host}};
+    }
     QString activeProfile() const { return m_activeProfile; }
 
     bool hotkeysSupported() const { return m_hotkeysSupported; }
@@ -372,6 +383,7 @@ public:
     Q_INVOKABLE bool addApplicationFromPath(const QString &) { return false; }
     // Two rows so the picker renders with content, one of them a long path,
     // which is what the left elide in the delegate is for.
+    Q_INVOKABLE void refreshInstalledApps() {}
     Q_INVOKABLE QVariantList installedApplications() {
         QVariantList out;
         if (!installedAppsReady)

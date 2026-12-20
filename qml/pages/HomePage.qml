@@ -179,13 +179,21 @@ Item {
                 // below jumped 12 px in one frame while the logo slid.
                 Behavior on Layout.preferredHeight { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
                 readonly property bool sessionActive: backend.connected || backend.connecting || backend.disconnecting
+                property int seconds: 0
+                readonly property bool counting: backend.networkRules.active
+                    && (backend.networkStatus === "delay" || backend.networkStatus === "stopDelay")
+                Timer {
+                    running: hero.counting && hero.visible
+                    repeat: true; interval: 250; triggeredOnStart: true
+                    onTriggered: hero.seconds = backend.networkSeconds()
+                }
                 readonly property string notice: {
                     if (sessionActive || backend.activeIndex < 0 || !backend.networkRules.active) return ""
                     switch (backend.networkStatus) {
                     case "manual": return qsTr("Paused until the network changes")
                     case "unselected": return qsTr("This network is not selected for VPN")
                     case "bypass": return qsTr("This network bypasses VPN")
-                    case "delay": return qsTr("Waiting to connect to VPN")
+                    case "delay": return seconds > 0 ? qsTr("Connecting in %1 s").arg(seconds) : qsTr("Waiting to connect to VPN")
                     case "waiting": return qsTr("Waiting for a network")
                     case "unknown": return qsTr("Wi-Fi name unavailable")
                     default: return ""
@@ -271,9 +279,29 @@ Item {
                         Behavior on opacity { NumberAnimation { duration: 220 } }
                         text: backend.disconnecting ? qsTr("Disconnecting…")
                               : backend.connecting ? qsTr("Connecting…")
+                              : backend.connected && backend.networkStatus === "stopDelay" && hero.seconds > 0
+                                ? qsTr("Disconnecting in %1 s").arg(hero.seconds)
                               : (backend.connected ? backend.sessionTime : hero.notice)
                         color: theme.textDim
                         font.pixelSize: 15; font.weight: Font.Medium
+                    }
+                    Text {
+                        objectName: "networkResume"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: backend.networkRules.active && backend.networkManual && !backend.connecting && !backend.disconnecting
+                        topPadding: 5; font.pixelSize: 13
+                        text: qsTr("Resume network rules")
+                        color: resumeMouse.containsMouse || activeFocus ? theme.text : theme.accent
+                        activeFocusOnTab: visible
+                        Accessible.role: Accessible.Button; Accessible.name: text
+                        Accessible.onPressAction: backend.resumeNetworkRules()
+                        Keys.onReturnPressed: backend.resumeNetworkRules()
+                        Keys.onSpacePressed: backend.resumeNetworkRules()
+                        MouseArea {
+                            id: resumeMouse; anchors.fill: parent; anchors.margins: -4
+                            hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: backend.resumeNetworkRules()
+                        }
                     }
                 }
             }
@@ -287,7 +315,7 @@ Item {
                         id: cfgLabelBlock
                         implicitHeight: 24
                         implicitWidth: cfgLabelRow.implicitWidth
-                        // The ▾ follows the text as painted, so an elided name keeps it
+                        // The arrow follows the text as painted, so an elided name keeps it
                         // as close as a whole one does.
                         Item {
                             id: cfgLabelRow
@@ -309,11 +337,13 @@ Item {
                                 font.underline: cfgSelMa.containsMouse
                                 font.pixelSize: 15; font.weight: Font.Medium
                             }
-                            Text { id: cfgArrow
-                                   x: Math.ceil(cfgLabel.contentWidth) + 6
-                                   anchors.verticalCenter: cfgLabel.verticalCenter
-                                   visible: backend.configs.length > 0; text: "▾"
-                                   color: cfgLabel.labelColor; font.pixelSize: 15 }
+                            DropdownArrow {
+                                id: cfgArrow; objectName: "activeConfigArrow"
+                                x: Math.ceil(cfgLabel.contentWidth) + 6
+                                anchors.verticalCenter: cfgLabel.verticalCenter
+                                visible: backend.configs.length > 0
+                                color: cfgLabel.labelColor
+                            }
                         }
                         MouseArea { id: cfgSelMa; anchors.fill: parent; hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor

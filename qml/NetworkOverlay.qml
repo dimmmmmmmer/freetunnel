@@ -150,13 +150,13 @@ Item {
                             if (!field.text.length || dialog.submitName()) dialog.update("through", v === "through")
                         }
                     }
-                    SwitchRow { label: qsTr("All Wi-Fi networks"); key: "wifi" }
                     SwitchRow { label: qsTr("Mobile data"); key: "mobile" }
                     SwitchRow { label: qsTr("Ethernet"); key: "ethernet" }
+                    SwitchRow { label: qsTr("All Wi-Fi networks"); key: "wifi" }
                     Dropdown {
                         objectName: "networkDelay"; shell: dialog.shell; theme: dialog.theme
                         compact: true
-                        label: dialog.draft.through ? qsTr("VPN connection delay") : qsTr("VPN disconnection delay")
+                        label: dialog.draft.through ? qsTr("VPN connection delay on Wi-Fi") : qsTr("VPN disconnection delay on Wi-Fi")
                         value: String(dialog.draft.through ? dialog.draft.connectDelaySeconds : dialog.draft.delaySeconds)
                         model: [{v:"0", t:qsTr("Immediately")},
                                 {v:"5", t:qsTr("After %1 s").arg(5)},

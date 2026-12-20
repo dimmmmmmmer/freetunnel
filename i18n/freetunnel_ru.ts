@@ -1163,6 +1163,18 @@
         <source>Waiting to connect to VPN</source>
         <translation>Ожидание подключения VPN</translation>
     </message>
+    <message>
+        <source>Connecting in %1 s</source>
+        <translation>Подключение через %1 с</translation>
+    </message>
+    <message>
+        <source>Disconnecting in %1 s</source>
+        <translation>Отключение через %1 с</translation>
+    </message>
+    <message>
+        <source>Resume network rules</source>
+        <translation>Возобновить правила сети</translation>
+    </message>
 </context>
 <context>
     <name>HotkeyField</name>
@@ -1364,12 +1376,12 @@
         <translation>%1 (точно)</translation>
     </message>
     <message>
-        <source>VPN connection delay</source>
-        <translation>Задержка подключения VPN</translation>
+        <source>VPN connection delay on Wi-Fi</source>
+        <translation>Задержка подключения в Wi-Fi</translation>
     </message>
     <message>
-        <source>VPN disconnection delay</source>
-        <translation>Задержка отключения VPN</translation>
+        <source>VPN disconnection delay on Wi-Fi</source>
+        <translation>Задержка отключения в Wi-Fi</translation>
     </message>
     <message>
         <source>In Name-*, * matches any number of characters. Use ? for one.</source>
@@ -1483,6 +1495,65 @@
     <message>
         <source>Could not find a free private address for the VPN interface.</source>
         <translation>Не удалось подобрать свободный частный адрес для VPN-интерфейса.</translation>
+    </message>
+</context>
+<context>
+    <name>RouteOverlay</name>
+    <message>
+        <source>Manual rule · %1</source>
+        <translation>Ручное правило · %1</translation>
+    </message>
+    <message>
+        <source>Geo list · %1</source>
+        <translation>Геосписок · %1</translation>
+    </message>
+    <message>
+        <source>Split tunneling is off</source>
+        <translation>Раздельное туннелирование выключено</translation>
+    </message>
+    <message>
+        <source>Geo lists exceed the size limit</source>
+        <translation>Превышен лимит размера геосписков</translation>
+    </message>
+    <message>
+        <source>No usable VPN rules</source>
+        <translation>Нет действующих правил для VPN</translation>
+    </message>
+    <message>
+        <source>Default route</source>
+        <translation>Маршрут по умолчанию</translation>
+    </message>
+    <message>
+        <source>Enter a domain without a URL or IP address</source>
+        <translation>Введите домен без протокола и пути, например example.org</translation>
+    </message>
+    <message>
+        <source>Check route</source>
+        <translation>Проверить маршрут</translation>
+    </message>
+    <message>
+        <source>Profile · %1</source>
+        <translation>Профиль · %1</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>Проверить</translation>
+    </message>
+    <message>
+        <source>Through VPN</source>
+        <translation>Через VPN</translation>
+    </message>
+    <message>
+        <source>Bypass VPN</source>
+        <translation>Без VPN</translation>
+    </message>
+    <message>
+        <source>Domain rules only. App and IP rules can change the route.</source>
+        <translation>Проверяются только домены. Правила для приложений и IP могут изменить маршрут.</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>По умолчанию</translation>
     </message>
 </context>
 <context>
@@ -1652,12 +1723,16 @@
         <translation>VPN по сетям</translation>
     </message>
     <message>
-        <source>Edit</source>
-        <translation>Изменить</translation>
-    </message>
-    <message>
         <source>Set up</source>
         <translation>Настроить</translation>
+    </message>
+    <message>
+        <source>Through VPN</source>
+        <translation>Через VPN</translation>
+    </message>
+    <message>
+        <source>Bypass VPN</source>
+        <translation>Без VPN</translation>
     </message>
 </context>
 <context>
@@ -1789,6 +1864,10 @@
     <message>
         <source>Export profile…</source>
         <translation>Экспорт профиля…</translation>
+    </message>
+    <message>
+        <source>Check route</source>
+        <translation>Проверить маршрут</translation>
     </message>
 </context>
 <context>

@@ -1989,10 +1989,10 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     if (!qEnvironmentVariableIsEmpty("FT_NETWORK_PREVIEW_DIR")) {
         QCoreApplication::removeTranslator(&russian);
         m_engine.retranslate();
-        QCOMPARE(delay->property("label").toString(), QStringLiteral("VPN connection delay"));
+        QCOMPARE(delay->property("label").toString(), QStringLiteral("VPN connection delay on Wi-Fi"));
         QVERIFY(capture(QStringLiteral("desktop-en-through.png")));
         QVERIFY(QMetaObject::invokeMethod(mode, "picked", Q_ARG(QString, QStringLiteral("bypass"))));
-        QCOMPARE(delay->property("label").toString(), QStringLiteral("VPN disconnection delay"));
+        QCOMPARE(delay->property("label").toString(), QStringLiteral("VPN disconnection delay on Wi-Fi"));
         QVERIFY(capture(QStringLiteral("desktop-en-bypass.png")));
         QVERIFY(QMetaObject::invokeMethod(mode, "picked", Q_ARG(QString, QStringLiteral("through"))));
         QCoreApplication::installTranslator(&russian);
@@ -2031,6 +2031,59 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     emit m_backend.networkStatusChanged();
     QVERIFY(root->setProperty("currentPage", 0));
     QVERIFY(capture(QStringLiteral("desktop-home.png")));
+    m_backend.networkNotice = QStringLiteral("delay");
+    emit m_backend.networkStatusChanged();
+    QVERIFY(capture(QStringLiteral("desktop-countdown.png")));
+    const bool connected = m_backend.connected();
+    m_backend.setConnected(true);
+    m_backend.networkNotice = QStringLiteral("stopDelay");
+    emit m_backend.networkStatusChanged();
+    QVERIFY(capture(QStringLiteral("desktop-disconnect.png")));
+    m_backend.setConnected(connected);
+    m_backend.networkNotice = QStringLiteral("manual");
+    emit m_backend.networkStatusChanged();
+    // Without screenshots the Column may still be laying out the new link.
+    // Wait until its animated container actually includes the click target.
+    auto *resume = item("networkResume");
+    QVERIFY(resume && resume->isVisible());
+    auto *column = resume->parentItem();
+    QTRY_VERIFY(resume->y() > 0 && column->parentItem()->height() + 1 >= resume->y() + resume->height());
+    QVERIFY(capture(QStringLiteral("desktop-manual.png")));
+    QVERIFY(click("networkResume"));
+    QVERIFY(!m_backend.networkManual());
+    QVERIFY(root->setProperty("currentPage", 3));
+    const auto language = m_backend.language();
+    m_backend.setLanguage(QStringLiteral("ru"));
+    QVERIFY(capture(QStringLiteral("desktop-settings.png")));
+    m_backend.setLanguage(language);
+    const auto oldEnabled = m_backend.splitEnabled();
+    const auto oldDomains = m_backend.domains();
+    const auto resetSplit = qScopeGuard([&] {
+        m_backend.setSplitEnabled(oldEnabled);
+        m_backend.setDomains(oldDomains);
+    });
+    m_backend.setSplitEnabled(true);
+    m_backend.setDomains({QStringLiteral("example.org")});
+    QVERIFY(root->setProperty("currentPage", 2));
+    QTRY_VERIFY(item("routeCheck") && item("routeCheck")->x() > 0);
+    QVERIFY(capture(QStringLiteral("desktop-split.png")));
+    QVERIFY(click("routeCheck"));
+    QTRY_VERIFY(item("routeDomain"));
+    QVERIFY(item("routeDomain")->setProperty("text", QStringLiteral("example.org")));
+    QTRY_VERIFY(item("routeSubmit") && item("routeSubmit")->x() > 0);
+    QVERIFY(click("routeSubmit"));
+    QTRY_VERIFY(item("routeDecision")->isVisible());
+    QVERIFY(capture(QStringLiteral("desktop-route.png")));
+    QVERIFY(item("routeDomain")->setProperty("text", QStringLiteral("192.0.2.1")));
+    QVERIFY(!item("routeDecision")->isVisible());
+    QVERIFY(click("routeBack"));
+    QTRY_COMPARE(root->property("overlay").toString(), QString{});
+    window->resize(430, 890);
+    QVERIFY(root->setProperty("currentPage", 1));
+    QVERIFY(root->setProperty("editIndex", 0));
+    QVERIFY(root->setProperty("overlay", QStringLiteral("create")));
+    QTRY_VERIFY(item("tlsProfileBox"));
+    QVERIFY(capture(QStringLiteral("desktop-editor.png")));
 }
 
 void TestQmlUi::customGeoListUsesAModalDialog()
@@ -2716,7 +2769,7 @@ void TestQmlUi::theConfigPickerIsAsWideAsItsNames()
 }
 
 // The name above the logo was held to 260 px, which cut names the window had
-// room for. Cut where it has to be, the ▾ keeps to the text.
+// room for. Cut where it has to be, the arrow keeps to the text.
 void TestQmlUi::theActiveConfigNameUsesTheRoomItHas()
 {
     const QStringList saved = m_backend.configs();
@@ -2733,7 +2786,7 @@ void TestQmlUi::theActiveConfigNameUsesTheRoomItHas()
     auto *page = showInWindow(root, window, 400, 460);
     QVERIFY(page);
     auto *label = root->findChild<QQuickItem *>(QStringLiteral("activeConfigLabel"));
-    auto *arrow = textIn(page, QStringLiteral("▾"));
+    auto *arrow = root->findChild<QQuickItem *>(QStringLiteral("activeConfigArrow"));
     QVERIFY(label && arrow);
     QVERIFY2(!label->property("truncated").toBool(),
              qPrintable(QStringLiteral("a %1 px name given %2 px").arg(label->implicitWidth()).arg(label->width())));
@@ -2743,11 +2796,11 @@ void TestQmlUi::theActiveConfigNameUsesTheRoomItHas()
     QVERIFY(label->property("truncated").toBool());
     const qreal textRight = sceneRect(label).left() + label->property("contentWidth").toReal();
     QVERIFY2(sceneRect(arrow).left() - textRight <= 7,
-             qPrintable(QStringLiteral("the ▾ %1 px after the text").arg(sceneRect(arrow).left() - textRight)));
+             qPrintable(QStringLiteral("the arrow %1 px after the text").arg(sceneRect(arrow).left() - textRight)));
     // Room is left for the + beside it, and the page's margin. Once laid out: the
     // column centres the selector in its next polish.
     QTRY_VERIFY2(sceneRect(arrow).right() <= 400 - 18 - 6 - 22 + 0.5,
-             qPrintable(QStringLiteral("the ▾ ends at %1").arg(sceneRect(arrow).right())));
+             qPrintable(QStringLiteral("the arrow ends at %1").arg(sceneRect(arrow).right())));
     delete root;
 }
 

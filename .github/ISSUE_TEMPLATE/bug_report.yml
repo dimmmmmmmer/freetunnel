@@ -30,6 +30,9 @@ body:
         - Windows
         - macOS
         - Linux
+        - Android
+        - Android TV
+        - iOS / iPadOS (development build)
     validations:
       required: true
 
@@ -37,7 +40,7 @@ body:
     id: os_version
     attributes:
       label: OS version
-      description: Windows 10/11 build, macOS release, or Linux distribution and version.
+      description: Include the OS version and, on mobile and TV, the device model.
       placeholder: "Windows 11 23H2 / macOS 15.1 / Ubuntu 24.04"
     validations:
       required: true
@@ -52,6 +55,7 @@ body:
         - macOS disk image (.dmg)
         - Linux package (.deb)
         - Linux portable (.AppImage)
+        - Android APK (phone or TV)
         - Updated from inside the app
         - Built from source
     validations:
@@ -82,7 +86,8 @@ body:
     attributes:
       label: Log
       description: |
-        The **Logs** tab shows the log file path at the bottom — click it to open the folder.
+        On Android or iOS, copy the relevant lines from **Logs**. Remove private data first.
+        On desktop, the **Logs** tab shows the log file path at the bottom — click it to open the folder.
         Paths: `%APPDATA%\FreeTunnel\FreeTunnel\freetunnel.log` (Windows),
         `~/Library/Application Support/FreeTunnel/FreeTunnel/freetunnel.log` (macOS),
         `~/.local/share/FreeTunnel/FreeTunnel/freetunnel.log` (Linux).

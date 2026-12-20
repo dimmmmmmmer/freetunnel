@@ -63,6 +63,10 @@ class FreeTunnelVpnService : VpnService() {
         private val RETRY = Any()
         @Volatile private var networkReason = NetworkPolicy.Reason.NONE
 
+        @Volatile private var networkDeadline = 0L
+        @JvmStatic fun networkSeconds(): Int =
+            ((networkDeadline - SystemClock.uptimeMillis() + 999L) / 1000L).coerceAtLeast(0L).toInt()
+
         @JvmStatic fun networkMessage(context: Context): String {
             val text = when (networkReason) {
                 NetworkPolicy.Reason.NONE -> return ""
@@ -299,6 +303,7 @@ class FreeTunnelVpnService : VpnService() {
                 if (automatic && resumeRules && networkReason == NetworkPolicy.Reason.MANUAL) automation.resumeRules()
                 if (!automatic) {
                     automation.stop()
+                    networkDeadline = 0L
                     networkReason = NetworkPolicy.Reason.NONE
                 }
                 if (retainedTun == null && systemAlwaysOn()) {
@@ -314,6 +319,7 @@ class FreeTunnelVpnService : VpnService() {
             if (intent?.action == ACTION_STOP) {
                 if (automatic) {
                     automation.manual(false)
+                    networkDeadline = 0L
                     networkReason = automation.reason
                 }
                 close()
@@ -322,6 +328,7 @@ class FreeTunnelVpnService : VpnService() {
             }
             if (automatic && intent?.action == ACTION_START && !intent.getBooleanExtra(EXTRA_REFRESH, false)) {
                 automation.manual(true)
+                networkDeadline = 0L
                 networkReason = automation.reason
             }
             // Android's Always-on start, which AOSP may send a second time while
@@ -375,10 +382,11 @@ class FreeTunnelVpnService : VpnService() {
     private fun evaluateNetwork() {
         if (destroyed || owner !== this || latestStartId != servedStartId || !NetworkAutomation.enabled(prefs)) return
         val action = automation.action(retainedTun != null, systemAlwaysOn(), blocked)
-        if (networkReason != automation.reason) {
+        if (networkReason != automation.reason || networkDeadline != automation.deadline) {
             networkReason = automation.reason
+            networkDeadline = automation.deadline
+            sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))
             if (currentState == 0) {
-                sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))
                 if (action == NetworkPolicy.Action.KEEP && retainedTun == null) idleOrStop()
             }
         }
@@ -716,6 +724,7 @@ class FreeTunnelVpnService : VpnService() {
         publishState(0)
         if (owner === this) {
             owner = null
+            networkDeadline = 0L
             networkReason = NetworkPolicy.Reason.NONE
         }
         execute {

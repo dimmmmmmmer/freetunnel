@@ -44,7 +44,8 @@ Item {
                        text: qsTr("VPN by network"); color: theme.text; font.pixelSize: 14 }
                 Text {
                     objectName: "networkSettings"
-                    text: backend.networkRules.active ? qsTr("Edit") : qsTr("Set up")
+                    text: !backend.networkRules.active ? qsTr("Set up")
+                          : backend.networkRules.through ? qsTr("Through VPN") : qsTr("Bypass VPN")
                     color: networkMouse.containsMouse || activeFocus ? theme.text : theme.accent
                     font.pixelSize: 14; activeFocusOnTab: true
                     Accessible.role: Accessible.Button

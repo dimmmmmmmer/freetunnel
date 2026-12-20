@@ -142,9 +142,9 @@ final class NetworkSettings {
         String[] options = {text(R.string.text_bypass_vpn_61), text(R.string.text_through_vpn_62)};
         body.addView(ui.dropdown(text(R.string.text_mode), options[mode], "network:mode", modeText,
                 v -> host.selectNetworkOption("network:mode", options, mode, index -> selectMode(index, options))), ui.lp(-1, -2));
-        transport(R.string.network_wifi, NetworkPolicy.WIFI, "network:wifi");
         transport(R.string.network_mobile, NetworkPolicy.MOBILE, "network:mobile");
         transport(R.string.network_ethernet, NetworkPolicy.ETHERNET, "network:ethernet");
+        transport(R.string.network_wifi, NetworkPolicy.WIFI, "network:wifi");
         delayPosition = body.getChildCount();
         addDelaySelector();
         ui.gap(networks, 8);

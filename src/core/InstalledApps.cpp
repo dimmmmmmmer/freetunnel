@@ -16,6 +16,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSet>
+#include <QSettings>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -51,9 +52,10 @@ void appendLinuxApps(QList<InstalledApp> *out)
         QDir dir(dirPath);
         if (!dir.exists())
             continue;
-        const QStringList entries = dir.entryList({QStringLiteral("*.desktop")}, QDir::Files);
-        for (const QString &entry : entries) {
-            const QString path = dir.filePath(entry);
+        QDirIterator entries(dirPath, {QStringLiteral("*.desktop")}, QDir::Files | QDir::Hidden,
+                             QDirIterator::Subdirectories);
+        while (entries.hasNext()) {
+            const QString path = entries.next();
             QFile f(path);
             if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
                 continue;
@@ -73,6 +75,25 @@ void appendLinuxApps(QList<InstalledApp> *out)
 #endif
 
 #ifdef Q_OS_WIN
+// App Paths includes programs registered without a Start Menu shortcut.
+void appendRegisteredApps(QList<InstalledApp> *out)
+{
+    for (const auto &root : {QStringLiteral("HKEY_LOCAL_MACHINE"), QStringLiteral("HKEY_CURRENT_USER")}) {
+        for (const auto format : {QSettings::Registry64Format, QSettings::Registry32Format}) {
+            QSettings registry(root + QStringLiteral("\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths"), format);
+            const auto paths = registry.childGroups();
+            for (const auto &key : paths) {
+                QString path = registry.value(key + QStringLiteral("/.")).toString().trimmed();
+                if (path.size() > 2 && path.front() == QLatin1Char('"') && path.back() == QLatin1Char('"'))
+                    path = path.mid(1, path.size() - 2);
+                const QFileInfo file(path);
+                if (file.isAbsolute() && file.suffix().compare(QLatin1String("exe"), Qt::CaseInsensitive) == 0 && file.isFile())
+                    out->append({file.completeBaseName(), file.absoluteFilePath()});
+            }
+        }
+    }
+}
+
 void appendWindowsApps(QList<InstalledApp> *out)
 {
     // The Start Menu is the list a person already has in their head, which is
@@ -105,26 +126,20 @@ void appendMacApps(QList<InstalledApp> *out)
         QDir dir(dirPath);
         if (!dir.exists())
             continue;
-        // One level down as well: /Applications/Utilities is where a good half
-        // of the system's own programs live.
-        QStringList candidates = dir.entryList({QStringLiteral("*.app")}, QDir::Dirs | QDir::NoDotAndDotDot);
-        for (QString &c : candidates)
-            c = dir.filePath(c);
-        const QStringList subdirs = dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-        for (const QString &sub : subdirs) {
-            if (sub.endsWith(QLatin1String(".app")))
-                continue;
-            QDir subDir(dir.filePath(sub));
-            const QStringList inner = subDir.entryList({QStringLiteral("*.app")},
-                                                       QDir::Dirs | QDir::NoDotAndDotDot);
-            for (const QString &c : inner)
-                candidates.append(subDir.filePath(c));
-        }
-        for (const QString &bundle : std::as_const(candidates)) {
-            const QString exe = resolveApplicationTarget(bundle);
-            if (exe.isEmpty())
-                continue;
-            out->append(InstalledApp{QFileInfo(bundle).completeBaseName(), exe});
+        // Descend into folders, but do not walk the contents of every bundle.
+        QStringList pending{dirPath};
+        while (!pending.isEmpty()) {
+            const QDir folder(pending.takeLast());
+            const auto children = folder.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden);
+            for (const auto &child : children) {
+                const auto bundle = child.absoluteFilePath();
+                if (child.suffix().compare(QLatin1String("app"), Qt::CaseInsensitive) != 0) {
+                    if (!child.isSymLink()) pending.append(bundle);
+                    continue;
+                }
+                const QString exe = resolveApplicationTarget(bundle);
+                if (!exe.isEmpty()) out->append(InstalledApp{child.completeBaseName(), exe});
+            }
         }
     }
 }
@@ -136,14 +151,17 @@ QStringList applicationDirectories()
 {
     QStringList dirs = QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation);
 #if defined(Q_OS_MACOS)
-    // Where the system's own applications live since Catalina, and the folder
-    // Qt's list leaves out. Utilities inside it is reached by the one-level-down
-    // walk, the same as /Applications/Utilities.
-    dirs << QStringLiteral("/System/Applications");
+    // Include system bundles and their nested Utilities folders omitted by Qt.
+    dirs << QStringLiteral("/System/Applications") << QStringLiteral("/System/Library/CoreServices")
+         << QStringLiteral("/System/Library/Input Methods") << QStringLiteral("/Library/Input Methods");
 #elif defined(Q_OS_WIN)
     const QString common = commonStartMenuPrograms();
     if (!common.isEmpty())
         dirs << common;
+#else
+    dirs << QDir::homePath() + QStringLiteral("/.local/share/flatpak/exports/share/applications")
+         << QStringLiteral("/var/lib/flatpak/exports/share/applications")
+         << QStringLiteral("/var/lib/snapd/desktop/applications");
 #endif
     dirs.removeDuplicates();
     return dirs;
@@ -152,8 +170,6 @@ QStringList applicationDirectories()
 bool desktopEntryIsVisibleApplication(const QString &contents)
 {
     if (desktopEntryValue(contents, QStringLiteral("Type")) != QLatin1String("Application"))
-        return false;
-    if (isTrue(desktopEntryValue(contents, QStringLiteral("NoDisplay"))))
         return false;
     if (isTrue(desktopEntryValue(contents, QStringLiteral("Hidden"))))
         return false;
@@ -170,6 +186,7 @@ QList<InstalledApp> installedApplications()
     QList<InstalledApp> apps;
 #if defined(Q_OS_WIN)
     appendWindowsApps(&apps);
+    appendRegisteredApps(&apps);
 #elif defined(Q_OS_MACOS)
     appendMacApps(&apps);
 #else

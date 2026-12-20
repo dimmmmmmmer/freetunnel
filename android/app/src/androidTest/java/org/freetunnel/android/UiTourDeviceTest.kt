@@ -26,6 +26,7 @@ import androidx.test.runner.lifecycle.Stage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Before
@@ -969,6 +970,18 @@ class UiTourDeviceTest {
             scrollPageTo("geo:preview-vpn:enabled")
             shot("geo-lists", "Geo lists with fixture entries: manual-rule priority, VPN/bypass directions and update status")
         }
+        screen("domain-route") {
+            goTo(2)
+            scrollPageTo("route:open")
+            activate("route:open")
+            awaitOverlay("route")
+            typeInto("route:domain", "example.net")
+            activate("route:submit")
+            eventually("Check the edited profile locally") {
+                onMain { root().findViewWithTag<TextView?>("route:result")?.visibility == View.VISIBLE }
+            }
+            shot("domain-route", "Local domain route and matching rule")
+        }
         screen("geo-refresh-menu") {
             goTo(2)
             scrollPageTo("geo:interval")
@@ -1045,10 +1058,54 @@ class UiTourDeviceTest {
                 if (unchecked) activate(key)
             }
             shot("app-picker", "Selected applications in the draft, with Cancel and Apply")
+            // The test APK is installed on both emulators but has no launcher activity.
+            val hidden = instrumentation.context.packageName
+            assertNull(context.packageManager.getLaunchIntentForPackage(hidden))
+            typeInto("picker:search", hidden)
+            activate("picker:0")
+            assertTrue(onMain { root().findViewWithTag<android.widget.CheckBox>("picker:check:$hidden").isChecked })
+            typeInto("picker:search", "com.android.providers.downloads")
+            onMain { method("hideKeyboard").invoke(act()) }
+            shot("app-picker-system", "Search also finds packages without launcher icons")
         }
     }
 
     // ---- Settings ----
+
+    private fun captureNetworkCountdown() {
+        val deadline = serviceField("networkDeadline")
+        val initialDeadline = deadline.getLong(null)
+        val a = act()
+        val initialState = onMain { field("vpnState").getInt(a) }
+        val originalTypes = prefs.getInt(NetworkAutomation.TYPES, 0)
+        try {
+            prefs.edit().putInt(NetworkAutomation.TYPES, NetworkPolicy.ACTIVE).commit()
+            goTo(3)
+            render()
+            scrollPageTo("settings:networks")
+            shot("network-mode", "The current network mode in Settings")
+            goTo(0)
+            for (state in listOf(0, 2)) {
+                onMain {
+                    field("vpnState").setInt(a, state)
+                    deadline.setLong(null, SystemClock.uptimeMillis() + 10_000L)
+                    method("render").invoke(a)
+                }
+                val status = onMain { root().findViewWithTag<TextView>("home:status").text.toString() }
+                val text = if (state == 0) R.string.network_starting_in else R.string.network_stopping_in
+                assertTrue((1..10).any { status == a.getString(text, it) })
+                if (state == 0) shot("network-connect", "Seconds until automatic connection")
+                else shot("network-disconnect", "Seconds until automatic disconnection")
+            }
+        } finally {
+            prefs.edit().putInt(NetworkAutomation.TYPES, originalTypes).commit()
+            onMain {
+                deadline.setLong(null, initialDeadline)
+                field("vpnState").setInt(a, initialState)
+                method("render").invoke(a)
+            }
+        }
+    }
 
     private fun checkNetworkControls() = onMain {
         val toggle = root().findViewWithTag<View>("network:mobile")
@@ -1145,6 +1202,7 @@ class UiTourDeviceTest {
                 prefs.edit().remove(NetworkAutomation.TRUSTED).commit()
             }
         }
+        screen("network-countdown") { captureNetworkCountdown() }
         screen("home-network-off") {
             val reason = serviceField("networkReason")
             val previous = reason.get(null)
