@@ -11,6 +11,18 @@ struct DomainRouteView: View {
     private var profileLabel: String {
         name == "Default" ? NSLocalizedString("Default", comment: "") : name
     }
+    // Clear stale results as the edit arrives. A deferred onChange can run
+    // after Return and discard the result for the just-submitted hostname.
+    private var input: Binding<String> {
+        Binding(
+            get: { domain },
+            set: { value in
+                guard value != domain else { return }
+                domain = value
+                route = nil
+                error = nil
+            })
+    }
     private func check() {
         focused = false
         error = nil
@@ -43,12 +55,12 @@ struct DomainRouteView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Profile · \(profileLabel)").font(AppStyle.label).foregroundStyle(AppStyle.secondary)
                     HStack(spacing: 8) {
-                        TextField("example.org", text: $domain).textFieldStyle(AppFieldStyle())
+                        TextField("example.org", text: input).textFieldStyle(AppFieldStyle())
                             .autocorrectionDisabled().textInputAutocapitalization(.never).keyboardType(.URL)
                             .focused($focused).accessibilityIdentifier("route-domain")
                             .submitLabel(.done).onSubmit(check)
-                            .onChange(of: domain) { _, _ in route = nil; error = nil }
                         Button("Check", action: check).buttonStyle(AppButtonStyle(primary: true, dialog: true))
+                            .accessibilityIdentifier("route-submit")
                     }
                     if let route {
                         VStack(alignment: .leading, spacing: 4) {

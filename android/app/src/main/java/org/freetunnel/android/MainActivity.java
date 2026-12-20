@@ -3706,6 +3706,7 @@ public final class MainActivity extends Activity {
             }
             // Its "Search" stays while the field has the focus (the desktop's does), and starts 10 in, as the desktop's does.
             search = ui.pageInput(getString(R.string.picker_search), "picker:search", true);
+            search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             search.setPadding(dp(10), 0, dp(10), 0);
             search.setImeOptions(EditorInfo.IME_ACTION_DONE);
             search.addTextChangedListener(new TextWatcher() {

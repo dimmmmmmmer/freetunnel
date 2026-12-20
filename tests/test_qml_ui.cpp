@@ -2042,6 +2042,12 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     m_backend.setConnected(connected);
     m_backend.networkNotice = QStringLiteral("manual");
     emit m_backend.networkStatusChanged();
+    // Without screenshots the Column may still be laying out the new link.
+    // Wait until its animated container actually includes the click target.
+    auto *resume = item("networkResume");
+    QVERIFY(resume && resume->isVisible());
+    auto *column = resume->parentItem();
+    QTRY_VERIFY(resume->y() > 0 && column->parentItem()->height() + 1 >= resume->y() + resume->height());
     QVERIFY(capture(QStringLiteral("desktop-manual.png")));
     QVERIFY(click("networkResume"));
     QVERIFY(!m_backend.networkManual());
@@ -2059,11 +2065,12 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     m_backend.setSplitEnabled(true);
     m_backend.setDomains({QStringLiteral("example.org")});
     QVERIFY(root->setProperty("currentPage", 2));
-    QTRY_VERIFY(item("routeCheck"));
+    QTRY_VERIFY(item("routeCheck") && item("routeCheck")->x() > 0);
     QVERIFY(capture(QStringLiteral("desktop-split.png")));
     QVERIFY(click("routeCheck"));
     QTRY_VERIFY(item("routeDomain"));
     QVERIFY(item("routeDomain")->setProperty("text", QStringLiteral("example.org")));
+    QTRY_VERIFY(item("routeSubmit") && item("routeSubmit")->x() > 0);
     QVERIFY(click("routeSubmit"));
     QTRY_VERIFY(item("routeDecision")->isVisible());
     QVERIFY(capture(QStringLiteral("desktop-route.png")));

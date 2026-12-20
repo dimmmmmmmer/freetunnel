@@ -1064,7 +1064,8 @@ class UiTourDeviceTest {
             typeInto("picker:search", hidden)
             activate("picker:0")
             assertTrue(onMain { root().findViewWithTag<android.widget.CheckBox>("picker:check:$hidden").isChecked })
-            typeInto("picker:search", "com.android.providers")
+            typeInto("picker:search", "com.android.providers.downloads")
+            onMain { method("hideKeyboard").invoke(act()) }
             shot("app-picker-system", "Search also finds packages without launcher icons")
         }
     }
