@@ -1140,8 +1140,8 @@
         <translation>Пик  ↓ %1  ↑ %2 МБ/с</translation>
     </message>
     <message>
-        <source>Paused until the network changes</source>
-        <translation>Пауза до смены сети</translation>
+        <source>Manual mode until the network changes</source>
+        <translation>Ручной режим до смены сети</translation>
     </message>
     <message>
         <source>This network is not selected for VPN</source>
@@ -1172,8 +1172,8 @@
         <translation>Отключение через %1 с</translation>
     </message>
     <message>
-        <source>Resume network rules</source>
-        <translation>Возобновить правила сети</translation>
+        <source>Return to automatic mode</source>
+        <translation>Вернуть автоматический режим</translation>
     </message>
 </context>
 <context>
@@ -1524,8 +1524,12 @@
         <translation>Маршрут по умолчанию</translation>
     </message>
     <message>
-        <source>Enter a domain without a URL or IP address</source>
-        <translation>Введите домен без протокола и пути, например example.org</translation>
+        <source>Enter a domain or a single IP address</source>
+        <translation>Введите домен или один IP-адрес</translation>
+    </message>
+    <message>
+        <source>Domain or IP address</source>
+        <translation>Домен или IP-адрес</translation>
     </message>
     <message>
         <source>Check route</source>
@@ -1548,8 +1552,8 @@
         <translation>Без VPN</translation>
     </message>
     <message>
-        <source>Domain rules only. App and IP rules can change the route.</source>
-        <translation>Проверяются только домены. Правила для приложений и IP могут изменить маршрут.</translation>
+        <source>Only rules matching this domain or IP address are checked.</source>
+        <translation>Проверяются только правила для указанного домена или IP-адреса.</translation>
     </message>
     <message>
         <source>Default</source>

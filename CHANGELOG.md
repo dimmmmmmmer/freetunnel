@@ -4,7 +4,7 @@
 
 - Include more installed apps in Split tunnelling, including Linux background apps, registered Windows applications and macOS system apps.
 - Keep a manual VPN choice across a brief interruption on recognized Wi-Fi. Resume automatic rules from Home and see the countdown before a scheduled Wi-Fi change.
-- Check the expected route for a domain locally in the selected split profile and see which rule determined it.
+- Check the expected route for a domain or IP address locally in the selected split profile and see which rule determined it.
 
 - Renamed Auto-connect to **VPN by network** to cover both automatic connection and disconnection.
 - Set independent Wi-Fi delays for automatic connection in Through VPN and disconnection in Bypass VPN. Connection is immediate by default. Existing disconnection settings are preserved.

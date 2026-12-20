@@ -32,6 +32,7 @@ private slots:
     void initTestCase();
     void init();
     void localDomainPreview();
+    void localAddressPreview();
     void geoListsBelongToProfilesAndCountAsVpnRules();
 
     void addExcludedRouteAcceptsValidAndRejectsInvalid();
@@ -102,24 +103,57 @@ void TestBackendSplit::localDomainPreview()
 {
     Backend backend;
     backend.setSplitEnabled(false);
-    QCOMPARE(backend.checkDomainRoute("example.org").value("reason").toString(), QString("off"));
+    QCOMPARE(backend.checkRoute("example.org").value("reason").toString(), QString("off"));
     backend.setSplitEnabled(true);
     backend.setVpnMode("general");
     backend.clearDomains();
-    for (const auto *invalid : {"", "192.0.2.1", "::1", "*.example.org", "https://example.org", "example.org.."})
-        QVERIFY2(backend.checkDomainRoute(invalid).isEmpty(), invalid);
+    for (const auto *invalid : {"", "192.0.2.256", "127.1", "2001:::1", "192.0.2.0/24", "192.0.2.1:443", "*.example.org", "https://example.org", "example.org.."})
+        QVERIFY2(backend.checkRoute(invalid).isEmpty(), invalid);
     QVERIFY(backend.addDomain("*.example.org"));
-    QVERIFY(backend.checkDomainRoute("example.org").value("vpn").toBool());
-    QVERIFY(!backend.checkDomainRoute("X.Y.Example.org.").value("vpn").toBool());
+    QVERIFY(backend.checkRoute("example.org").value("vpn").toBool());
+    QVERIFY(!backend.checkRoute("X.Y.Example.org.").value("vpn").toBool());
     QVERIFY(backend.addDomain("example.net"));
-    QCOMPARE(backend.checkDomainRoute(" WWW.EXAMPLE.NET. ").value("detail").toString(), QString("example.net"));
+    QCOMPARE(backend.checkRoute(" WWW.EXAMPLE.NET. ").value("detail").toString(), QString("example.net"));
     backend.setVpnMode("selective");
     backend.clearDomains();
     backend.clearAppRules();
-    QCOMPARE(backend.checkDomainRoute("example.org").value("reason").toString(), QString("fallback"));
+    QCOMPARE(backend.checkRoute("example.org").value("reason").toString(), QString("fallback"));
     QVERIFY(backend.addDomain("example.com"));
-    QVERIFY(!backend.checkDomainRoute("example.net").value("vpn").toBool());
-    QVERIFY(backend.checkDomainRoute("example.com").value("vpn").toBool());
+    QVERIFY(!backend.checkRoute("example.net").value("vpn").toBool());
+    QVERIFY(backend.checkRoute("example.com").value("vpn").toBool());
+}
+
+void TestBackendSplit::localAddressPreview()
+{
+    const QString source = QStringLiteral("https://example.test/geo-ips.txt");
+    freetunnel::CachedGeoList cached;
+    QString error;
+    freetunnel::GeoListCache cache(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
+                                  + QStringLiteral("/geo"));
+    QVERIFY(cache.store(source, freetunnel::GeoListKind::Ips, freetunnel::GeoDirection::ThroughVpn,
+                        "192.0.2.0/24\n2001:db8:0:0:8000::/65", &cached, &error));
+    Backend backend;
+    backend.setGeoUpdateHours(0);
+    backend.setSplitEnabled(true);
+    backend.setVpnMode("general");
+    backend.clearDomains();
+    QVERIFY(backend.addGeoList("Ranges", source, true, false));
+    QTRY_COMPARE(backend.checkRoute("192.0.2.33").value("detail").toString(), QString("Ranges\n192.0.2.0/24"));
+    QCOMPARE(backend.checkRoute("2001:db8:0:0:ffff::1").value("reason").toString(), QString("geo"));
+    QCOMPARE(backend.checkRoute("2001:db8::1").value("reason").toString(), QString("default"));
+    QVERIFY(backend.addDomain("192.0.2.9/25"));
+    QVERIFY(!backend.checkRoute(" 192.0.2.127 ").value("vpn").toBool());
+    QVERIFY(backend.checkRoute("192.0.2.128").value("vpn").toBool());
+    QVERIFY(backend.addDomain("2001:db8::1"));
+    QVERIFY(!backend.checkRoute("2001:0DB8:0:0:0:0:0:1").value("vpn").toBool());
+    QVERIFY(backend.addDomain("2001:db8:0:0:8000::/65"));
+    QVERIFY(!backend.checkRoute("2001:db8:0:0:8000::").value("vpn").toBool());
+    QVERIFY(backend.addDomain("192.0.2.200"));
+    QCOMPARE(backend.checkRoute("192.0.2.200").value("reason").toString(), QString("manual"));
+    backend.setVpnMode("selective");
+    QVERIFY(backend.addDomain("2001:db8:1::/48"));
+    QVERIFY(backend.checkRoute("2001:db8:1::2").value("vpn").toBool());
+    QVERIFY(!backend.checkRoute("2001:db8:2::2").value("vpn").toBool());
 }
 
 void TestBackendSplit::geoListsBelongToProfilesAndCountAsVpnRules()
@@ -142,9 +176,9 @@ void TestBackendSplit::geoListsBelongToProfilesAndCountAsVpnRules()
     QVERIFY(backend.addGeoList(QStringLiteral("Example"), source, false, false));
     QTRY_VERIFY(!backend.selectiveModeWouldLeak());
     QCOMPARE(backend.geoLists().size(), 1);
-    QCOMPARE(backend.checkDomainRoute("example.org").value("detail").toString(), QString("Example"));
+    QCOMPARE(backend.checkRoute("example.org").value("detail").toString(), QString("Example"));
     QVERIFY(backend.addDomain("example.org"));
-    QCOMPARE(backend.checkDomainRoute("example.org").value("reason").toString(), QString("manual"));
+    QCOMPARE(backend.checkRoute("example.org").value("reason").toString(), QString("manual"));
     backend.clearDomains();
     QVERIFY(!backend.addGeoList(QStringLiteral("Duplicate"), source, false, false));
     const auto id = backend.geoLists().first().toMap().value(QStringLiteral("id")).toString();

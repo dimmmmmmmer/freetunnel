@@ -136,7 +136,7 @@ Android-only list.
   takes precedence over *Connect on startup*. FreeTunnel keeps a monitoring notification while
   disconnected and resumes monitoring after a reboot. A manual choice lasts until the default
   network changes. On a recognized Wi-Fi network, a manual pause survives reconnection
-  and reboot. Tap *Resume network rules* in the notification to apply your rules again.
+  and reboot. Tap *Return to automatic mode* in the notification to apply your rules again.
   When Android reports a sign-in page, a new automatic connection waits
   for sign-in and an existing VPN stays up. System Always-on takes priority.
   In *Wi-Fi networks*, adding the current network records both its name and Android network ID.
@@ -208,7 +208,7 @@ control drops it). A name that differs from another only in letter case is refus
 refuses it. A custom profile's **×** deletes it after a question, and the configs that used it use
 Default from then on.
 
-Use **Check route** beside the profile to see how its domain rules treat a name such as `example.org`. The preview uses saved rules and cached geo lists locally, without a DNS lookup. It shows the matching manual rule, geo list or default. The profile you are editing may differ from the one assigned to your connection. Application, IP and server settings can change the actual route.
+Use **Check route** beside the profile to check a domain, IPv4 or IPv6 address. For example, `192.0.2.7` matches `192.0.2.0/24`. Address checks include subnets and show the matching range for a geo list. The preview uses saved rules and cached geo lists locally, without a DNS lookup. It shows the matching manual rule, geo list or default. The profile you are editing may differ from the one assigned to your connection. Application, IP and server settings can change the actual route.
 
 The application picker includes installed packages in your Android user profile, even those without a launcher icon, such as Android Auto. Search for a name or package ID. FreeTunnel uses Android’s package visibility permission for this local list. FreeTunnel itself is excluded.
 

@@ -280,9 +280,10 @@
 "Geo lists exceed the size limit" = "Geo lists exceed the size limit";
 "No usable VPN rules" = "No usable VPN rules";
 "Default route" = "Default route";
-"Enter a domain without a URL or IP address" = "Enter a domain without a URL or IP address";
+"Enter a domain or a single IP address" = "Enter a domain or a single IP address";
 "Check route" = "Check route";
 "Profile · %@" = "Profile · %@";
 "Check" = "Check";
-"Domain rules only. IP rules can change the route." = "Domain rules only. IP rules can change the route.";
+"Only rules matching this domain or IP address are checked." = "Only rules matching this domain or IP address are checked.";
 "Download the VPN geo list first" = "Download the VPN geo list first";
+"Domain or IP address" = "Domain or IP address";

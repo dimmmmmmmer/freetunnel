@@ -24,7 +24,7 @@ final class RoutingTests: XCTestCase {
         routing.manualBypass = "api.example.org"
         XCTAssertEqual(try preview("API.EXAMPLE.ORG.").direction, .vpn)
         XCTAssertEqual(try preview("example.org").direction, .bypass)
-        for bad in ["*.example.org", "https://example.org", "192.0.2.1", "::1"] {
+        for bad in ["*.example.org", "https://example.org", "192.0.2.256", "2001:::1", "192.0.2.1:443", "192.0.2.0/24"] {
             XCTAssertThrowsError(try preview(bad))
         }
         let list = GeoList(name: "Sites", source: "https://example.org/sites.txt", kind: .sites, direction: .vpn)
@@ -33,6 +33,28 @@ final class RoutingTests: XCTestCase {
         let cache = try GeoParser.parse(Data("example.net".utf8), list: list)
         let route = try DomainRoute.preview("www.example.net", routing: routing, snapshots: [list.id: cache])
         XCTAssertEqual(route.reason, .list("Sites"))
+    }
+
+    func testAddressPreviewMatchesIPv4AndIPv6() throws {
+        var routing = Routing()
+        routing.manualBypass = "192.0.2.9/25\n2001:db8::1\n2001:db8:0:0:8000::/65"
+        let list = GeoList(name: "Ranges", source: "https://example.org/ips.txt", kind: .ips, direction: .vpn)
+        routing.lists = [list]
+        let cache = try GeoParser.parse(Data("192.0.2.0/24\n2001:db8::/32".utf8), list: list)
+        func preview(_ host: String) throws -> DomainRoute {
+            try DomainRoute.preview(host, routing: routing, snapshots: [list.id: cache])
+        }
+        XCTAssertEqual(try preview("192.0.2.127").direction, .bypass)
+        XCTAssertEqual(try preview(" 192.0.2.128 ").reason, .list("Ranges\n192.0.2.0/24"))
+        XCTAssertEqual(try preview("2001:0DB8:0:0:0:0:0:1").reason, .manual("2001:db8::1"))
+        XCTAssertEqual(try preview("2001:db8:0:0:ffff::1").direction, .bypass)
+        XCTAssertEqual(try preview("2001:db8::2").reason, .list("Ranges\n2001:db8::/32"))
+        XCTAssertEqual(try preview("::ffff:192.0.2.127").reason, .standard)
+        routing.defaultDirection = .bypass
+        routing.manualVPN = "192.0.2.7\n::1"
+        XCTAssertEqual(try preview("::1").direction, .vpn)
+        XCTAssertEqual(try preview("192.0.2.7").reason, .manual("192.0.2.7"))
+        XCTAssertEqual(try preview("192.0.3.1").direction, .bypass)
     }
 
     func testConfigurationRoundTripAndRoutingPriority() throws {

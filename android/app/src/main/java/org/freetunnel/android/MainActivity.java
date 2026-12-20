@@ -3267,7 +3267,7 @@ public final class MainActivity extends Activity {
         form.addView(label(getString(R.string.route_profile, profileLabel(model.edited())), 13, t().textDim), lp(-1, -2));
         gap(form, 10);
         LinearLayout fields = row();
-        EditText input = ui.pageInput("example.org", "route:domain", true);
+        EditText input = ui.pageInput(getString(R.string.route_input), "route:domain", true);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         input.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         fields.addView(input, new LinearLayout.LayoutParams(0, dp(34), 1));

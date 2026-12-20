@@ -190,7 +190,7 @@ Item {
                 readonly property string notice: {
                     if (sessionActive || backend.activeIndex < 0 || !backend.networkRules.active) return ""
                     switch (backend.networkStatus) {
-                    case "manual": return qsTr("Paused until the network changes")
+                    case "manual": return qsTr("Manual mode until the network changes")
                     case "unselected": return qsTr("This network is not selected for VPN")
                     case "bypass": return qsTr("This network bypasses VPN")
                     case "delay": return seconds > 0 ? qsTr("Connecting in %1 s").arg(seconds) : qsTr("Waiting to connect to VPN")
@@ -290,7 +290,7 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         visible: backend.networkRules.active && backend.networkManual && !backend.connecting && !backend.disconnecting
                         topPadding: 5; font.pixelSize: 13
-                        text: qsTr("Resume network rules")
+                        text: qsTr("Return to automatic mode")
                         color: resumeMouse.containsMouse || activeFocus ? theme.text : theme.accent
                         activeFocusOnTab: visible
                         Accessible.role: Accessible.Button; Accessible.name: text

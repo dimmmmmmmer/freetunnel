@@ -2063,7 +2063,7 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
         m_backend.setDomains(oldDomains);
     });
     m_backend.setSplitEnabled(true);
-    m_backend.setDomains({QStringLiteral("example.org")});
+    m_backend.setDomains({QStringLiteral("example.org"), QStringLiteral("192.0.2.1")});
     QVERIFY(root->setProperty("currentPage", 2));
     QTRY_VERIFY(item("routeCheck") && item("routeCheck")->x() > 0);
     QVERIFY(capture(QStringLiteral("desktop-split.png")));
@@ -2076,6 +2076,9 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     QVERIFY(capture(QStringLiteral("desktop-route.png")));
     QVERIFY(item("routeDomain")->setProperty("text", QStringLiteral("192.0.2.1")));
     QVERIFY(!item("routeDecision")->isVisible());
+    QVERIFY(click("routeSubmit"));
+    QTRY_VERIFY(item("routeDecision")->isVisible());
+    QVERIFY(capture(QStringLiteral("desktop-ip.png")));
     QVERIFY(click("routeBack"));
     QTRY_COMPARE(root->property("overlay").toString(), QString{});
     window->resize(430, 890);

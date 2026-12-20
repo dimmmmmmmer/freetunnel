@@ -9,7 +9,7 @@ Item {
     required property var theme
     anchors.fill: parent
     property var result: null
-    function check() { result = backend.checkDomainRoute(field.text) }
+    function check() { result = backend.checkRoute(field.text) }
     function reason() {
         if (!result) return ""
         switch (result.reason) {
@@ -19,7 +19,7 @@ Item {
         case "limit": return qsTr("Geo lists exceed the size limit")
         case "fallback": return qsTr("No usable VPN rules")
         case "default": return qsTr("Default route")
-        default: return qsTr("Enter a domain without a URL or IP address")
+        default: return qsTr("Enter a domain or a single IP address")
         }
     }
     Rectangle {
@@ -58,7 +58,7 @@ Item {
                     Layout.fillWidth: true; spacing: 8
                     Field {
                         id: field; objectName: "routeDomain"; spacing: 0
-                        Layout.fillWidth: true; Layout.minimumWidth: 0; placeholder: "example.org"
+                        Layout.fillWidth: true; Layout.minimumWidth: 0; placeholder: qsTr("Domain or IP address")
                         textColor: theme.text; fieldBg: theme.inputBg; fieldBorder: theme.inputBorder
                         fieldFocus: theme.accent; placeholderColor: theme.textFaint
                         Component.onCompleted: input.forceActiveFocus()
@@ -86,7 +86,7 @@ Item {
                 }
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: theme.textDim
-                    text: qsTr("Domain rules only. App and IP rules can change the route.")
+                    text: qsTr("Only rules matching this domain or IP address are checked.")
                 }
             }
         }

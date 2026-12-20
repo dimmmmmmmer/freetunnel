@@ -171,6 +171,27 @@ import XCTest
         XCTAssertFalse(app.buttons["Remove example.org"].exists)
         XCTAssertTrue(app.buttons["Remove example.net"].exists)
     }
+    func testIPAddressRoute() {
+        app.launch()
+        tab("routing")
+        let field = app.textFields["manual-rules"]
+        field.tap()
+        field.typeText("192.0.2.0/24\n")
+        XCTAssertTrue(app.buttons["Remove 192.0.2.0/24"].waitForExistence(timeout: 5))
+        relaunch()
+        tab("routing")
+        app.buttons["check-route"].tap()
+        let input = app.textFields["route-domain"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("192.0.2.7")
+        app.buttons["route-submit"].tap()
+        let result = app.staticTexts["route-result"]
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        XCTAssertEqual(result.label, "Bypass VPN")
+        capture("ip-route")
+    }
+
     func testNetworkNamesFromKeyboardAndSave() {
         app.launch()
         importConfig()

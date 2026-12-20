@@ -255,7 +255,7 @@ public:
     QStringList appRuleLabels() const { return m_appRuleLabels; }
     QStringList profiles() const { return m_profiles; }
     void setProfiles(const QStringList &p) { m_profiles = p; emit splitChanged(); }
-    Q_INVOKABLE QVariantMap checkDomainRoute(const QString &host) const {
+    Q_INVOKABLE QVariantMap checkRoute(const QString &host) const {
         if (host.isEmpty() || !host.contains(QLatin1Char('.'))) return {};
         if (!splitEnabled()) return {{"vpn", true}, {"reason", QStringLiteral("off")}};
         const bool listed = domains().contains(host);
