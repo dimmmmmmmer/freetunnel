@@ -73,7 +73,12 @@ NetworkLink currentNetwork(bool readName)
     const auto type = transport(adapter, device);
     const auto active = property(device, QStringLiteral(".Device"), QStringLiteral("ActiveConnection"))
                                 .value<QDBusObjectPath>();
-    return {type, name + active.path(), type == Transport::Wifi && readName ? wifiName(device) : QString{}};
+    if (type != Transport::Wifi) return {type, name + active.path(), {}};
+    // ActiveConnection paths are transient. A saved NetworkManager connection
+    // has the same UUID after the access point drops and comes back.
+    const auto uuid = property(active.path(), QStringLiteral(".Connection.Active"), QStringLiteral("Uuid")).toString();
+    const auto ssid = readName || uuid.isEmpty() ? wifiName(device) : QString{};
+    return {type, name + (uuid.isEmpty() ? active.path() : uuid), ssid, !uuid.isEmpty() || !ssid.isEmpty()};
 }
 
 } // namespace freetunnel

@@ -79,6 +79,21 @@ Item {
                 SectionLabel { text: qsTr("Profile"); theme: splitRoot.theme }
                 Item { Layout.fillWidth: true }
                 Text {
+                    objectName: "routeCheck"
+                    text: qsTr("Check route"); color: routeMouse.containsMouse || activeFocus ? theme.text : theme.accent
+                    font.pixelSize: 12; activeFocusOnTab: true
+                    Accessible.role: Accessible.Button; Accessible.name: text
+                    Accessible.onPressAction: shell.overlay = "route"
+                    Keys.onReturnPressed: shell.overlay = "route"
+                    Keys.onSpacePressed: shell.overlay = "route"
+                    MouseArea {
+                        id: routeMouse; anchors.fill: parent; anchors.margins: -4
+                        cursorShape: Qt.PointingHandCursor; hoverEnabled: true
+                        onClicked: shell.overlay = "route"
+                    }
+                }
+                Item { Layout.preferredWidth: 6 }
+                Text {
                     objectName: "profileActions"
                     text: qsTr("Actions"); color: theme.accent; font.pixelSize: 12
                     MouseArea {

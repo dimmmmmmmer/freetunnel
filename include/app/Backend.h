@@ -65,6 +65,7 @@ class Backend : public QObject {
     // settings (read/write; persisted on set)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QString themeMode READ themeMode WRITE setThemeMode NOTIFY settingsChanged)
+    Q_PROPERTY(bool networkManual READ networkManual NOTIFY networkStatusChanged)
     Q_PROPERTY(QString networkStatus READ networkStatus NOTIFY networkStatusChanged)
     Q_PROPERTY(QVariantMap networkRules READ networkRules NOTIFY settingsChanged)
     Q_PROPERTY(bool autoConnect READ autoConnect WRITE setAutoConnect NOTIFY settingsChanged)
@@ -174,6 +175,9 @@ public:
     void setLanguage(const QString &v);
     void setThemeMode(const QString &v);
     void setAutoConnect(bool v);
+    bool networkManual() const { return m_networkMonitor.manualChoice(); }
+    Q_INVOKABLE void resumeNetworkRules();
+    Q_INVOKABLE int networkSeconds() const;
     QString networkStatus() const { return m_networkMonitor.status(); }
     QVariantMap networkRules() const;
     Q_INVOKABLE bool saveNetworks(const QVariantMap &draft);
@@ -256,6 +260,7 @@ public:
     void setSplitEnabled(bool v);
     const QString &vpnMode() const { return m_settings.vpn_mode; }
     void setVpnMode(const QString &mode);
+    Q_INVOKABLE QVariantMap checkDomainRoute(const QString &input) const;
     bool selectiveModeActive() const;    // what the core is actually told
     bool selectiveModeWouldLeak() const; // selected, but with no rules to route
     QString activeConfigProfile() const; // split profile assigned to the active config
@@ -421,6 +426,7 @@ private:
     void startGeoLists();
     void syncGeoLists();
     bool geoRulesFit(const QString &profile) const;
+    bool profileUsesSelectiveMode(const QString &profile) const;
     void applyProfileEdit(); // persist, apply and announce an edit to the Split page's profile
     void reconnectActiveConfig(bool endpointOnly = false);
     void onEndpointRequestFinished(bool accepted);

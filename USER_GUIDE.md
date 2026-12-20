@@ -213,6 +213,8 @@ switch at the top of the page:
 | *Bypass VPN* | goes around the tunnel |
 | *Through VPN* | is the only thing inside it |
 
+Use **Check route** beside the profile to see how its domain rules treat a name such as `example.org`. The preview uses saved rules and cached geo lists locally, without a DNS lookup. It shows the matching manual rule, geo list or default. The profile you are editing may differ from the one assigned to your connection. Application, IP and server settings can change the actual route.
+
 Each mode keeps its own domain/IP and application lists for every profile.
 Switching modes restores that mode's saved lists. On upgrade, existing rules stay
 in the mode you previously used; the other mode starts empty. Geo lists retain
@@ -418,11 +420,11 @@ Open **Settings → VPN by network**, turn on **Manage VPN automatically** and c
 
 Choose all Wi-Fi, Ethernet or mobile data, or type individual Wi-Fi names and press Enter. **Save** also adds the last name you typed. Selecting all Wi-Fi keeps individual names for later. Names match the whole SSID, including case and spaces. When you type a new name, `*` matches any number of characters and `?` matches one. For example, `Name-*` covers both `Name-East` and `Name-West`. Names already saved and names added with **Add current network** stay literal. Different access points can share a name. Use specific patterns to avoid bypassing VPN on unrelated networks.
 
-Each mode has its own Wi-Fi timer. **VPN disconnection delay** in Bypass VPN keeps the tunnel up for 10 seconds by default. **VPN connection delay** in Through VPN defaults to **Immediately**. If you choose a delay, traffic can go outside the tunnel until VPN connects. Options are immediate, 5, 10 or 30 seconds, or 1 or 5 minutes. FreeTunnel checks the network again when the timer expires. Manual actions, Ethernet and mobile data skip the timer.
+Each mode has its own Wi-Fi timer. **VPN disconnection delay on Wi-Fi** in Bypass VPN keeps the tunnel up for 10 seconds by default. **VPN connection delay on Wi-Fi** in Through VPN defaults to **Immediately**. If you choose a delay, traffic can go outside the tunnel until VPN connects. Options are immediate, 5, 10 or 30 seconds, or 1 or 5 minutes. FreeTunnel checks the network again when the timer expires. Manual actions, Ethernet and mobile data skip the timer.
 
 On macOS and Windows you may need location access, and Linux reads names through NetworkManager. If a name is unavailable, the network follows the rule for unlisted Wi-Fi.
 
-Save applies the rules to the selected configuration. The app must be running, including in the tray. Rules take priority over Connect on startup. A manual change lasts until the physical network changes. Turning off automatic management leaves the current connection as it is.
+Save applies the rules to the selected configuration. The app must be running, including in the tray. Rules take priority over Connect on startup. A manual change lasts until the physical network changes, including across a brief interruption on a recognized Wi-Fi network. Select **Resume network rules** on Home to end the pause early. Home shows the seconds left before a delayed connection or disconnection. Turning off automatic management leaves the current connection as it is.
 
 ### DNS and call settings
 

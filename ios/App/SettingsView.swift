@@ -49,7 +49,8 @@ struct SettingsView: View {
                             HStack {
                                 Text("VPN by network")
                                 Spacer()
-                                Text(LocalizedStringKey(state.preferences.networks.enabled ? "Edit" : "Set up"))
+                                Text(LocalizedStringKey(!state.preferences.networks.enabled ? "Set up" :
+                                    (state.preferences.networks.through ? "Through VPN" : "Bypass VPN")))
                                     .foregroundStyle(AppStyle.accent)
                             }.frame(minHeight: 40).contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityIdentifier("network-rules")

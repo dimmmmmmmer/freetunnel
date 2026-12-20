@@ -14,6 +14,7 @@
 #include <QPointer>
 #include <QRegularExpression>
 #include <QThreadPool>
+#include <unordered_set>
 
 #include "core/AppSettings.h"
 #include "core/BypassRules.h"
@@ -499,7 +500,11 @@ QString Backend::activeConfigProfile() const {
 // so the UI can ask the same question the tunnel does, instead of re-deriving it
 // from the settings and drifting.
 bool Backend::selectiveModeActive() const {
-    if (!m_settings.domain_bypass_enabled || !geoRulesFit(activeConfigProfile())
+    return profileUsesSelectiveMode(activeConfigProfile());
+}
+
+bool Backend::profileUsesSelectiveMode(const QString &profile) const {
+    if (!m_settings.domain_bypass_enabled || !geoRulesFit(profile)
             || m_settings.vpn_mode != QLatin1String("selective"))
         return false;
     // App rules count as rules. Without this, someone who sets up "Through VPN"
@@ -513,16 +518,66 @@ bool Backend::selectiveModeActive() const {
     // path in settings carried to Linux, a hand edit — and the helper drops every
     // one. Counted raw, they kept the core in selective mode with nothing listed,
     // and everything left the tunnel without the fallback or its warning.
-    const QStringList apps = m_settings.profile_app_rules.value(activeConfigProfile());
+    const QStringList apps = m_settings.profile_app_rules.value(profile);
     if (!freetunnel::sanitizedAppRules(apps).isEmpty())
         return true;
-    if (!coreBypassRules(m_settings.profiles.value(activeConfigProfile())).isEmpty()) return true;
-    if (m_geoLists && geoRulesFit(activeConfigProfile())) {
-        for (const auto &list : m_settings.profile_geo_lists.value(activeConfigProfile()))
+    if (!coreBypassRules(m_settings.profiles.value(profile)).isEmpty()) return true;
+    if (m_geoLists && geoRulesFit(profile)) {
+        for (const auto &list : m_settings.profile_geo_lists.value(profile))
             if (list.enabled && list.direction == freetunnel::GeoDirection::ThroughVpn
                     && !m_geoLists->state(list).list.entries.empty()) return true;
     }
     return false;
+}
+
+// Build the same exact and suffix candidates as DomainFilter::match_domain.
+// Do not look up the domain or turn a cached address into a hostname.
+static std::unordered_set<std::string> domainKeys(const QString &domain)
+{
+    auto name = domain.toStdString();
+    if (name.starts_with("www.")) name.erase(0, 4);
+    std::unordered_set<std::string> keys{name, "www." + name};
+    if (domain.startsWith(QLatin1String("www."))) keys.insert("*." + name);
+    for (auto pos = name.find('.'); pos != std::string::npos; pos = name.find('.', pos + 1))
+        keys.insert("*" + name.substr(pos));
+    return keys;
+}
+
+QVariantMap Backend::checkDomainRoute(const QString &input) const
+{
+    auto typed = input.trimmed().toLower();
+    if (typed.endsWith(QLatin1Char('.'))) typed.chop(1);
+    const auto host = coreBypassRuleFor(typed);
+    if (host.isEmpty() || host.startsWith(QLatin1Char('*')) || host.contains(QLatin1Char('/'))
+            || typed.endsWith(QLatin1Char('.')) || !QHostAddress(host).isNull()) return {};
+    const auto result = [](bool vpn, const QString &reason, const QString &detail = QString{}) {
+        return QVariantMap{{"vpn", vpn}, {"reason", reason}, {"detail", detail}};
+    };
+    if (!splitEnabled()) return result(true, QStringLiteral("off"));
+    const auto &profile = activeProfile();
+    if (!geoRulesFit(profile)) return result(true, QStringLiteral("limit"));
+    const auto keys = domainKeys(host.toLower());
+    const bool through = vpnMode() == QLatin1String("selective");
+    for (const auto &rule : m_settings.profiles.value(profile)) {
+        if (keys.contains(coreBypassRuleFor(rule).toLower().toStdString()))
+            return result(through, QStringLiteral("manual"), rule);
+    }
+    // A geographic VPN rule has priority over every geographic bypass rule.
+    QString bypass;
+    if (m_geoLists) {
+        for (const auto &list : m_settings.profile_geo_lists.value(profile)) {
+            if (!list.enabled) continue;
+            const auto &entries = m_geoLists->state(list).list.entries;
+            if (std::none_of(entries.begin(), entries.end(), [&keys](const auto &entry) { return keys.contains(entry); }))
+                continue;
+            if (list.direction == freetunnel::GeoDirection::ThroughVpn)
+                return result(true, QStringLiteral("geo"), list.name);
+            if (bypass.isEmpty()) bypass = list.name;
+        }
+    }
+    if (!bypass.isEmpty()) return result(false, QStringLiteral("geo"), bypass);
+    const bool full = !profileUsesSelectiveMode(profile);
+    return result(full, through && full ? QStringLiteral("fallback") : QStringLiteral("default"));
 }
 
 bool Backend::selectiveModeWouldLeak() const {

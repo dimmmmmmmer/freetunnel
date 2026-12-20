@@ -26,6 +26,7 @@ import androidx.test.runner.lifecycle.Stage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Before
@@ -969,6 +970,18 @@ class UiTourDeviceTest {
             scrollPageTo("geo:preview-vpn:enabled")
             shot("geo-lists", "Geo lists with fixture entries: manual-rule priority, VPN/bypass directions and update status")
         }
+        screen("domain-route") {
+            goTo(2)
+            scrollPageTo("route:open")
+            activate("route:open")
+            awaitOverlay("route")
+            typeInto("route:domain", "example.net")
+            activate("route:submit")
+            eventually("Check the edited profile locally") {
+                onMain { root().findViewWithTag<TextView?>("route:result")?.visibility == View.VISIBLE }
+            }
+            shot("domain-route", "Local domain route and matching rule")
+        }
         screen("geo-refresh-menu") {
             goTo(2)
             scrollPageTo("geo:interval")
@@ -1045,6 +1058,14 @@ class UiTourDeviceTest {
                 if (unchecked) activate(key)
             }
             shot("app-picker", "Selected applications in the draft, with Cancel and Apply")
+            // The test APK is installed on both emulators but has no launcher activity.
+            val hidden = instrumentation.context.packageName
+            assertNull(context.packageManager.getLaunchIntentForPackage(hidden))
+            typeInto("picker:search", hidden)
+            activate("picker:0")
+            assertTrue(onMain { root().findViewWithTag<android.widget.CheckBox>("picker:check:$hidden").isChecked })
+            typeInto("picker:search", "com.android.providers")
+            shot("app-picker-system", "Search also finds packages without launcher icons")
         }
     }
 

@@ -48,7 +48,8 @@ NetworkLink currentNetwork(bool readName)
     const auto id = QString::number(index) + QUuid(adapter.NetworkGuid).toString();
     switch (adapter.Type) {
     case IF_TYPE_IEEE80211:
-        return {Transport::Wifi, id, readName ? wifiName(adapter.InterfaceGuid) : QString{}};
+        return {Transport::Wifi, id, readName ? wifiName(adapter.InterfaceGuid) : QString{},
+                !QUuid(adapter.NetworkGuid).isNull()};
     case IF_TYPE_WWANPP:
     case IF_TYPE_WWANPP2:
         return {Transport::Mobile, id, {}};

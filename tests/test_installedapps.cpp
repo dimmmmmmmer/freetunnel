@@ -1,7 +1,5 @@
 // cppcheck-suppress-file missingIncludeSystem
-// The picker exists so nobody has to know a path. That only works if the list is
-// the list a person recognises: the programs they launch, each named once, and
-// none of the invisible entries the desktop keeps for its own bookkeeping.
+// A program can use the network without having a launcher entry.
 #include <QtTest>
 
 #include "core/InstalledApps.h"
@@ -13,26 +11,24 @@ class TestInstalledApps : public QObject {
     Q_OBJECT
 
 private slots:
-    void offersOnlyEntriesMeantToBeSeen();
-    void offersOnlyEntriesMeantToBeSeen_data();
+    void offersApplicationsIncludingBackgroundTools();
+    void offersApplicationsIncludingBackgroundTools_data();
     void readsTheDisplayName();
     void theScanIsSaneOnThisMachine();
     void looksWhereThisSystemActuallyKeepsApplications();
 };
 
-void TestInstalledApps::offersOnlyEntriesMeantToBeSeen_data()
+void TestInstalledApps::offersApplicationsIncludingBackgroundTools_data()
 {
     QTest::addColumn<QString>("contents");
     QTest::addColumn<bool>("visible");
 
     QTest::newRow("ordinary application")
             << QStringLiteral("[Desktop Entry]\nType=Application\nName=Thing\nExec=/usr/bin/thing\n") << true;
-    // NoDisplay is how a MIME handler or a session helper says "I am not a thing
-    // in the menu". Listing those would bury the programs someone is looking for.
     QTest::newRow("NoDisplay")
-            << QStringLiteral("[Desktop Entry]\nType=Application\nNoDisplay=true\nName=Helper\n") << false;
+            << QStringLiteral("[Desktop Entry]\nType=Application\nNoDisplay=true\nName=Helper\n") << true;
     QTest::newRow("NoDisplay capitalised")
-            << QStringLiteral("[Desktop Entry]\nType=Application\nNoDisplay=True\nName=Helper\n") << false;
+            << QStringLiteral("[Desktop Entry]\nType=Application\nNoDisplay=True\nName=Helper\n") << true;
     QTest::newRow("Hidden")
             << QStringLiteral("[Desktop Entry]\nType=Application\nHidden=true\nName=Gone\n") << false;
     // A link or a directory entry is not a program and cannot be a rule.
@@ -42,7 +38,7 @@ void TestInstalledApps::offersOnlyEntriesMeantToBeSeen_data()
     QTest::newRow("empty") << QString() << false;
 }
 
-void TestInstalledApps::offersOnlyEntriesMeantToBeSeen()
+void TestInstalledApps::offersApplicationsIncludingBackgroundTools()
 {
     QFETCH(QString, contents);
     QFETCH(bool, visible);

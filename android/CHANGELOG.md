@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Find installed apps without launcher icons, including Android Auto, by name or package on phones and TVs.
+- Show a countdown for scheduled Wi-Fi changes and the selected mode in Settings.
+- Check the expected route for a domain locally in the selected split profile and see which rule determined it.
+
 - Renamed Auto-connect to **VPN by network** to cover both automatic connection and disconnection.
 - Set independent Wi-Fi delays for automatic connection in Through VPN and disconnection in Bypass VPN. Connection is immediate by default. Existing disconnection settings are preserved.
 - Add a Wi-Fi name with Enter or Save in the simplified network rules dialog.

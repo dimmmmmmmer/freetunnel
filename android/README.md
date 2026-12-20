@@ -143,8 +143,8 @@ Android-only list.
   To add a network before joining it, enter its name and press Enter or **Save**.
   Names are case-sensitive and include spaces. In new typed names, `*` matches any number
   of characters and `?` matches one. Existing names and names added from the current network stay literal.
-  *Bypass VPN* has a *VPN disconnection delay* (10 seconds by default). *Through VPN*
-  has a separate *VPN connection delay* (immediate by default). During a connection
+  *Bypass VPN* has a *VPN disconnection delay on Wi-Fi* (10 seconds by default). *Through VPN*
+  has a separate *VPN connection delay on Wi-Fi* (immediate by default). Home counts down to either change. During a connection
   delay, traffic may go outside VPN. Both timers apply only to automatic actions on
   matching Wi-Fi networks. FreeTunnel checks the current network again before acting.
   Avoid common names that other networks might share. The list stays on the device.
@@ -207,6 +207,10 @@ for a new name (*profile name, then Enter*; at most 16 characters; Escape, Back,
 control drops it). A name that differs from another only in letter case is refused, as the desktop
 refuses it. A custom profile's **×** deletes it after a question, and the configs that used it use
 Default from then on.
+
+Use **Check route** beside the profile to see how its domain rules treat a name such as `example.org`. The preview uses saved rules and cached geo lists locally, without a DNS lookup. It shows the matching manual rule, geo list or default. The profile you are editing may differ from the one assigned to your connection. Application, IP and server settings can change the actual route.
+
+The application picker includes installed packages in your Android user profile, even those without a launcher icon, such as Android Auto. Search for a name or package ID. FreeTunnel uses Android’s package visibility permission for this local list. FreeTunnel itself is excluded.
 
 The chips choose only which profile the page shows and edits. **Which profile a config uses is
 chosen in its editor** (*Split profile*); a config that names none, or one that was deleted, uses

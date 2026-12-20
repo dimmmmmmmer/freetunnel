@@ -49,9 +49,8 @@ QList<InstalledApp> installedApplications();
 // about, rather than by reading a list on a screen.
 QStringList applicationDirectories();
 
-// Whether an entry should be offered to a person at all. Entries exist that are
-// deliberately not shown in menus — MIME handlers, per-session helpers — and
-// listing those would bury the programs someone is actually looking for.
+// NoDisplay hides a program from launchers, not from routing. Hidden=true
+// is a deleted desktop entry, and links and folders are not applications.
 bool desktopEntryIsVisibleApplication(const QString &contents);
 
 // The Name= of a .desktop entry. Separated from the file handling so the

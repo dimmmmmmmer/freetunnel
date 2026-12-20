@@ -342,6 +342,7 @@ Window {
         var src = overlay === "create" ? "CreateConfigOverlay.qml"
                 : overlay === "apps" ? "AppPickerOverlay.qml"
                 : overlay === "subscription" ? "SubscriptionOverlay.qml"
+                : overlay === "route" ? "RouteOverlay.qml"
                 : overlay === "networks" ? "NetworkOverlay.qml"
                 : overlay === "geo" ? "GeoListOverlay.qml" : ""
         overlayLoader.setSource(src, src === "" ? {} : pageProps())

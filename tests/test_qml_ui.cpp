@@ -1989,10 +1989,10 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     if (!qEnvironmentVariableIsEmpty("FT_NETWORK_PREVIEW_DIR")) {
         QCoreApplication::removeTranslator(&russian);
         m_engine.retranslate();
-        QCOMPARE(delay->property("label").toString(), QStringLiteral("VPN connection delay"));
+        QCOMPARE(delay->property("label").toString(), QStringLiteral("VPN connection delay on Wi-Fi"));
         QVERIFY(capture(QStringLiteral("desktop-en-through.png")));
         QVERIFY(QMetaObject::invokeMethod(mode, "picked", Q_ARG(QString, QStringLiteral("bypass"))));
-        QCOMPARE(delay->property("label").toString(), QStringLiteral("VPN disconnection delay"));
+        QCOMPARE(delay->property("label").toString(), QStringLiteral("VPN disconnection delay on Wi-Fi"));
         QVERIFY(capture(QStringLiteral("desktop-en-bypass.png")));
         QVERIFY(QMetaObject::invokeMethod(mode, "picked", Q_ARG(QString, QStringLiteral("through"))));
         QCoreApplication::installTranslator(&russian);
@@ -2031,6 +2031,40 @@ void TestQmlUi::networkSettingsKeepSeparateDrafts()
     emit m_backend.networkStatusChanged();
     QVERIFY(root->setProperty("currentPage", 0));
     QVERIFY(capture(QStringLiteral("desktop-home.png")));
+    m_backend.networkNotice = QStringLiteral("delay");
+    emit m_backend.networkStatusChanged();
+    QVERIFY(capture(QStringLiteral("desktop-countdown.png")));
+    m_backend.networkNotice = QStringLiteral("manual");
+    emit m_backend.networkStatusChanged();
+    QVERIFY(capture(QStringLiteral("desktop-manual.png")));
+    QVERIFY(click("networkResume"));
+    QVERIFY(!m_backend.networkManual());
+    QVERIFY(root->setProperty("currentPage", 3));
+    const auto language = m_backend.language();
+    m_backend.setLanguage(QStringLiteral("ru"));
+    QVERIFY(capture(QStringLiteral("desktop-settings.png")));
+    m_backend.setLanguage(language);
+    const auto oldEnabled = m_backend.splitEnabled();
+    const auto oldDomains = m_backend.domains();
+    const auto resetSplit = qScopeGuard([&] {
+        m_backend.setSplitEnabled(oldEnabled);
+        m_backend.setDomains(oldDomains);
+    });
+    m_backend.setSplitEnabled(true);
+    m_backend.setDomains({QStringLiteral("example.org")});
+    QVERIFY(root->setProperty("currentPage", 2));
+    QTRY_VERIFY(item("routeCheck"));
+    QVERIFY(capture(QStringLiteral("desktop-split.png")));
+    QVERIFY(click("routeCheck"));
+    QTRY_VERIFY(item("routeDomain"));
+    QVERIFY(item("routeDomain")->setProperty("text", QStringLiteral("example.org")));
+    QVERIFY(click("routeSubmit"));
+    QTRY_VERIFY(item("routeDecision")->isVisible());
+    QVERIFY(capture(QStringLiteral("desktop-route.png")));
+    QVERIFY(item("routeDomain")->setProperty("text", QStringLiteral("192.0.2.1")));
+    QVERIFY(!item("routeDecision")->isVisible());
+    QVERIFY(click("routeBack"));
+    QTRY_COMPARE(root->property("overlay").toString(), QString{});
 }
 
 void TestQmlUi::customGeoListUsesAModalDialog()

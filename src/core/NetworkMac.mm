@@ -6,10 +6,16 @@
 
 namespace freetunnel {
 
+static CLLocationManager *locationManager()
+{
+    static CLLocationManager *manager = [[CLLocationManager alloc] init];
+    return manager;
+}
+
 void requestWifiAccess()
 {
     // Only on a user gesture in the dialog. Never prompt on login or in the tray.
-    static CLLocationManager *manager = [[CLLocationManager alloc] init];
+    CLLocationManager *manager = locationManager();
     if (manager.authorizationStatus == kCLAuthorizationStatusNotDetermined)
         [manager requestWhenInUseAuthorization];
 }
@@ -26,6 +32,13 @@ static Transport macTransport(NSString *kind)
     if ([kind isEqualToString:(NSString *)kSCNetworkInterfaceTypeEthernet]) return Transport::Ethernet;
     if ([kind isEqualToString:(NSString *)kSCNetworkInterfaceTypeWWAN]) return Transport::Mobile;
     return Transport::Unknown;
+}
+
+// Reading an already authorized SSID also distinguishes two Wi-Fi networks
+// using the same private gateway when the rule matches all Wi-Fi.
+bool wifiAuthorized()
+{
+    return [locationManager() authorizationStatus] == kCLAuthorizationStatusAuthorizedAlways;
 }
 
 NetworkLink currentNetwork(bool readName)
@@ -50,8 +63,11 @@ NetworkLink currentNetwork(bool readName)
                     NSData *bytes = [wifi ssidData];
                     if (bytes) ssid = wifiNameFromBytes(QByteArray::fromNSData(bytes));
                 }
-                return {type, QString::fromNSString(name) + QLatin1Char('/')
-                              + QString::fromNSString(state[@"Router"]), ssid};
+                NSString *signature = state[@"NetworkSignature"];
+                const bool identified = [signature isKindOfClass:[NSString class]] && signature.length > 0;
+                NSString *key = identified ? signature : state[@"Router"];
+                return {type, QString::fromNSString(name) + QLatin1Char('/') + QString::fromNSString(key),
+                        ssid, type != Transport::Wifi || identified || !ssid.isEmpty()};
             }
         }
         return {Transport::Offline, {}, {}};

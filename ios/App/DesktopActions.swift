@@ -3,7 +3,7 @@ import Network
 import SwiftUI
 
 enum AppDialogRoute: Equatable {
-    case networks
+    case networks, checkRoute
     case server(UUID?)
     case importText, subscription
     case qrCode(UUID)

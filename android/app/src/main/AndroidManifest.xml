@@ -21,6 +21,8 @@
     <!-- Android TV. Neither is required, so phones and TVs install the same APK. -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <!-- Per-app VPN rules must include installed services without a launcher, e.g. Android Auto. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />

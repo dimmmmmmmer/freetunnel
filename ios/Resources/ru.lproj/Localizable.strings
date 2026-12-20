@@ -274,3 +274,15 @@
 "Other networks (including Ethernet)" = "Другие сети (включая Ethernet)";
 "Enter a Wi-Fi name up to 32 bytes." = "Введите имя сети Wi-Fi длиной до 32 байт.";
 "Wi-Fi name unavailable. Enter it manually." = "Имя сети недоступно. Введите его вручную.";
+"Manual rule · %@" = "Ручное правило · %@";
+"Geo list · %@" = "Геосписок · %@";
+"Split tunneling is off" = "Раздельное туннелирование выключено";
+"Geo lists exceed the size limit" = "Превышен лимит размера геосписков";
+"No usable VPN rules" = "Нет действующих правил для VPN";
+"Default route" = "Маршрут по умолчанию";
+"Enter a domain without a URL or IP address" = "Введите домен без протокола и пути, например example.org";
+"Check route" = "Проверить маршрут";
+"Profile · %@" = "Профиль · %@";
+"Check" = "Проверить";
+"Domain rules only. IP rules can change the route." = "Проверяются только домены. Правила для IP могут изменить маршрут.";
+"Download the VPN geo list first" = "Сначала загрузите геосписок для VPN";

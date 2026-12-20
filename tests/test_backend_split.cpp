@@ -31,6 +31,7 @@ class TestBackendSplit : public QObject {
 private slots:
     void initTestCase();
     void init();
+    void localDomainPreview();
     void geoListsBelongToProfilesAndCountAsVpnRules();
 
     void addExcludedRouteAcceptsValidAndRejectsInvalid();
@@ -97,6 +98,30 @@ void TestBackendSplit::init()
     QSettings().setValue(QStringLiteral("geo/profiles/Default"), QVariantList{});
 }
 
+void TestBackendSplit::localDomainPreview()
+{
+    Backend backend;
+    backend.setSplitEnabled(false);
+    QCOMPARE(backend.checkDomainRoute("example.org").value("reason").toString(), QString("off"));
+    backend.setSplitEnabled(true);
+    backend.setVpnMode("general");
+    backend.clearDomains();
+    for (const auto *invalid : {"", "192.0.2.1", "::1", "*.example.org", "https://example.org", "example.org.."})
+        QVERIFY2(backend.checkDomainRoute(invalid).isEmpty(), invalid);
+    QVERIFY(backend.addDomain("*.example.org"));
+    QVERIFY(backend.checkDomainRoute("example.org").value("vpn").toBool());
+    QVERIFY(!backend.checkDomainRoute("X.Y.Example.org.").value("vpn").toBool());
+    QVERIFY(backend.addDomain("example.net"));
+    QCOMPARE(backend.checkDomainRoute(" WWW.EXAMPLE.NET. ").value("detail").toString(), QString("example.net"));
+    backend.setVpnMode("selective");
+    backend.clearDomains();
+    backend.clearAppRules();
+    QCOMPARE(backend.checkDomainRoute("example.org").value("reason").toString(), QString("fallback"));
+    QVERIFY(backend.addDomain("example.com"));
+    QVERIFY(!backend.checkDomainRoute("example.net").value("vpn").toBool());
+    QVERIFY(backend.checkDomainRoute("example.com").value("vpn").toBool());
+}
+
 void TestBackendSplit::geoListsBelongToProfilesAndCountAsVpnRules()
 {
     const QString source = QStringLiteral("https://example.test/geo-sites.txt");
@@ -117,6 +142,10 @@ void TestBackendSplit::geoListsBelongToProfilesAndCountAsVpnRules()
     QVERIFY(backend.addGeoList(QStringLiteral("Example"), source, false, false));
     QTRY_VERIFY(!backend.selectiveModeWouldLeak());
     QCOMPARE(backend.geoLists().size(), 1);
+    QCOMPARE(backend.checkDomainRoute("example.org").value("detail").toString(), QString("Example"));
+    QVERIFY(backend.addDomain("example.org"));
+    QCOMPARE(backend.checkDomainRoute("example.org").value("reason").toString(), QString("manual"));
+    backend.clearDomains();
     QVERIFY(!backend.addGeoList(QStringLiteral("Duplicate"), source, false, false));
     const auto id = backend.geoLists().first().toMap().value(QStringLiteral("id")).toString();
     backend.setGeoListEnabled(id, false);
