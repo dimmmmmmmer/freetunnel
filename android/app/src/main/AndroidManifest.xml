@@ -21,8 +21,11 @@
     <!-- Android TV. Neither is required, so phones and TVs install the same APK. -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <!-- Per-app VPN rules must include installed services without a launcher, e.g. Android Auto. -->
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- Users can route any installed package, including services with no launcher (Android Auto).
+         Neither a fixed package list nor intent queries cover arbitrary user-selected services.
+         The inventory stays in the local picker. Launcher queries below only affect ordering. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
