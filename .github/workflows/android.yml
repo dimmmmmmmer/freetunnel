@@ -284,7 +284,9 @@ jobs:
           target: ${{ matrix.target }}
           arch: ${{ matrix.arch }}
           profile: ${{ matrix.profile }}
-          emulator-options: -no-window -gpu software -no-snapshot -noaudio -no-boot-anim
+          # Keep SwiftShader on older images. Auto-selecting swangle can
+          # stall keyboard animations on API 35 under software rendering.
+          emulator-options: -no-window -gpu ${{ matrix.api == '37.2' && 'software' || 'swiftshader' }} -no-snapshot -noaudio -no-boot-anim
           pre-emulator-launch-script: |
             grep -Fx "target=android-${{ matrix.api }}" "$ANDROID_AVD_HOME/test.ini"
           # The runner runs each line in its own shell, so the debug APK's signer

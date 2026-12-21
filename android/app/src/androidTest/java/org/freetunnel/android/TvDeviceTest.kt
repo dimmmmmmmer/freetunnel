@@ -2565,7 +2565,7 @@ class TvDeviceTest {
     // The status and navigation bars take the backdrop's dim with the page while a card or a confirmation is open, as the desktop's backdrop
     // dims its whole window, and are the page's again after: they were bright bands round a dimmed page. A card and a question over it are
     // two backdrops, and the bars take the dim of both, as the page does. Before Android 15 the bars are the system's, outside the window,
-    // and take the dim as a colour. From Android 15 on, with the app targeting it (the phone leg), the window is edge to edge: the bars are
+    // and take the dim as a colour. From Android 15 on, with the app targeting it, the window is edge to edge: the bars are
     // drawn over it, their colours cannot be set, and the card's backdrop did not dim what was under them (a geometry check passed that, with
     // the layer running the window's length, while the strips in the pictures stayed the page's colour). So there the test looks at what is
     // drawn: the window as the app draws it, in the middle of the status bar's strip and of the navigation bar's, against the page beside
@@ -2590,6 +2590,13 @@ class TvDeviceTest {
             val insets = onMain { a.window.decorView.rootWindowInsets.getInsets(android.view.WindowInsets.Type.systemBars()) }
             val picture = drawn()
             val page = dimmed(backdrops)
+            // A TV can have no system bars. Its overscan margins still have
+            // to dim with each backdrop and return to the page colour.
+            if (isTv) {
+                val top = picture.getPixel(2, 2)
+                val bottom = picture.getPixel(2, picture.height - 3)
+                if (!sameShade(top, page, 3) || !sameShade(bottom, page, 3)) return false
+            }
             // At the window's left edge, where nothing is drawn over the page's colour.
             if (insets.top > 0) {
                 val strip = picture.getPixel(2, insets.top / 2)
@@ -2602,8 +2609,11 @@ class TvDeviceTest {
             return true
         }
         if (outside) assertEquals(t.bg to t.bg, bars())
-        else assertTrue("The phone's window has a status bar, and the strips are the page's before anything is open",
-            onMain { a.window.decorView.rootWindowInsets.getInsets(android.view.WindowInsets.Type.systemBars()).top } > 0 && dim(0))
+        else {
+            if (!isTv) assertTrue("The phone has a status bar",
+                onMain { a.window.decorView.rootWindowInsets.getInsets(android.view.WindowInsets.Type.systemBars()).top } > 0)
+            assertTrue("The window edges match the page before anything is open", dim(0))
+        }
         onMain { method("editConfig", Int::class.javaPrimitiveType).invoke(a, 0) }
         eventually("The bars dim with the card") { dim(1) }
         showConfirm(a, "Delete?")

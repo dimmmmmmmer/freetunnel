@@ -15,6 +15,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inspector.WindowInspector
 import android.widget.EditText
@@ -450,8 +451,8 @@ class UiTourDeviceTest {
         if (Build.VERSION.SDK_INT < 35) return
         val state = onMain {
             val given = act().window.decorView.rootWindowInsets
-            Triple(field("barDims").getInt(act()), given?.getInsets(android.view.WindowInsets.Type.systemBars()),
-                given?.isVisible(android.view.WindowInsets.Type.ime()) == true)
+            Triple(field("barDims").getInt(act()), given?.getInsets(WindowInsets.Type.systemBars()),
+                given?.isVisible(WindowInsets.Type.ime()) == true)
         }
         val (backdrops, bars, keyboard) = state
         if (bars == null) return
@@ -1045,6 +1046,22 @@ class UiTourDeviceTest {
         }
     }
 
+    // Hiding the keyboard is asynchronous. Wait for the resized picker
+    // before comparing the page with the navigation bar.
+    private fun closePickerKeyboard() {
+        onMain { method("hideKeyboard").invoke(act()) }
+        if (isTv || Build.VERSION.SDK_INT < 30) return
+        eventually("The app picker fills the window after the keyboard closes") {
+            onMain {
+                val host = root()
+                val insets = host.rootWindowInsets ?: return@onMain false
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                !insets.isVisible(WindowInsets.Type.ime()) && !host.isLayoutRequested &&
+                    host.paddingBottom == bars.bottom
+            }
+        }
+    }
+
     private fun tourPicker() {
         screen("app-picker") {
             goTo(2)
@@ -1071,7 +1088,7 @@ class UiTourDeviceTest {
             activate("picker:0")
             assertTrue(onMain { root().findViewWithTag<android.widget.CheckBox>("picker:check:$hidden").isChecked })
             typeInto("picker:search", "com.android.providers.downloads")
-            onMain { method("hideKeyboard").invoke(act()) }
+            closePickerKeyboard()
             shot("app-picker-system", "Search also finds packages without launcher icons")
         }
     }
