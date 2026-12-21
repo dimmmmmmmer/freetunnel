@@ -3,16 +3,18 @@
 The workflow tests the client revision in `client-ref.txt`, the official endpoint
 `v1.3.2-rc.1` binary with the stable 1.3.0 CLI, and post-RC endpoint commit
 `908ff1a0f2aeee5e73c0437cf3e7abd16e886065`. The client revision is
-`v1.3.2-rc.2`. Production builds use `scripts/upstream_ref.txt` and
+`v1.3.2-rc.3`. Production builds use `scripts/upstream_ref.txt` and
 `android/core-source.json`. The desktop backport for macOS DNS teardown
-is already in RC.2, so the desktop preview skips that patch.
+is already in RC.3. Both preview paths omit the stable dependency backport.
+FreeTunnel 1.3.6 keeps the 1.3.0 client and takes only the RC.3 dependency set
+for nghttp2 1.71.0, Brotli 1.2.1 and their matching NativeLibsCommon and DnsLibs
+versions. Both builds use the same verified BoringSSL recipe from NativeLibsCommon 8.2.3.
 
 To prepare a candidate from a local upstream clone containing that commit, run
 `python3 scripts/prepare-core-preview.py desktop /path/to/TrustTunnelClient /tmp/tt-desktop`.
 The destination must be new. Use `android` or `ios` for the corresponding
-patch series. The overlay includes the migration error path, Apple packet
-counters around the upstream locking changes, and the verified BoringSSL
-recipe from NativeLibsCommon 8.2.2. The desktop adapter supports the stable
+patch series. The overlay includes the migration error path, and Apple packet
+counters around the upstream locking changes. The desktop adapter supports the stable
 monitor constructor and serializes the candidate's monitor callbacks with
 session updates on the Qt owner thread. The Linux job builds FreeTunnel
 against the candidate and runs the core tests. It also checks the candidate's
@@ -52,4 +54,4 @@ The post-RC endpoint includes the HTTP/2 flow-control crash fix, the h2
 security update and an HTTP/3 end-of-response fix under packet loss. Confirm
 all three in a tagged server release before recommending that version.
 See the [endpoint changelog](https://github.com/TrustTunnel/TrustTunnel/blob/908ff1a0f2aeee5e73c0437cf3e7abd16e886065/CHANGELOG.md)
-and [client changelog](https://github.com/TrustTunnel/TrustTunnelClient/blob/v1.3.2-rc.2/CHANGELOG.md).
+and [client changelog](https://github.com/TrustTunnel/TrustTunnelClient/blob/v1.3.2-rc.3/CHANGELOG.md).

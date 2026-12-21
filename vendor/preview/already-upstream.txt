@@ -1,0 +1,2 @@
+27-macos-dns-teardown.patch
+30-library-updates.patch

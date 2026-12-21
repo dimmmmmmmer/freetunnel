@@ -18,6 +18,9 @@ if not re.fullmatch(r"[a-f0-9]{40}", ref):
 source = Path("android/core-source.json")
 pin = json.loads(source.read_text())
 pin.update(version=f"0.0.0-preview.{ref[:12]}", commit=ref)
+# The candidate already supplies the dependency versions we backport to stable.
+included = Path("vendor/preview/already-upstream.txt").read_text().splitlines()
+pin["patches"] = [p for p in pin["patches"] if Path(p).name not in included]
 pin["patches"].append("vendor/preview/ipv6-hostname-routing.patch")
 source.write_text(json.dumps(pin, indent=2) + "\n")
 print(f"Building {pin['version']} from {ref}")

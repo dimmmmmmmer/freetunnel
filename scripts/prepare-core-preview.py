@@ -49,13 +49,14 @@ def main():
         shutil.copyfile(ROOT / "scripts/export-patched-boringssl.sh", recipe)
         apply_patch(staging, PREVIEW / "client-series.diff")
         if args.platform == "desktop":
-            # RC.2 already contains the macOS DNS fix backported to stable 1.3.0.
-            series = sorted(p for p in patches.glob("*.patch") if p.name != "27-macos-dns-teardown.patch")
+            series = sorted(patches.glob("*.patch"))
         else:
             manifest = json.loads((ROOT / "android/core-source.json").read_text())
             series = [staging / path for path in manifest["patches"]]
             if args.platform == "ios":
                 series.append(counters)
+        included = (PREVIEW / "already-upstream.txt").read_text().splitlines()
+        series = [patch for patch in series if patch.name not in included]
         series.append(PREVIEW / "ipv6-hostname-routing.patch")
         for patch in series:
             print(f"Applying {patch.name}", flush=True)

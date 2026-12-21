@@ -26,7 +26,8 @@
     "vendor/trusttunnel/24-dns-through-vpn.patch",
     "vendor/trusttunnel/25-android-privacy-routing.patch",
     "vendor/trusttunnel/26-encrypted-dns-through-vpn.patch",
-    "vendor/trusttunnel/29-reject-unreachable-ipv6-tcp.patch"
+    "vendor/trusttunnel/29-reject-unreachable-ipv6-tcp.patch",
+    "vendor/trusttunnel/30-library-updates.patch"
   ],
   "abis": [
     "arm64-v8a",
