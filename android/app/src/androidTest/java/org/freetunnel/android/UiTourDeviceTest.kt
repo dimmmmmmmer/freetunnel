@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.VpnService
@@ -1046,25 +1047,28 @@ class UiTourDeviceTest {
         }
     }
 
-    // Hiding the keyboard is asynchronous. Wait for the resized picker
-    // before comparing the page with the navigation bar.
-    private fun closePickerKeyboard() {
-        onMain { method("hideKeyboard").invoke(act()) }
-        if (isTv || Build.VERSION.SDK_INT < 30) return
-        eventually("The app picker fills the window after the keyboard closes") {
-            onMain {
-                val host = root()
-                val insets = host.rootWindowInsets ?: return@onMain false
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                !insets.isVisible(WindowInsets.Type.ime()) && !host.isLayoutRequested &&
-                    host.paddingBottom == bars.bottom
-            }
+    // Android 15 can resize the window instead of passing the whole
+    // navigation inset to our content view. Measure the visible frame.
+    private fun visibleBottom() = onMain {
+        val frame = Rect()
+        act().window.decorView.getWindowVisibleDisplayFrame(frame)
+        frame.bottom
+    }
+
+    private fun closePickerKeyboard(before: Int) {
+        onMain {
+            if (Build.VERSION.SDK_INT >= 30) act().window.insetsController?.hide(WindowInsets.Type.ime())
+            else method("hideKeyboard").invoke(act())
+        }
+        if (!isTv) eventually("The app picker regains its visible area after the keyboard closes") {
+            visibleBottom() >= before
         }
     }
 
     private fun tourPicker() {
         screen("app-picker") {
             goTo(2)
+            val before = visibleBottom()
             activate("apps:choose")
             awaitOverlay("picker")
             val scanning = act().getString(R.string.picker_scanning)
@@ -1088,7 +1092,7 @@ class UiTourDeviceTest {
             activate("picker:0")
             assertTrue(onMain { root().findViewWithTag<android.widget.CheckBox>("picker:check:$hidden").isChecked })
             typeInto("picker:search", "com.android.providers.downloads")
-            closePickerKeyboard()
+            closePickerKeyboard(before)
             shot("app-picker-system", "Search also finds packages without launcher icons")
         }
     }
