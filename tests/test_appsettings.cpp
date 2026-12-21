@@ -26,6 +26,7 @@ private slots:
     void roundTrip();
     void profilesPreserveOrder();
     void modeListsMigrateAndSurviveRestart();
+    void upgradeFrom135();
     void geoListsStayWithTheirProfile();
     void geoRefreshSettingMigratesAndValidates();
     void theInsecureTmpLogPathIsMigratedOnLoad();
@@ -382,6 +383,41 @@ void TestAppSettings::modeListsMigrateAndSurviveRestart() {
         settings.setVpnMode(opposite);
         QCOMPARE(settings.profile_app_rules.value("Work"), QStringList{"curl"});
         store.clear();
+    }
+}
+
+void TestAppSettings::upgradeFrom135() {
+    // Written by saveAppSettings() from v1.3.5 in an isolated IniFormat store.
+    const QString fixture = QFINDTESTDATA("fixtures/upgrade-1.3.5.ini");
+    QVERIFY(!fixture.isEmpty());
+    QSettings previous(fixture, QSettings::IniFormat);
+    QSettings store;
+    store.clear();
+    const auto cleanup = qScopeGuard([&store] { store.clear(); });
+    for (const auto &key : previous.allKeys()) store.setValue(key, previous.value(key));
+    store.sync();
+    QVERIFY(!store.contains("networks/connectDelaySeconds"));
+    for (int pass = 0; pass < 2; ++pass) {
+        auto cfg = loadAppSettings();
+        QCOMPARE(cfg.language, QStringLiteral("ru"));
+        QCOMPARE(cfg.theme_mode, QStringLiteral("light"));
+        QVERIFY(cfg.dns_through_vpn);
+        QVERIFY(cfg.networks.active && cfg.networks.through);
+        QCOMPARE(cfg.networks.delaySeconds, 30);
+        QCOMPARE(cfg.networks.connectDelaySeconds, 0);
+        QVERIFY(cfg.networks.included.mobile);
+        QCOMPARE(cfg.networks.included.patterns, QStringList{"Name-*"});
+        QCOMPARE(cfg.networks.excluded.names, QStringList{"Home"});
+        QCOMPARE(cfg.active_profile, QStringLiteral("Work"));
+        QCOMPARE(cfg.config_profiles.value("sample.toml"), cfg.active_profile);
+        QCOMPARE(cfg.vpn_mode, QStringLiteral("general"));
+        QCOMPARE(cfg.domain_bypass_rules, (QStringList{"direct.example", "192.0.2.0/24"}));
+        QCOMPARE(cfg.app_rules, QStringList{"browser"});
+        cfg.setVpnMode(QStringLiteral("selective"));
+        QCOMPARE(cfg.domain_bypass_rules, QStringList{"tunnel.example"});
+        QCOMPARE(cfg.app_rules, QStringList{"editor"});
+        cfg.setVpnMode(QStringLiteral("general"));
+        QVERIFY(saveAppSettings(cfg));
     }
 }
 

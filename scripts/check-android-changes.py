@@ -10,7 +10,7 @@ PATTERNS = (
     'LICENSE', 'licenses/*', 'qml/*', 'assets/icons/*', 'assets/logo.svg',
     'assets/fonts/*', 'i18n/freetunnel_ru.ts', 'data/*',
     '.github/workflows/android*.yml', 'scripts/*android*',
-    'scripts/check-apk-*.sh', 'tests/test_android_*',
+    'scripts/check-apk-*.sh', 'tests/test_android_*', 'tests/fixtures/android-upgrade/*',
 )
 
 

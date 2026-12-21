@@ -39,6 +39,7 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - run: python3 tests/test_android_ci.py
+      - run: python3 scripts/update-android-download.py --check
       - id: decide
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -202,6 +203,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Keep the minor version as a string. SDK Manager uses the full
+          # suffix for both platforms;android-37.2 and the system image.
+          - name: Android 17 (API 37.2) device tests
+            api: '37.2'
+            target: default
+            arch: x86_64
+            profile: pixel_2
+            timeout: 50
+            artifact: android-17-device-results
           - name: Android API 35 device tests
             api: 35
             target: default
@@ -209,9 +219,14 @@ jobs:
             profile: pixel_2
             timeout: 40
             artifact: android-device-results
-          # Google publishes no Android TV image for API 35. If the TrustTunnel
-          # AAR's x86 library fails on this 32-bit image, API 36's android-tv
-          # x86_64 image is the fallback.
+          - name: Android TV API 36 device tests
+            api: 36
+            target: android-tv
+            arch: x86_64
+            profile: tv_1080p
+            timeout: 50
+            artifact: android-tv-36-device-results
+          # Keep exercising the 32-bit x86 library on the older TV image.
           - name: Android TV API 34 device tests
             api: 34
             target: android-tv
@@ -240,6 +255,13 @@ jobs:
           name: android-patched-core
           path: android/app/libs
       - run: scripts/prepare-trusttunnel-android.sh
+      - name: Check out the 1.3.5 app for the upgrade test
+        if: matrix.api == '37.2'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: c92d69c3a9cf96de1b823c5f05f26229f53467d4
+          path: upgrade-from
+          persist-credentials: false
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -271,6 +293,8 @@ jobs:
           # focus for minutes (CI run 10, phone leg: the clipboard was refused to the app, and a remote's OK did not reach it).
           # hide_error_dialogs keeps every such dialog down.
           script: |
+            test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$(echo '${{ matrix.api }}' | cut -d. -f1)"
+            if [ "${{ matrix.api }}" = "37.2" ]; then bash scripts/test-android-upgrade.sh; fi
             ./android/gradlew -p android --no-daemon :app:installDebug :app:installDebugAndroidTest
             adb logcat -G 16M || true
             adb shell settings put global hide_error_dialogs 1
