@@ -981,6 +981,12 @@ class UiTourDeviceTest {
                 onMain { root().findViewWithTag<TextView?>("route:result")?.visibility == View.VISIBLE }
             }
             shot("domain-route", "Local domain route and matching rule")
+            typeInto("route:domain", "192.168.50.42")
+            activate("route:submit")
+            eventually("The matching subnet must appear in the result") {
+                onMain { root().findViewWithTag<TextView>("route:result").text.contains("192.168.50.0/24") }
+            }
+            shot("ip-route", "Local IP route and matching subnet")
         }
         screen("geo-refresh-menu") {
             goTo(2)

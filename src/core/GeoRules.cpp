@@ -531,6 +531,22 @@ std::string joinGeoEntries(std::vector<std::string> entries)
     return out;
 }
 
+std::unordered_set<std::string> geoAddressKeys(const QString &literal)
+{
+    const QHostAddress address(literal);
+    // Qt also accepts legacy shortened, octal and integer IPv4 spellings.
+    const bool v4 = address.protocol() == QAbstractSocket::IPv4Protocol;
+    if (address.isNull() || !address.scopeId().isEmpty() || (v4 && address.toString() != literal))
+        return {};
+    std::unordered_set<std::string> keys;
+    const int bits = v4 ? 32 : 128;
+    keys.reserve(bits);
+    // At most 128 conversions even with hundreds of thousands of cached entries.
+    for (int prefix = 1; prefix <= bits; ++prefix)
+        keys.insert(formattedSubnet(address, prefix).toStdString());
+    return keys;
+}
+
 bool isTooWideToBypass(const QString &cidr)
 {
     const QPair<QHostAddress, int> subnet = QHostAddress::parseSubnet(cidr);

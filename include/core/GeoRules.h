@@ -16,6 +16,7 @@
 #include <QUrl>
 
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace freetunnel {
@@ -69,6 +70,9 @@ bool appendGeoEntries(const QByteArray &data, const GeoSource &source, GeoListKi
 // The entries as the core's exclusion list takes them: duplicates dropped, one
 // per line, in a stable order so that the same lists always give the same text.
 std::string joinGeoEntries(std::vector<std::string> entries);
+
+// Canonical prefixes containing a single numeric address, for local lookups.
+std::unordered_set<std::string> geoAddressKeys(const QString &literal);
 
 // A subnet that, taken out of the tunnel, would take most of the internet with
 // it: an IPv4 prefix shorter than /8, an IPv6 one shorter than /16.

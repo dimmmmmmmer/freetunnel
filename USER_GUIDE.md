@@ -213,7 +213,7 @@ switch at the top of the page:
 | *Bypass VPN* | goes around the tunnel |
 | *Through VPN* | is the only thing inside it |
 
-Use **Check route** beside the profile to see how its domain rules treat a name such as `example.org`. The preview uses saved rules and cached geo lists locally, without a DNS lookup. It shows the matching manual rule, geo list or default. The profile you are editing may differ from the one assigned to your connection. Application, IP and server settings can change the actual route.
+Use **Check route** beside the profile to check a domain, IPv4 or IPv6 address. For example, `192.0.2.7` matches `192.0.2.0/24`. Address checks include subnets and show the matching range for a geo list. The preview uses saved rules and cached geo lists locally, without a DNS lookup. It shows the matching manual rule, geo list or default. The profile you are editing may differ from the one assigned to your connection. Application, IP and server settings can change the actual route.
 
 Each mode keeps its own domain/IP and application lists for every profile.
 Switching modes restores that mode's saved lists. On upgrade, existing rules stay
@@ -424,7 +424,7 @@ Each mode has its own Wi-Fi timer. **VPN disconnection delay on Wi-Fi** in Bypas
 
 On macOS and Windows you may need location access, and Linux reads names through NetworkManager. If a name is unavailable, the network follows the rule for unlisted Wi-Fi.
 
-Save applies the rules to the selected configuration. The app must be running, including in the tray. Rules take priority over Connect on startup. A manual change lasts until the physical network changes, including across a brief interruption on a recognized Wi-Fi network. Select **Resume network rules** on Home to end the pause early. Home shows the seconds left before a delayed connection or disconnection. Turning off automatic management leaves the current connection as it is.
+Save applies the rules to the selected configuration. The app must be running, including in the tray. Rules take priority over Connect on startup. A manual change lasts until the physical network changes, including across a brief interruption on a recognized Wi-Fi network. Select **Return to automatic mode** on Home to end the pause early. Home shows the seconds left before a delayed connection or disconnection. Turning off automatic management leaves the current connection as it is.
 
 ### DNS and call settings
 

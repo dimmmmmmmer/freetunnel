@@ -6,7 +6,7 @@ public struct DomainRoute: Equatable {
     }
     public let direction: Direction
     public let reason: Reason
-    private static func keys(_ input: String) throws -> Set<String> {
+    private static func domainKeys(_ input: String) throws -> Set<String> {
         var raw = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if raw.hasSuffix(".") { raw.removeLast() }
         guard !raw.contains("*"), let host = GeoParser.domain(raw), host.contains("."),
@@ -21,14 +21,22 @@ public struct DomainRoute: Equatable {
         return result
     }
     public static func preview(
-        _ domain: String, routing: Routing, snapshots: [String: GeoSnapshot]
+        _ input: String, routing: Routing, snapshots: [String: GeoSnapshot]
     ) throws -> DomainRoute {
-        let keys = try keys(domain)
+        let raw = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.contains("/"), !raw.contains("%"), !raw.contains("\0") else { throw ClientError.invalidList }
+        let address = try? IPRoutes.parse(raw)
+        let keys = address == nil ? try domainKeys(raw) : Set<String>()
+        func matches(_ entry: String) -> Bool {
+            guard let address else { return keys.contains(entry) }
+            guard entry.contains(":") == address.ipv6, let range = try? IPRoutes.parse(entry) else { return false }
+            return range.contains(address)
+        }
         guard routing.enabled else { return DomainRoute(direction: .vpn, reason: .disabled) }
         var best: (tier: Int, result: DomainRoute)?
         let count = try routing.visitRules(snapshots: snapshots) { tier, entries, list in
-            guard tier < (best?.tier ?? 4), let entry = entries.first(where: keys.contains) else { return }
-            let reason = list.map(Reason.list) ?? .manual(entry)
+            guard tier < (best?.tier ?? 4), let entry = entries.first(where: matches) else { return }
+            let reason = list.map { Reason.list(address == nil ? $0 : $0 + "\n" + entry) } ?? .manual(entry)
             best = (tier, DomainRoute(direction: tier.isMultiple(of: 2) ? .vpn : .bypass, reason: reason))
         }
         if let best { return best.result }

@@ -6,6 +6,7 @@
 #include "core/AppShortcut.h"
 #include "core/InstalledApps.h"
 #include "core/GeoListController.h"
+#include "core/GeoRules.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -558,9 +559,42 @@ static std::unordered_set<std::string> domainKeys(const QString &input)
     return keys;
 }
 
-QVariantMap Backend::checkDomainRoute(const QString &input) const
+static bool matchesManualRule(const QString &rule, const QHostAddress &address,
+                              const std::unordered_set<std::string> &keys)
 {
-    const auto keys = domainKeys(input);
+    const auto normalized = coreBypassRuleFor(rule);
+    if (address.isNull()) return keys.contains(normalized.toLower().toStdString());
+    if (normalized.isEmpty()) return false;
+    const auto subnet = QHostAddress::parseSubnet(normalized);
+    return subnet.first.protocol() == address.protocol() && address.isInSubnet(subnet);
+}
+
+// Geo VPN rules win over geo bypass rules regardless of list order.
+static QPair<bool, QString> matchingGeoRule(const freetunnel::GeoListController &cache,
+                                            const QList<freetunnel::GeoListDefinition> &lists,
+                                            const std::unordered_set<std::string> &keys, bool showPrefix)
+{
+    QString bypass;
+    for (const auto &list : lists) {
+        if (!list.enabled) continue;
+        const auto &entries = cache.state(list).list.entries;
+        const auto match = std::find_if(entries.begin(), entries.end(),
+                                        [&keys](const auto &entry) { return keys.contains(entry); });
+        if (match == entries.end()) continue;
+        auto detail = list.name;
+        if (showPrefix) detail += QLatin1Char('\n') + QString::fromStdString(*match);
+        if (list.direction == freetunnel::GeoDirection::ThroughVpn) return {true, detail};
+        if (bypass.isEmpty()) bypass = detail;
+    }
+    return {false, bypass};
+}
+
+QVariantMap Backend::checkRoute(const QString &input) const
+{
+    const auto typed = input.trimmed();
+    if (typed.contains(QLatin1Char('%')) || typed.contains(QLatin1Char('/'))) return {};
+    const QHostAddress address(typed);
+    const auto keys = address.isNull() ? domainKeys(typed) : freetunnel::geoAddressKeys(typed);
     if (keys.empty()) return {};
     const auto result = [](bool vpn, const QString &reason, const QString &detail = QString{}) {
         return QVariantMap{{"vpn", vpn}, {"reason", reason}, {"detail", detail}};
@@ -570,23 +604,13 @@ QVariantMap Backend::checkDomainRoute(const QString &input) const
     if (!geoRulesFit(profile)) return result(true, QStringLiteral("limit"));
     const bool through = vpnMode() == QLatin1String("selective");
     for (const auto &rule : m_settings.profiles.value(profile)) {
-        if (keys.contains(coreBypassRuleFor(rule).toLower().toStdString()))
+        if (matchesManualRule(rule, address, keys))
             return result(through, QStringLiteral("manual"), rule);
     }
-    // A geographic VPN rule has priority over every geographic bypass rule.
-    QString bypass;
     if (m_geoLists) {
-        for (const auto &list : m_settings.profile_geo_lists.value(profile)) {
-            if (!list.enabled) continue;
-            const auto &entries = m_geoLists->state(list).list.entries;
-            if (std::none_of(entries.begin(), entries.end(), [&keys](const auto &entry) { return keys.contains(entry); }))
-                continue;
-            if (list.direction == freetunnel::GeoDirection::ThroughVpn)
-                return result(true, QStringLiteral("geo"), list.name);
-            if (bypass.isEmpty()) bypass = list.name;
-        }
+        const auto geo = matchingGeoRule(*m_geoLists, m_settings.profile_geo_lists.value(profile), keys, !address.isNull());
+        if (!geo.second.isEmpty()) return result(geo.first, QStringLiteral("geo"), geo.second);
     }
-    if (!bypass.isEmpty()) return result(false, QStringLiteral("geo"), bypass);
     const bool full = !profileUsesSelectiveMode(profile);
     return result(full, through && full ? QStringLiteral("fallback") : QStringLiteral("default"));
 }

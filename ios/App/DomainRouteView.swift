@@ -36,7 +36,7 @@ struct DomainRouteView: View {
         } catch ClientError.tooLarge {
             error = "Geo lists exceed the size limit"
         } catch {
-            self.error = "Enter a domain without a URL or IP address"
+            self.error = "Enter a domain or a single IP address"
         }
     }
     private func reason(_ result: DomainRoute) -> Text {
@@ -55,7 +55,7 @@ struct DomainRouteView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Profile · \(profileLabel)").font(AppStyle.label).foregroundStyle(AppStyle.secondary)
                     HStack(spacing: 8) {
-                        TextField("example.org", text: input).textFieldStyle(AppFieldStyle())
+                        TextField("Domain or IP address", text: input).textFieldStyle(AppFieldStyle())
                             .autocorrectionDisabled().textInputAutocapitalization(.never).keyboardType(.URL)
                             .focused($focused).accessibilityIdentifier("route-domain")
                             .submitLabel(.done).onSubmit(check)
@@ -70,7 +70,7 @@ struct DomainRouteView: View {
                         }
                     }
                     if let error { Text(error).font(AppStyle.caption).foregroundStyle(AppStyle.danger) }
-                    Text("Domain rules only. IP rules can change the route.")
+                    Text("Only rules matching this domain or IP address are checked.")
                         .font(AppStyle.caption).foregroundStyle(AppStyle.secondary)
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }

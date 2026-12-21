@@ -280,9 +280,10 @@
 "Geo lists exceed the size limit" = "Превышен лимит размера геосписков";
 "No usable VPN rules" = "Нет действующих правил для VPN";
 "Default route" = "Маршрут по умолчанию";
-"Enter a domain without a URL or IP address" = "Введите домен без протокола и пути, например example.org";
+"Enter a domain or a single IP address" = "Введите домен или один IP-адрес";
 "Check route" = "Проверить маршрут";
 "Profile · %@" = "Профиль · %@";
 "Check" = "Проверить";
-"Domain rules only. IP rules can change the route." = "Проверяются только домены. Правила для IP могут изменить маршрут.";
+"Only rules matching this domain or IP address are checked." = "Проверяются только правила для указанного домена или IP-адреса.";
 "Download the VPN geo list first" = "Сначала загрузите геосписок для VPN";
+"Domain or IP address" = "Домен или IP-адрес";

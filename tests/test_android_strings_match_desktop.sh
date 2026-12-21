@@ -31,18 +31,20 @@ cat > "$TMP/table.jsonl" <<'TABLE'
 ["text_add_configuration", "ConfigsPage", "Add a config"]
 ["network_starting_in", "HomePage", "Connecting in %1 s"]
 ["network_stopping_in", "HomePage", "Disconnecting in %1 s"]
-["network_resume", "HomePage", "Resume network rules"]
+["network_manual", "HomePage", "Manual mode until the network changes"]
+["network_resume", "HomePage", "Return to automatic mode"]
 ["route_manual", "RouteOverlay", "Manual rule · %1"]
 ["route_geo", "RouteOverlay", "Geo list · %1"]
 ["route_off", "RouteOverlay", "Split tunneling is off"]
 ["route_limit", "RouteOverlay", "Geo lists exceed the size limit"]
 ["route_fallback", "RouteOverlay", "No usable VPN rules"]
 ["route_default", "RouteOverlay", "Default route"]
-["route_invalid", "RouteOverlay", "Enter a domain without a URL or IP address"]
+["route_input", "RouteOverlay", "Domain or IP address"]
+["route_invalid", "RouteOverlay", "Enter a domain or a single IP address"]
 ["route_check", "RouteOverlay", "Check route"]
 ["route_profile", "RouteOverlay", "Profile · %1"]
 ["route_submit", "RouteOverlay", "Check"]
-["route_help", "RouteOverlay", "Domain rules only. App and IP rules can change the route."]
+["route_help", "RouteOverlay", "Only rules matching this domain or IP address are checked."]
 ["network_delay", "NetworkOverlay", "VPN disconnection delay on Wi-Fi"]
 ["network_connect_delay", "NetworkOverlay", "VPN connection delay on Wi-Fi"]
 ["network_title", "SettingsPage", "VPN by network"]
@@ -368,7 +370,6 @@ network_location_settings
 network_now
 network_seconds
 network_minutes
-network_manual
 network_bypass
 network_not_selected
 network_portal

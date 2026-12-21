@@ -260,7 +260,7 @@ public:
     void setSplitEnabled(bool v);
     const QString &vpnMode() const { return m_settings.vpn_mode; }
     void setVpnMode(const QString &mode);
-    Q_INVOKABLE QVariantMap checkDomainRoute(const QString &input) const;
+    Q_INVOKABLE QVariantMap checkRoute(const QString &input) const;
     bool selectiveModeActive() const;    // what the core is actually told
     bool selectiveModeWouldLeak() const; // selected, but with no rules to route
     QString activeConfigProfile() const; // split profile assigned to the active config

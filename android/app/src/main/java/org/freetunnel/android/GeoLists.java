@@ -199,7 +199,7 @@ final class GeoLists {
     }
 
     // Four decimal octets, or an IPv6 literal (with an IPv4 tail allowed); null for anything else.
-    private static byte[] address(String host) {
+    static byte[] address(String host) {
         if (host.indexOf(':') < 0) return ipv4(host);
         return ipv6(host);
     }
