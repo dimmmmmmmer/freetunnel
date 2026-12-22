@@ -196,7 +196,11 @@ jobs:
       # selection explicit while retaining symbols for failure diagnostics.
       - name: Configure
         if: needs.changes.outputs.desktop != 'false'
-        run: cmake -S tests -B build-tests -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DFT_PREVIOUS_VERSION=${{ needs.changes.outputs.previous }} -DFT_PREVIOUS_SOURCE=.previous-desktop
+        # PowerShell can split an unquoted -D argument at its first dot.
+        run: >-
+          cmake -S tests -B build-tests -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          "-DFT_PREVIOUS_VERSION=${{ needs.changes.outputs.previous }}"
+          "-DFT_PREVIOUS_SOURCE=.previous-desktop"
 
       - name: Build
         if: needs.changes.outputs.desktop != 'false'
