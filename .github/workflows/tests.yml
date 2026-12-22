@@ -74,11 +74,15 @@ jobs:
       # Empty off pull requests, where the steps do not run. Every desktop job
       # treats anything but false as true.
       desktop: ${{ steps.decide.outputs.desktop }}
+      previous: ${{ steps.releases.outputs.previous }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: github.event_name == 'pull_request'
         with:
-          sparse-checkout: /scripts/check-desktop-changes.sh
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/check-desktop-changes.sh
+            /scripts/stable_releases.py
+            /CMakeLists.txt
           sparse-checkout-cone-mode: false
 
       - name: Only Android's files?
@@ -89,6 +93,18 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: bash scripts/check-desktop-changes.sh
+
+      - name: Select the previous stable desktop release
+        id: releases
+        if: steps.decide.outputs.desktop != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          catalog="$RUNNER_TEMP/releases.json"
+          gh api --paginate --slurp 'repos/dimmmmmmmer/freetunnel/releases?per_page=100' > "$catalog"
+          previous=$(python3 scripts/stable_releases.py desktop "$catalog")
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "Testing upgrades from v$previous"
 
   unit:
     name: Unit tests (${{ matrix.os }})
@@ -116,6 +132,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: needs.changes.outputs.desktop != 'false'
 
+      - name: Fetch the previous settings implementation
+        if: needs.changes.outputs.desktop != 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: dimmmmmmmer/freetunnel
+          ref: refs/tags/v${{ needs.changes.outputs.previous }}
+          path: .previous-desktop
+          persist-credentials: false
+          sparse-checkout: |
+            include
+            src/core
+            cmake
+            data
       - name: Install build deps (Linux)
         if: needs.changes.outputs.desktop != 'false' && runner.os == 'Linux'
         run: |
@@ -167,7 +196,7 @@ jobs:
       # selection explicit while retaining symbols for failure diagnostics.
       - name: Configure
         if: needs.changes.outputs.desktop != 'false'
-        run: cmake -S tests -B build-tests -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        run: cmake -S tests -B build-tests -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DFT_PREVIOUS_VERSION=${{ needs.changes.outputs.previous }} -DFT_PREVIOUS_SOURCE=.previous-desktop
 
       - name: Build
         if: needs.changes.outputs.desktop != 'false'

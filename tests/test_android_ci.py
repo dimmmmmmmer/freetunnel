@@ -1,5 +1,6 @@
 import importlib.util
 import itertools
+import json
 import os
 import re
 from pathlib import Path
@@ -19,32 +20,13 @@ class AndroidCiTest(unittest.TestCase):
                      '.github/workflows/android-release.yml', '.github/workflows/android.yml',
                      'scripts/run-android-permission-test.sh', 'scripts/check-apk-data.sh',
                      'scripts/check-android-changes.py', 'tests/test_android_ci.py',
-                     'tests/fixtures/android-upgrade/UpgradeDeviceTest.kt',
+                     'tests/fixtures/android-upgrade/UpgradeDeviceTest.kt', 'scripts/stable_releases.py',
                      'qml/pages/Home.qml', 'data/split/example.txt', 'assets/fonts/Inter.ttf',
                      'include/core/ReleaseSigning.h', 'licenses/android/license.txt', 'THIRD_PARTY_NOTICES.md']:
             self.assertTrue(changes.affected([path]), path)
         self.assertTrue(changes.affected([]))
         self.assertTrue(changes.affected(['README.md', 'android/removed.java']))
         self.assertFalse(changes.affected(['README.md', 'USER_GUIDE.md', 'src/app/Backend.cpp']))
-
-    def test_android_download_tracks_both_version_components(self):
-        script = ROOT / 'scripts/update-android-download.py'
-        with tempfile.TemporaryDirectory() as work:
-            root = Path(work)
-            (root / 'scripts').mkdir()
-            (root / 'android/app').mkdir(parents=True)
-            tool = root / 'scripts' / script.name
-            tool.write_bytes(script.read_bytes())
-            gradle = root / 'android/app/build.gradle'
-            gradle.write_text("def appVersion = '1.3.5'\n")
-            readme = root / 'README.md'
-            readme.write_text('[Download APK](stale)')
-            cmd = ['python3', str(tool)]
-            self.assertNotEqual(subprocess.run(cmd + ['--check'], capture_output=True).returncode, 0)  # nosec B603
-            subprocess.run(cmd + ['1.3.6'], check=True)  # nosec B603
-            self.assertIn("def appVersion = '1.3.6'", gradle.read_text())
-            self.assertIn('/android-1.3.6/freetunnel-android-1.3.6.apk)', readme.read_text())
-            subprocess.run(cmd + ['--check'], check=True)  # nosec B603
 
     def test_gate_rejects_every_non_successful_required_job(self):
         workflow = (ROOT / '.github/workflows/android.yml').read_text()
@@ -134,6 +116,76 @@ class AndroidCiTest(unittest.TestCase):
                 result = subprocess.run(['bash', str(ROOT / 'scripts/run-android-permission-test.sh')], env=env, capture_output=True)  # nosec B603
                 self.assertEqual(passed, result.returncode == 0, (output, code))
                 self.assertIn(output.encode(), result.stdout)
+
+
+class PublishedReleaseTest(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        scripts = self.root / 'scripts'
+        scripts.mkdir()
+        for name in ('stable_releases.py', 'update-android-download.py'):
+            (scripts / name).write_bytes((ROOT / 'scripts' / name).read_bytes())
+        self.catalog = self.root / 'releases.json'
+        self.gradle = self.root / 'android/app/build.gradle'
+        self.gradle.parent.mkdir(parents=True)
+        self.gradle.write_text("def appVersion = '1.3.11'\n")
+        (self.root / 'CMakeLists.txt').write_text('project(FreeTunnel VERSION 1.3.11 LANGUAGES CXX)\n')
+        self.readme = self.root / 'README.md'
+        self.readme.write_text('[Download APK](stale)')
+        self.download = ['python3', str(scripts / 'update-android-download.py')]
+        self.select = ['python3', str(scripts / 'stable_releases.py')]
+
+    @staticmethod
+    def release(tag, **extra):
+        apk = 'freetunnel-' + tag + '.apk'
+        asset = apk if tag.startswith('android-') else 'freetunnel-macos-universal.dmg'
+        return dict(tag_name=tag, prerelease=False, draft=False, published_at='2026-01-01',
+                    assets=[dict(name=asset, state='uploaded', size=100)]) | extra
+
+    def execute(self, args, *, ok=True):
+        result = subprocess.run(args, capture_output=True, text=True)  # nosec B603 - repository scripts in a temporary directory
+        self.assertEqual(ok, result.returncode == 0, result.stderr)
+        return result.stdout.strip()
+
+    def test_platform_version_order_and_pagination(self):
+        self.catalog.write_text(json.dumps([
+            [self.release('android-1.3.11'), self.release('v1.4.0'), self.release('android-1.3.9'),
+             self.release('v1.3.10', prerelease=True), self.release('v1.3.9', draft=True),
+             self.release('v1.3.7', published_at=None), self.release('v1.3.8-rc.2')],
+            [self.release('v1.3.8', assets=[]), self.release('v1.3.6'), self.release('android-1.3.10'),
+             self.release('v1.3.08'), self.release('helper-1.3.10')]]))
+        self.assertEqual('1.3.10', self.execute(self.select + ['android', self.catalog]))
+        self.assertEqual('1.3.6', self.execute(self.select + ['desktop', self.catalog]))
+
+    def test_no_downgrade_or_incomplete_upload(self):
+        self.catalog.write_text(json.dumps([[self.release('android-1.3.11'), self.release('android-1.3.12'),
+                                             self.release('android-1.3.10', assets=[]), self.release('v1.3.10')]]))
+        self.execute(self.select + ['android', self.catalog], ok=False)
+        self.execute(self.download + ['--published', 'android-1.3.11', '--catalog', self.catalog], ok=False)
+        self.assertEqual('[Download APK](stale)', self.readme.read_text())
+
+    def test_build_bump_and_publication_are_independent(self):
+        released = self.release('android-1.3.10')
+        staged = self.release('android-1.3.11', draft=True)
+        self.catalog.write_text(json.dumps([[released, staged]]))
+        link = self.download + ['--catalog', self.catalog]
+        self.execute(link + ['--check'], ok=False)
+        self.execute(link + ['--published', released['tag_name']])
+        before = self.readme.read_text()
+        self.assertIn('/android-1.3.10/freetunnel-android-1.3.10.apk)', before)
+        self.execute(self.download + ['1.3.12'])
+        self.execute(link + ['--check'])
+        self.execute(link + ['--published', staged['tag_name']], ok=False)
+        self.assertEqual(before, self.readme.read_text())
+        staged['draft'] = False
+        self.catalog.write_text(json.dumps([[released, staged]]))
+        self.execute(link + ['--check'], ok=False)
+        self.execute(link + ['--published', staged['tag_name']])
+        self.execute(link + ['--check'])
+        self.assertIn('/android-1.3.11/freetunnel-android-1.3.11.apk)', self.readme.read_text())
+        self.assertIn("def appVersion = '1.3.12'", self.gradle.read_text())
 
 
 if __name__ == '__main__':

@@ -19,7 +19,8 @@ name: Android release
 #   the project's build code: only Build Tools' zipalign, apksigner and aapt2,
 #   through scripts/sign-android-release.sh. Android CI runs that script on
 #   every Android pull request with a throwaway keystore.
-# - publish holds the Ed25519 key and the only token that can write.
+# - publish holds the Ed25519 key. Only after publication, a separate job
+#   with no signing secrets proposes the verified download link on main.
 #
 # The keystore secrets are in the android-release environment, which only
 # android-* tags may deploy to, so a workflow run from a branch cannot read
@@ -43,7 +44,7 @@ on:
   push:
     tags: ['android-*']
 
-# Least privilege by default: only the publish job asks for contents: write.
+# Only the publisher and the post-publication README job need write access.
 permissions:
   contents: read
 
@@ -109,7 +110,6 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: bash scripts/check-android-release-tag.sh "$TAG"
-      - run: python3 scripts/update-android-download.py --check
 
       # Pull requests are squash-merged, so a commit of the pull request's own
       # branch is never on main, and tagging that branch by mistake would
@@ -423,3 +423,26 @@ jobs:
             dist/freetunnel-android-${{ needs.check.outputs.version }}.apk
             dist/SHA256SUMS-android.txt
             dist/SHA256SUMS-android.txt.sig
+
+  download-link:
+    name: Update the public download after publication
+    needs: publish
+    if: github.repository == 'dimmmmmmmer/freetunnel'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    concurrency:
+      group: android-download-link
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+      - name: Verify the published APK and queue a README-only pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: bash scripts/propose-android-download.sh "$TAG"

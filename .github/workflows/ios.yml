@@ -15,19 +15,15 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  core-tests:
-    name: iOS configuration and routing tests
-    runs-on: macos-15
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - run: swift test --package-path ios/FreeTunnelCore
   build:
     name: iOS unsigned device and simulator builds
     runs-on: macos-15
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: iOS configuration and routing tests
+        timeout-minutes: 15
+        run: swift test --package-path ios/FreeTunnelCore
       - name: Install build tools
         run: |
           brew install xcodegen ninja

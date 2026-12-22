@@ -9,7 +9,7 @@ PATTERNS = (
     'android/*', 'vendor/trusttunnel/*', 'scripts/upstream_ref.txt', 'include/core/ReleaseSigning.h', 'THIRD_PARTY_NOTICES.md',
     'LICENSE', 'licenses/*', 'qml/*', 'assets/icons/*', 'assets/logo.svg',
     'assets/fonts/*', 'i18n/freetunnel_ru.ts', 'data/*',
-    '.github/workflows/android*.yml', 'scripts/*android*',
+    '.github/workflows/android*.yml', 'scripts/*android*', 'scripts/stable_releases.py',
     'scripts/check-apk-*.sh', 'tests/test_android_*', 'tests/fixtures/android-upgrade/*',
 )
 

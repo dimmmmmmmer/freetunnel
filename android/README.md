@@ -628,8 +628,9 @@ in one shell, so that `KS` names the keystore throughout.
 ### Each release
 
 1. In a pull request, run `python3 scripts/update-android-download.py X.Y.Z`
-   to bump `appVersion` and update the direct APK link in the root README together.
-   CI checks that the tag, APK filename and version match. Give `android/CHANGELOG.md` a
+   to bump only `appVersion`. The direct APK link in the root README stays on
+   the latest published stable Android build. CI checks the link against GitHub
+   Releases. Give `android/CHANGELOG.md` a
    `## X.Y.Z` section that says what changed, for users: it becomes the
    release notes, down to the next heading.
 2. Merge it once CI is green.
@@ -664,10 +665,17 @@ checks that signature against `include/core/ReleaseSigning.h`, and publishes
 nothing is published. A version that is published already is never published
 again: release a new one.
 
+After publication a separate job checks the exact APK in the stable release
+and makes an anonymous request for it. It opens a README-only pull request,
+starts the required workflows and requests auto-merge under normal branch
+protection. If that step needs a retry, rerun only the download-link job.
+It leaves the published files alone and rejects an older tag after a newer
+Android build has shipped.
+
 ## Device checks
 
-On an empty Android 17 emulator, CI also builds the app from the 1.3.5 release
-commit with the current verified native runtime. It saves an encrypted sample
+On an empty Android 17 emulator, CI also builds the most recent published
+stable Android version below `appVersion` with the current verified native runtime. It saves an encrypted sample
 configuration, both split lists and network settings, then installs the new debug
 APK over it and reads them again. Both APKs use the runner's debug certificate.
 The upgrade test runs before the normal suite and never uses a release key.
