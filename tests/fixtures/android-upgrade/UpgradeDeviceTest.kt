@@ -12,9 +12,17 @@ class UpgradeDeviceTest {
     private val directDomain = "direct.example"
     private val saved = """[{"name":"Sample","profile":"$profile","toml":"vpn_mode = 'general'"}]"""
 
-    /** Persist the sample through the original 1.3.5 storage classes. */
+    private fun checkVersion() {
+        val expected = requireNotNull(InstrumentationRegistry.getArguments().getString("expectedVersion"))
+        val (major, minor, patch) = expected.split('.').map { it.toLong() }
+        val installed = context.packageManager.getPackageInfo(context.packageName, 0)
+        assertEquals(expected, installed.versionName)
+        assertEquals(major * 10000 + minor * 100 + patch, installed.longVersionCode)
+    }
+
+    /** Persist the sample through the previous stable release's storage classes. */
     @Test fun seed() {
-        assertEquals("1.3.5", context.packageManager.getPackageInfo(context.packageName, 0).versionName)
+        checkVersion()
         assertTrue(ConfigStore.write(prefs, saved))
         assertTrue(SplitStore.edit(SplitPrefs(prefs), null) {
             it.setThrough(false)
@@ -40,7 +48,7 @@ class UpgradeDeviceTest {
 
     /** Read the same files after package replacement, then switch modes and save again. */
     @Test fun upgraded() {
-        assertTrue(context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode > 10305)
+        checkVersion()
         checkSaved()
         assertTrue(SplitStore.edit(SplitPrefs(prefs), null) { it.setThrough(false) })
         assertEquals(listOf(directDomain), SplitStore.load(SplitPrefs(prefs), null).domains(profile))

@@ -502,6 +502,14 @@ target_compile_definitions(test_appsettings PRIVATE
     FT_DEFAULT_EXCLUDED_ROUTES_FILE="${FT_DEFAULT_EXCLUDED_ROUTES_FILE}")
 target_link_libraries(test_appsettings PRIVATE Qt6::Core Qt6::Network Qt6::Test)
 add_test(NAME appsettings COMMAND test_appsettings -o ${CMAKE_CURRENT_BINARY_DIR}/report-appsettings.txt,txt)
+if(FT_PREVIOUS_SOURCE)
+    add_subdirectory(fixtures/desktop-upgrade)
+    set(previous_ini "${CMAKE_CURRENT_BINARY_DIR}/upgrade-${FT_PREVIOUS_VERSION}.ini")
+    add_test(NAME write_previous_settings COMMAND previous_settings_writer "${previous_ini}")
+    set_tests_properties(write_previous_settings PROPERTIES FIXTURES_SETUP previous_settings)
+    set_tests_properties(appsettings PROPERTIES FIXTURES_REQUIRED previous_settings
+        ENVIRONMENT "FT_PREVIOUS_SETTINGS=${previous_ini}")
+endif()
 
 add_executable(test_configstore
     test_configstore.cpp

@@ -33,13 +33,25 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       android: ${{ steps.decide.outputs.android }}
+      previous: ${{ steps.releases.outputs.previous }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
           persist-credentials: false
       - run: python3 tests/test_android_ci.py
-      - run: python3 scripts/update-android-download.py --check
+      - run: bash tests/test_android_download.sh
+      - name: Check the published APK and select the Android upgrade source
+        id: releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          catalog="$RUNNER_TEMP/releases.json"
+          gh api --paginate --slurp 'repos/dimmmmmmmer/freetunnel/releases?per_page=100' > "$catalog"
+          python3 scripts/update-android-download.py --check --catalog "$catalog"
+          previous=$(python3 scripts/stable_releases.py android "$catalog")
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "Testing upgrades from android-$previous"
       - id: decide
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -266,11 +278,12 @@ jobs:
           mv "$tools/latest" "$RUNNER_TEMP/preinstalled-tools"
           ln -s "$tools/22.0" "$tools/latest"
           "$tools/latest/bin/sdkmanager" --version
-      - name: Check out the 1.3.5 app for the upgrade test
+      - name: Check out the previous stable Android app
         if: matrix.api == '37.2'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: c92d69c3a9cf96de1b823c5f05f26229f53467d4
+          repository: dimmmmmmmer/freetunnel
+          ref: refs/tags/android-${{ needs.changes.outputs.previous }}
           path: upgrade-from
           persist-credentials: false
       - name: Enable KVM
@@ -310,7 +323,7 @@ jobs:
           # hide_error_dialogs keeps every such dialog down.
           script: |
             test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$(echo '${{ matrix.api }}' | cut -d. -f1)"
-            if [ "${{ matrix.api }}" = "37.2" ]; then bash scripts/test-android-upgrade.sh; fi
+            if [ "${{ matrix.api }}" = "37.2" ]; then bash scripts/test-android-upgrade.sh "${{ needs.changes.outputs.previous }}"; fi
             ./android/gradlew -p android --no-daemon :app:installDebug :app:installDebugAndroidTest
             adb logcat -G 16M || true
             adb shell settings put global hide_error_dialogs 1

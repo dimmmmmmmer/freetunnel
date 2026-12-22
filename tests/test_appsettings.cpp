@@ -26,7 +26,8 @@ private slots:
     void roundTrip();
     void profilesPreserveOrder();
     void modeListsMigrateAndSurviveRestart();
-    void upgradeFrom135();
+    void upgrade_data();
+    void upgrade();
     void geoListsStayWithTheirProfile();
     void geoRefreshSettingMigratesAndValidates();
     void theInsecureTmpLogPathIsMigratedOnLoad();
@@ -386,17 +387,27 @@ void TestAppSettings::modeListsMigrateAndSurviveRestart() {
     }
 }
 
-void TestAppSettings::upgradeFrom135() {
-    // Written by saveAppSettings() from v1.3.5 in an isolated IniFormat store.
-    const QString fixture = QFINDTESTDATA("fixtures/upgrade-1.3.5.ini");
-    QVERIFY(!fixture.isEmpty());
+void TestAppSettings::upgrade_data() {
+    QTest::addColumn<QString>("fixture");
+    QTest::addColumn<bool>("legacy");
+    // Retain the original migration case when newer releases add a second timer.
+    QTest::newRow("before-connect-delay") << QFINDTESTDATA("fixtures/upgrade-1.3.5.ini") << true;
+    if (qEnvironmentVariableIsSet("FT_PREVIOUS_SETTINGS")) {
+        QTest::newRow("previous-stable") << qEnvironmentVariable("FT_PREVIOUS_SETTINGS") << false;
+    }
+}
+
+void TestAppSettings::upgrade() {
+    QFETCH(QString, fixture);
+    QFETCH(bool, legacy);
+    QVERIFY(QFile::exists(fixture));
     QSettings previous(fixture, QSettings::IniFormat);
     QSettings store;
     store.clear();
     const auto cleanup = qScopeGuard([&store] { store.clear(); });
     for (const auto &key : previous.allKeys()) store.setValue(key, previous.value(key));
     store.sync();
-    QVERIFY(!store.contains("networks/connectDelaySeconds"));
+    if (legacy) QVERIFY(!store.contains("networks/connectDelaySeconds"));
     for (int pass = 0; pass < 2; ++pass) {
         auto cfg = loadAppSettings();
         QCOMPARE(cfg.language, QStringLiteral("ru"));

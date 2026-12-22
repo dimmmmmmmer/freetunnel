@@ -30,7 +30,7 @@ Get the app from [**Releases**](https://github.com/dimmmmmmmer/freetunnel/releas
 | Mac — Apple Silicon or Intel, macOS 12+ | [freetunnel-macos-universal.dmg](https://github.com/dimmmmmmmer/freetunnel/releases/latest/download/freetunnel-macos-universal.dmg) |
 | Linux — Ubuntu 22.04+, Debian 12+ | [freetunnel-linux-x86_64.deb](https://github.com/dimmmmmmmer/freetunnel/releases/latest/download/freetunnel-linux-x86_64.deb) |
 | Other Linux distributions with glibc 2.35+ | [freetunnel-x86_64.AppImage](https://github.com/dimmmmmmmer/freetunnel/releases/latest/download/freetunnel-x86_64.AppImage) |
-| Android phone, tablet or TV — Android 8.0+ | [Download APK](https://github.com/dimmmmmmmer/freetunnel/releases/download/android-1.3.6/freetunnel-android-1.3.6.apk) · [Published versions](https://github.com/dimmmmmmmer/freetunnel/releases?q=android-) |
+| Android phone, tablet or TV — Android 8.0+ | [Download APK](https://github.com/dimmmmmmmer/freetunnel/releases/download/android-1.3.5/freetunnel-android-1.3.5.apk) · [Published versions](https://github.com/dimmmmmmmer/freetunnel/releases?q=android-) |
 
 See [what changed](CHANGELOG.md) for release notes.
 
