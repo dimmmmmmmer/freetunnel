@@ -73,7 +73,8 @@ case "$cmd" in
       echo "signed-by: $(cat "$FIXTURES/cert")"
     } > "$out"
     if [[ -e "$FIXTURES/sign-rebadges" ]]; then
-      sed -i "s/versionName='[^']*'/versionName='9.9.9'/" "$out"
+      sed "s/versionName='[^']*'/versionName='9.9.9'/" "$out" > "$out.changed" || exit 1
+      mv "$out.changed" "$out" || exit 1
     fi
     if [[ " $* " != *" --v4-signing-enabled false "* ]]; then
       echo "v4" > "$out.idsig"

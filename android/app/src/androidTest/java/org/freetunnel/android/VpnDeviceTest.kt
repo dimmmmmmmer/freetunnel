@@ -195,6 +195,18 @@ class VpnDeviceTest {
         assertEquals(before, keys.aliases().toList().toSet())
         isolated.edit().clear().commit()
     }
+
+    /** A pre-upgrade timer must never silently delay a VPN connection. */
+    @Test fun previousWifiDelayAppliesOnlyToBypass() {
+        // This was the only timer key written by 1.3.5.
+        assertTrue(prefs.edit().putInt("network_auto_delay_seconds", 30).commit())
+        assertEquals(30, NetworkAutomation.delay(prefs, false))
+        assertEquals(0, NetworkAutomation.delay(prefs, true))
+        assertTrue(prefs.edit().putInt(NetworkAutomation.CONNECT_DELAY, 5).commit())
+        assertEquals(30, NetworkAutomation.delay(prefs, false))
+        assertEquals(5, NetworkAutomation.delay(prefs, true))
+    }
+
     @Test fun encryptedConfigsRoundTripAndPlaintextMigrationRemainsCompatible() {
         val isolated = context.getSharedPreferences("cipher-config-test", 0)
         val json = """[{"name":"Private","toml":"password = very-private"}]"""

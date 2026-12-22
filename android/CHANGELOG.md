@@ -2,14 +2,22 @@
 
 ## Unreleased
 
-- Find installed apps without launcher icons, including Android Auto, by name or package on phones and TVs.
-- Show a countdown for scheduled Wi-Fi changes and the selected mode in Settings.
-- Check the expected route for a domain or IP address locally in the selected split profile and see which rule determined it.
+## 1.3.6
 
-- Renamed Auto-connect to **VPN by network** to cover both automatic connection and disconnection.
-- Set independent Wi-Fi delays for automatic connection in Through VPN and disconnection in Bypass VPN. Connection is immediate by default. Existing disconnection settings are preserved.
-- Add a Wi-Fi name with Enter or Save in the simplified network rules dialog.
-- Keep manual pauses on recognized Wi-Fi across reconnects and restarts, resume from the notification, and open Location settings when Android hides Wi-Fi names.
+### Highlights
+
+- **Check a route before connecting.** Enter a domain, IPv4 or IPv6 address in Split tunnelling to see the matching rule or subnet in the selected profile. The check runs locally without a DNS lookup.
+- **Find apps without launcher icons**, including Android Auto, by name or package ID on phones and TVs. Select several at once to add them to the same split tunnelling profile. [#221](https://github.com/dimmmmmmmer/freetunnel/issues/221)
+- **Set separate Wi-Fi timers** in Settings → VPN by network (formerly Auto-connect). Through VPN connects immediately by default. Bypass VPN keeps your existing disconnection delay.
+
+### Changed
+
+- Home counts down to the next automatic Wi-Fi action. A manual choice survives brief interruptions on recognized Wi-Fi and a restart. Return to automatic mode from the notification. If Android hides the Wi-Fi name, you can open Location settings directly.
+- Add a Wi-Fi name with Enter or Save.
+
+### Security
+
+- Updated nghttp2 to 1.71.0 and Brotli to 1.2.1 while keeping the stable TrustTunnel 1.3.0 client.
 
 ## 1.3.5
 

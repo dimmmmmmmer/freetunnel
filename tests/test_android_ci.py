@@ -19,12 +19,32 @@ class AndroidCiTest(unittest.TestCase):
                      '.github/workflows/android-release.yml', '.github/workflows/android.yml',
                      'scripts/run-android-permission-test.sh', 'scripts/check-apk-data.sh',
                      'scripts/check-android-changes.py', 'tests/test_android_ci.py',
+                     'tests/fixtures/android-upgrade/UpgradeDeviceTest.kt',
                      'qml/pages/Home.qml', 'data/split/example.txt', 'assets/fonts/Inter.ttf',
                      'include/core/ReleaseSigning.h', 'licenses/android/license.txt', 'THIRD_PARTY_NOTICES.md']:
             self.assertTrue(changes.affected([path]), path)
         self.assertTrue(changes.affected([]))
         self.assertTrue(changes.affected(['README.md', 'android/removed.java']))
         self.assertFalse(changes.affected(['README.md', 'USER_GUIDE.md', 'src/app/Backend.cpp']))
+
+    def test_android_download_tracks_both_version_components(self):
+        script = ROOT / 'scripts/update-android-download.py'
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / 'scripts').mkdir()
+            (root / 'android/app').mkdir(parents=True)
+            tool = root / 'scripts' / script.name
+            tool.write_bytes(script.read_bytes())
+            gradle = root / 'android/app/build.gradle'
+            gradle.write_text("def appVersion = '1.3.5'\n")
+            readme = root / 'README.md'
+            readme.write_text('[Download APK](stale)')
+            cmd = ['python3', str(tool)]
+            self.assertNotEqual(subprocess.run(cmd + ['--check'], capture_output=True).returncode, 0)  # nosec B603
+            subprocess.run(cmd + ['1.3.6'], check=True)  # nosec B603
+            self.assertIn("def appVersion = '1.3.6'", gradle.read_text())
+            self.assertIn('/android-1.3.6/freetunnel-android-1.3.6.apk)', readme.read_text())
+            subprocess.run(cmd + ['--check'], check=True)  # nosec B603
 
     def test_gate_rejects_every_non_successful_required_job(self):
         workflow = (ROOT / '.github/workflows/android.yml').read_text()

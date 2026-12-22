@@ -118,18 +118,18 @@ downloads.
 
 ### NativeLibsCommon
 
-- Version: 8.2.1, commit 9d05accbe1f22764350fd5dcd6726244be0b2b96
+- Version: 8.2.3, commit 68d13f5842d26b00670e204db8f237f5afc7c540
 - License: Apache-2.0
 - Copyright: Copyright 2022 Adguard Software Ltd
-- Source, desktop: <https://github.com/AdguardTeam/NativeLibsCommon/tree/9d05accbe1f22764350fd5dcd6726244be0b2b96>
-- Source, Android: <https://github.com/AdguardTeam/NativeLibsCommon/tree/9d05accbe1f22764350fd5dcd6726244be0b2b96>
+- Source, desktop: <https://github.com/AdguardTeam/NativeLibsCommon/tree/68d13f5842d26b00670e204db8f237f5afc7c540>
+- Source, Android: <https://github.com/AdguardTeam/NativeLibsCommon/tree/68d13f5842d26b00670e204db8f237f5afc7c540>
 
 ### DnsLibs
 
-- Version: 2.11.0-alpha.2, as required by TrustTunnelClient 1.3.0
+- Version: 2.11.1-2-g5154bcdb, from the TrustTunnelClient 1.3.2-rc.3 dependency set
 - License: Apache-2.0
 - Copyright: Copyright 2022 Adguard Software Ltd
-- Source: <https://github.com/AdguardTeam/DnsLibs>
+- Source: <https://github.com/AdguardTeam/DnsLibs/tree/5154bcdbd34e1ac247496c61b8375a60719aaad1>
 
 ### BoringSSL
 
@@ -140,7 +140,7 @@ packages uses the system's OpenSSL, if one is installed.)
 
 - Version: commit d589045a772678d5ca131f4c8087d001b9258380 (tag 0.20260508.0),
   modified by the patches of AdGuard's conan recipe
-  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/9d05accbe1f22764350fd5dcd6726244be0b2b96/conan/recipes/boringssl>)
+  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/68d13f5842d26b00670e204db8f237f5afc7c540/conan/recipes/boringssl>)
 - License: Apache-2.0
 - Copyright: Copyright The BoringSSL Authors; Copyright 1995-2016 The OpenSSL
   Project Authors; Copyright (c) 2002, Oracle and/or its affiliates; Copyright
@@ -149,17 +149,17 @@ packages uses the system's OpenSSL, if one is installed.)
 
 ### nghttp2
 
-- Version: 1.56.0, with the patches of AdGuard's conan recipe
-  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/9d05accbe1f22764350fd5dcd6726244be0b2b96/conan/recipes/nghttp2-1.56.0>)
+- Version: 1.71.0, with the patches of AdGuard's conan recipe
+  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/68d13f5842d26b00670e204db8f237f5afc7c540/conan/recipes/nghttp2-1.71.0>)
 - License: MIT, [licenses/common/nghttp2.txt](licenses/common/nghttp2.txt)
 - Copyright: Copyright (c) 2012, 2014, 2015, 2016 Tatsuhiro Tsujikawa;
   Copyright (c) 2012, 2014, 2015, 2016 nghttp2 contributors
-- Source: <https://github.com/nghttp2/nghttp2/tree/v1.56.0>
+- Source: <https://github.com/nghttp2/nghttp2/tree/v1.71.0>
 
 ### nghttp3
 
 - Version: 1.0.0, with the patches of AdGuard's conan recipe
-  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/9d05accbe1f22764350fd5dcd6726244be0b2b96/conan/recipes/nghttp3-1.0.0>)
+  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/68d13f5842d26b00670e204db8f237f5afc7c540/conan/recipes/nghttp3-1.0.0>)
 - License: MIT, [licenses/common/nghttp3.txt](licenses/common/nghttp3.txt)
 - Copyright: Copyright (c) 2019 nghttp3 contributors
 - Source: <https://github.com/ngtcp2/nghttp3/tree/v1.0.0>
@@ -167,7 +167,7 @@ packages uses the system's OpenSSL, if one is installed.)
 ### ngtcp2
 
 - Version: 1.22.1, with the patches of AdGuard's conan recipe
-  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/9d05accbe1f22764350fd5dcd6726244be0b2b96/conan/recipes/ngtcp2-1.22.1>)
+  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/68d13f5842d26b00670e204db8f237f5afc7c540/conan/recipes/ngtcp2-1.22.1>)
 - License: MIT, [licenses/common/ngtcp2.txt](licenses/common/ngtcp2.txt)
 - Copyright: Copyright (c) 2016 ngtcp2 contributors
 - Source: <https://github.com/ngtcp2/ngtcp2/tree/v1.22.1>
@@ -175,7 +175,7 @@ packages uses the system's OpenSSL, if one is installed.)
 ### libevent
 
 - Version: 2.1.11-stable, with the patches of AdGuard's conan recipe
-  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/9d05accbe1f22764350fd5dcd6726244be0b2b96/conan/recipes/libevent>)
+  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/68d13f5842d26b00670e204db8f237f5afc7c540/conan/recipes/libevent>)
 - License: BSD-3-Clause AND ISC AND MIT,
   [licenses/common/libevent.txt](licenses/common/libevent.txt)
 - Copyright: Copyright (c) 2000-2007 Niels Provos; Copyright (c) 2007-2012
@@ -203,10 +203,10 @@ packages uses the system's OpenSSL, if one is installed.)
 
 ### Brotli
 
-- Version: 1.1.0
+- Version: 1.2.1
 - License: MIT, [licenses/common/brotli.txt](licenses/common/brotli.txt)
 - Copyright: Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors
-- Source: <https://github.com/google/brotli/tree/v1.1.0>
+- Source: <https://github.com/google/brotli/tree/v1.2.1>
 
 ### zlib
 
@@ -225,7 +225,7 @@ packages uses the system's OpenSSL, if one is installed.)
 ### llhttp
 
 - Version: 9.3.0, with the patches of AdGuard's conan recipe
-  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/9d05accbe1f22764350fd5dcd6726244be0b2b96/conan/recipes/llhttp-9.3.0>)
+  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/68d13f5842d26b00670e204db8f237f5afc7c540/conan/recipes/llhttp-9.3.0>)
 - License: MIT, [licenses/common/llhttp.txt](licenses/common/llhttp.txt)
 - Copyright: Copyright Fedor Indutny, 2018
 - Source: <https://github.com/nodejs/llhttp/tree/release/v9.3.0>
@@ -247,7 +247,7 @@ packages uses the system's OpenSSL, if one is installed.)
 ### libuv
 
 - Version: 1.41.0, with the patches of AdGuard's conan recipe
-  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/9d05accbe1f22764350fd5dcd6726244be0b2b96/conan/recipes/libuv>)
+  (<https://github.com/AdguardTeam/NativeLibsCommon/tree/68d13f5842d26b00670e204db8f237f5afc7c540/conan/recipes/libuv>)
 - License: MIT AND BSD-2-Clause AND BSD-3-Clause AND ISC,
   [licenses/common/libuv.txt](licenses/common/libuv.txt)
 - Copyright: Copyright (c) 2015-present libuv project contributors; Copyright
@@ -260,13 +260,13 @@ packages uses the system's OpenSSL, if one is installed.)
 AdGuard's library for looking up public suffixes. It compiles Chromium's lookup
 code and a table built from the Public Suffix List.
 
-- Version: 2022-12-26, in NativeLibsCommon 8.2.1
+- Version: 2022-12-26, in NativeLibsCommon 8.2.3
 - License: BSD-3-Clause (Chromium's code,
   [licenses/common/chromium-tldregistry.txt](licenses/common/chromium-tldregistry.txt))
   AND MPL-2.0 (the Public Suffix List, [licenses/common/MPL-2.0.txt](licenses/common/MPL-2.0.txt))
 - Copyright: Copyright 2015 The Chromium Authors; the Public Suffix List is
   maintained by its contributors at publicsuffix.org
-- Source: <https://github.com/AdguardTeam/NativeLibsCommon/tree/9d05accbe1f22764350fd5dcd6726244be0b2b96/conan/recipes/tldregistry>;
+- Source: <https://github.com/AdguardTeam/NativeLibsCommon/tree/68d13f5842d26b00670e204db8f237f5afc7c540/conan/recipes/tldregistry>;
   the list's Source Code Form: <https://publicsuffix.org/list/>,
   <https://github.com/publicsuffix/list>
 

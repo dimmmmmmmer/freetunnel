@@ -335,16 +335,28 @@ void TestUpdateCheckerE2e::downloadVerifiesChecksum()
 
 void TestUpdateCheckerE2e::checkNowNetworkError()
 {
-    qputenv("FT_GITHUB_API_BASE", QByteArrayLiteral("http://127.0.0.1:1"));
+    // Port 1 can silently drop traffic. Use a stalled local request with
+    // the test timeout so failure is deterministic under any VPN policy.
+    MockHttpServer http;
+    QVERIFY(http.listen());
+    const QString path = QStringLiteral("/repos/dimmmmmmmer/freetunnel/releases/latest");
+    MockHttpServer::Route route;
+    route.silent = true;
+    http.setRoute(path, route);
+    qputenv("FT_GITHUB_API_BASE", http.baseUrl().toUtf8());
+    qputenv("FT_UPDATE_TRANSFER_TIMEOUT_MS", QByteArrayLiteral("500"));
+    const auto restore = qScopeGuard([] {
+        qunsetenv("FT_UPDATE_TRANSFER_TIMEOUT_MS");
+        qunsetenv("FT_GITHUB_API_BASE");
+    });
 
     UpdateChecker checker(QStringLiteral("dimmmmmmmer/freetunnel"), QStringLiteral("1.0.0"));
     QSignalSpy none(&checker, &UpdateChecker::noUpdateAvailable);
     checker.checkNow();
     QVERIFY(QTest::qWaitFor([&]() { return none.count() > 0; }, 5000));
     QCOMPARE(none.count(), 1);
+    QVERIFY(http.requestCount(path) > 0);
     QVERIFY(none.at(0).at(0).toString().contains(QStringLiteral("Network error")));
-
-    qunsetenv("FT_GITHUB_API_BASE");
 }
 
 void TestUpdateCheckerE2e::checkNowInvalidJson()

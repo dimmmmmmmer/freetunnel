@@ -627,8 +627,9 @@ in one shell, so that `KS` names the keystore throughout.
 
 ### Each release
 
-1. In a pull request, bump `appVersion` in `android/app/build.gradle` (X at
-   least 1, Y and Z at most 99), and give `android/CHANGELOG.md` a
+1. In a pull request, run `python3 scripts/update-android-download.py X.Y.Z`
+   to bump `appVersion` and update the direct APK link in the root README together.
+   CI checks that the tag, APK filename and version match. Give `android/CHANGELOG.md` a
    `## X.Y.Z` section that says what changed, for users: it becomes the
    release notes, down to the next heading.
 2. Merge it once CI is green.
@@ -665,9 +666,15 @@ again: release a new one.
 
 ## Device checks
 
-The automated device suite is currently validated on **API 35** (arm64 locally,
-x86_64 in CI), and CI also runs it on **Android TV API 34** (x86); older
-supported Android versions have not been validated by this suite. Run on a
+On an empty Android 17 emulator, CI also builds the app from the 1.3.5 release
+commit with the current verified native runtime. It saves an encrypted sample
+configuration, both split lists and network settings, then installs the new debug
+APK over it and reads them again. Both APKs use the runner's debug certificate.
+The upgrade test runs before the normal suite and never uses a release key.
+
+CI runs the device suite on phones with **Android 17 (API 37.2)** and **API 35**
+(x86_64), and on **Android TV API 36** (x86_64) and **API 34** (x86).
+Older supported Android versions have not been validated by this suite. Run on a
 dedicated emulator, with a fresh install:
 
 ```sh
@@ -727,8 +734,8 @@ which the editor makes it and which a screenshot shows black: that is drawn from
 view into a bitmap, and the app's protection is left alone. The files go to the instrumentation
 argument `additionalTestOutputDir`, which the Android Gradle Plugin copies to
 `app/build/outputs/connected_android_test_additional_output` and CI uploads with the
-device results (`android-device-results` for the phone, `android-tv-device-results` for the
-TV); a copy is also written to `/data/local/tmp/uitour`, which the CI script pulls if Gradle
+device results (`android-17-device-results` and `android-device-results` for phones,
+`android-tv-36-device-results` and `android-tv-device-results` for TVs); a copy is also written to `/data/local/tmp/uitour`, which the CI script pulls if Gradle
 copied no picture (it makes the folders of its output before the run, so an empty one proves nothing). Each pass folder, `uitour/<phone|tv>-<pass>/`, has `NN-name.png`,
 `index.txt` and a contact sheet, `index.html`.
 

@@ -32,5 +32,8 @@ body:
         - Windows
         - macOS
         - Linux
+        - Android
+        - Android TV
+        - iOS / iPadOS (development build)
     validations:
       required: false
