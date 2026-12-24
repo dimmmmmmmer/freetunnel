@@ -775,7 +775,7 @@ Compile-time annotations for the Tomlj API; not packaged in the app.
 
 #### AndroidX
 
-- Version: Core KTX 1.19.1 (`androidx.core:core-ktx:1.19.1`), with the
+- Version: Core KTX 1.20.0 (`androidx.core:core-ktx:1.20.0`), with the
   AndroidX libraries it depends on (Core, Core ViewTree, Annotation, Annotation
   Experimental, Collection, Concurrent Futures, Interpolator, Lifecycle, Arch
   Core, ProfileInstaller, Startup, Tracing, VersionedParcelable)
@@ -867,7 +867,7 @@ ThreeTen-Backport, winnow.
 
 ### ZXing Core (Android QR scanner)
 
-- Version: 3.5.4 (`com.google.zxing:core:3.5.4`)
+- Version: 3.6.0 (`com.google.zxing:core:3.6.0`)
 - License: Apache-2.0 ([LICENSE](LICENSE)).
-- Source: <https://github.com/zxing/zxing/tree/zxing-3.5.4>
+- Source: <https://github.com/zxing/zxing/tree/zxing-3.6.0>
 - Copyright ZXing authors. Used for local QR decoding; no cloud service is involved.
