@@ -411,7 +411,7 @@ jobs:
       # API's default, which marks the release latest. Not a prerelease either,
       # because the app ignores those.
       - name: Publish to GitHub Releases
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           tag_name: ${{ github.ref_name }}
           name: Android v${{ needs.check.outputs.version }}
