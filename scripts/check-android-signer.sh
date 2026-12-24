@@ -63,7 +63,7 @@ fi
 digests="$(grep -E 'certificate SHA-256 digest:' "$tmp/certs" || true)"
 count=0
 if [[ -n "$digests" ]]; then
-  count="$(wc -l <<<"$digests")"
+  count="$(wc -l <<<"$digests" | tr -d '[:space:]')"
 fi
 digest_re='^Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]{64})$'
 if [[ "$count" -ne 1 ]] || ! [[ "$digests" =~ $digest_re ]]; then
