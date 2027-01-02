@@ -111,6 +111,7 @@ downloads.
   FreeTunnel's changes to it, which are in
   [vendor/trusttunnel/](vendor/trusttunnel/) in FreeTunnel's source. Android
   applies the patches listed in [android/core-source.json](android/core-source.json).
+  Both include the [upstream TLS socket fix](https://github.com/TrustTunnel/TrustTunnelClient/commit/c3a91bd9844c5d955e4eb2c212f07dc0c9968905).
 - License: Apache-2.0
 - Copyright: Copyright 2020 Adguard Software Ltd
 - Source, desktop: <https://github.com/TrustTunnel/TrustTunnelClient/tree/232f151ea9864849a422666f1ce73ddc1bb4de3a>
