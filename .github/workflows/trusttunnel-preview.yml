@@ -62,7 +62,8 @@ jobs:
             -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
             -DTT_CLIENT_VERSION="0.0.0-preview.$(git rev-parse --short=12 HEAD)" -DTRUSTTUNNEL_REPO_ROOT="$PWD" -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DIPV6_UNAVAILABLE=ON -DCMAKE_EXE_LINKER_FLAGS=-Wl,--copy-dt-needed-entries
           targets=(test_tunnel test_domain_extractor_split test_http3_upstream_handoff test_upstream_multiplexer test_vpn_manager_fsm test_dns_routing)
-          cmake --build build --parallel 3 --target FreeTunnel trusttunnel_client "${targets[@]}"
+          cmake --build build --parallel 3 --target FreeTunnel trusttunnel_client test_tcp_socket "${targets[@]}"
+          timeout 90 build/net/test_tcp_socket
           status=0
           for target in "${targets[@]}"; do
             "build/core/$target" || status=1
@@ -94,7 +95,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: TrustTunnel/TrustTunnel
-          ref: 908ff1a0f2aeee5e73c0437cf3e7abd16e886065
+          ref: fadeef9653575f9ca2127c76524a68e0ab782c96
           persist-credentials: false
       - run: cargo test --locked -p trusttunnel --test subscription -- --test-threads=1
 

@@ -111,6 +111,7 @@ downloads.
   FreeTunnel's changes to it, which are in
   [vendor/trusttunnel/](vendor/trusttunnel/) in FreeTunnel's source. Android
   applies the patches listed in [android/core-source.json](android/core-source.json).
+  Both include the [upstream TLS socket fix](https://github.com/TrustTunnel/TrustTunnelClient/commit/c3a91bd9844c5d955e4eb2c212f07dc0c9968905).
 - License: Apache-2.0
 - Copyright: Copyright 2020 Adguard Software Ltd
 - Source, desktop: <https://github.com/TrustTunnel/TrustTunnelClient/tree/232f151ea9864849a422666f1ce73ddc1bb4de3a>
@@ -713,25 +714,18 @@ Maven coordinates; the others come in as their dependencies.
 
 #### ktoml
 
-- Version: 0.7.1 (`com.akuleshov7:ktoml-core:0.7.1`)
+- Version: 0.8.0 (`com.akuleshov7:ktoml-core:0.8.0`)
 - License: MIT, [licenses/android/ktoml.txt](licenses/android/ktoml.txt)
 - Copyright: Copyright (c) 2023 Andrey Kuleshov
-- Source: <https://github.com/akuleshov7/ktoml/tree/v0.7.1>
+- Source: <https://github.com/akuleshov7/ktoml/tree/v0.8.0>
 
-#### kotlinx.serialization and kotlinx-datetime
+#### kotlinx.serialization
 
-ktoml's dependencies.
-
-- Version: kotlinx-serialization-core 1.9.0, kotlinx-datetime 0.7.1-0.6.x-compat
-- License: Apache-2.0, with kotlinx.serialization's NOTICE
-  ([licenses/android/NOTICE-files.txt](licenses/android/NOTICE-files.txt));
-  kotlinx-datetime's date calculations derive from the ThreeTen backport,
-  BSD-3-Clause ([licenses/android/ThreeTen-Backport.txt](licenses/android/ThreeTen-Backport.txt))
-- Copyright: Copyright 2017-2019 JetBrains s.r.o and respective authors and
-  developers; JetBrains s.r.o. and contributors; ThreeTen backport: Copyright
-  (c) 2007-present, Stephen Colebourne & Michael Nascimento Santos
-- Source: <https://github.com/Kotlin/kotlinx.serialization/tree/v1.9.0>,
-  <https://github.com/Kotlin/kotlinx-datetime/tree/v0.7.1>
+- Version: kotlinx-serialization-core 1.13.0 (a dependency of ktoml)
+- License: Apache-2.0, with its NOTICE
+  ([licenses/android/NOTICE-files.txt](licenses/android/NOTICE-files.txt))
+- Copyright: Copyright 2017-2019 JetBrains s.r.o and respective authors and developers
+- Source: <https://github.com/Kotlin/kotlinx.serialization/tree/v1.13.0>
 
 #### Tomlj
 

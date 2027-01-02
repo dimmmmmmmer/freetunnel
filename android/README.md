@@ -511,7 +511,7 @@ hashes, ABI inventory and AAR digest against its build manifest. This manifest
 is an integrity record, not an independent signature. No GitHub PAT is needed.
 To rebuild after changing a pin or patch, remove the old AAR and matching JSON
 from `android/app/libs` and run preparation again.
-Gradle 9.6.0 wrapper and distribution checksums are pinned too. The app uses
+The Gradle 9.9.4 wrapper verifies the distribution against its pinned SHA-256. The app uses
 AGP 9.5.3 with built-in Kotlin 2.5.0. Debug and release JVM tests are both enabled.
 Compile SDK 37 does not change the Android 8.0 minimum or target SDK 35.
 

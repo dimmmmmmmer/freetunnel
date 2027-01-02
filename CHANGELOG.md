@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed a possible crash when closing a TLS connection with data left to send. The connection now counts each outgoing byte once.
+
 ## 1.3.6
 
 ### Highlights
