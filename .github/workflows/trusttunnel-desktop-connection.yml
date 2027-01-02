@@ -101,6 +101,7 @@ jobs:
             build/FreeTunnel/FreeTunnel
             build/FreeTunnel/FreeTunnel.exe
             build/FreeTunnel/FreeTunnel.app
+            build/trusttunnel/test_sysext
           key: preview-tun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/trusttunnel-desktop-connection.yml', 'candidate/CMakeLists.txt', 'CMakeLists.txt', 'main.cpp', 'include/**', 'src/**', 'cmake/**', 'win/**', 'macos/**', 'qml*', 'qml/**', 'i18n/**', 'assets/**', 'data/**', 'vendor/**', 'ios/patches/**', 'scripts/prepare-core-preview.py', 'scripts/export-patched-boringssl.sh', 'scripts/build-qt.py', '.github/actions/qt/**') }}
       - name: Configure and build FreeTunnel with candidate core
         if: steps.client-cache.outputs.cache-hit != 'true'
@@ -126,7 +127,12 @@ jobs:
           cmake -S candidate -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DIPV6_UNAVAILABLE=ON \
             -DTT_CLIENT_VERSION="0.0.0-preview.$(git -C candidate rev-parse --short=12 HEAD)" \
             -DTRUSTTUNNEL_REPO_ROOT="$tree" -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" "${args[@]}"
-          cmake --build build --parallel 3 --target FreeTunnel
+          targets=(FreeTunnel)
+          if [[ "$RUNNER_OS" == macOS ]]; then targets+=(test_sysext); fi
+          cmake --build build --parallel 3 --target "${targets[@]}"
+      - name: Test the macOS extension controller with temporary host bundles
+        if: runner.os == 'macOS'
+        run: build/trusttunnel/test_sysext
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         if: steps.client-cache.outputs.cache-hit != 'true'
         with:
@@ -134,6 +140,7 @@ jobs:
             build/FreeTunnel/FreeTunnel
             build/FreeTunnel/FreeTunnel.exe
             build/FreeTunnel/FreeTunnel.app
+            build/trusttunnel/test_sysext
           key: ${{ steps.client-cache.outputs.cache-primary-key }}
       - name: Prepare WSL1 for the endpoint only
         if: runner.os == 'Windows'

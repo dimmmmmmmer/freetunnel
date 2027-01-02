@@ -91,5 +91,6 @@ Before a switch, test an opt-in build on a signed Mac installation.
    statistics. The CLI requires a stopped tunnel for `start`, so verify how
    live changes reach the provider before replacing the current control path.
 
-The desktop connection workflow still tests the helper. It does not activate
-or sign a system extension.
+The macOS preview runs the upstream `test_sysext` controller suite using
+temporary host bundles. Its live connection check still uses the FreeTunnel
+desktop path. Neither test signs or activates a system extension.
