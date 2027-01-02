@@ -1,9 +1,9 @@
 ktoml (ktoml-core)
-Version: 0.7.0
-Source: https://github.com/akuleshov7/ktoml/tree/v0.7.0
+Version: 0.8.0
+Source: https://github.com/akuleshov7/ktoml/tree/v0.8.0
 License: MIT
 
-[akuleshov7/ktoml@v0.7.0: LICENSE]
+[akuleshov7/ktoml@v0.8.0: LICENSE]
 MIT License
 
 Copyright (c) 2023 Andrey Kuleshov

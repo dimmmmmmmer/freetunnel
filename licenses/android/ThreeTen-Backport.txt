@@ -1,5 +1,4 @@
-ThreeTen backport code in the Kotlin standard library (kotlin.time) and in
-kotlinx-datetime
+ThreeTen backport code in the Kotlin standard library (kotlin.time)
 License: BSD-3-Clause
 
 [JetBrains/kotlin@v2.1.20: license/third_party/threetenbp_license.txt (identical to Kotlin/kotlinx-datetime@v0.6.2: license/thirdparty/threetenbp_license.txt)]
