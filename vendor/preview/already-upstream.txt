@@ -1,2 +1,3 @@
 27-macos-dns-teardown.patch
 30-library-updates.patch
+31-tls-sent-callback.patch

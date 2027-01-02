@@ -88,3 +88,36 @@
 +     std::lock_guard lock(_native_client_mutex);
       _native_client->notify_sleep();
 - }
+--- a/scripts/export-patched-boringssl.sh
++++ b/scripts/export-patched-boringssl.sh
+@@ -2,9 +2,10 @@
+ # Re-export the boringssl conan recipe from a newer NativeLibsCommon on top of
+ # the one the upstream bootstrap exported from the pinned NLC.
+ #
+-# FreeTunnel uses the TrustTunnelClient RC.3 dependency versions on the stable
+-# 1.3.0 client as well. NativeLibsCommon 8.2.3 and DnsLibs 2.11.1-2-g5154bcdb
+-# both request openssl/boring-2026-05-08. NLC's make_ssl.cpp
++# This preview uses the same NativeLibsCommon as the candidate client.
++# NativeLibsCommon 8.2.7 includes the client hello options recipe patch.
++# The build must use the matching recipe from that commit.
++# NativeLibsCommon's make_ssl.cpp
+ # calls SSL_set_server_padding_request, SSL_set_grease_sigalgs_enabled and
+ # SSL_set_extension_order, and the client random auth key of core 1.3 needs
+ # SSL_set_custom_client_random, which only NLC's own boringssl patches declare.
+@@ -28,12 +29,11 @@
+ # keeps them from degrading back into a movable ref.
+ set -euo pipefail
+ 
+-# NativeLibsCommon v8.2.3 — annotated tag v8.2.3 peeled to its commit
+-# (git ls-remote https://github.com/AdguardTeam/NativeLibsCommon 'v8.2.3^{}').
+-NLC_COMMIT="68d13f5842d26b00670e204db8f237f5afc7c540"
++# NativeLibsCommon v8.2.7 — annotated tag v8.2.7 peeled to its commit
++# (git ls-remote https://github.com/AdguardTeam/NativeLibsCommon 'v8.2.7^{}').
++NLC_COMMIT="618680850e13d9894f73be41361d52c77a630c86"
+ # Digest of conan/recipes/boringssl at that commit (see recipe_digest below).
+-# Verified unchanged from NLC 8.2.0: the 8.2.3 release has the same recipe.
+-NLC_RECIPE_SHA256="985e54fe4cc407953fbd4840cc108ee84606bd7fe6fe0e88a1b0fc1b8d11bbe5"
++NLC_RECIPE_SHA256="561450a62ff3c803d83f98dae9235a6cd5dae6416d0c2a97842da44088f2f57e"
+ NLC_URL="https://github.com/AdguardTeam/NativeLibsCommon.git"
+ 
+ # macOS runners have shasum, Linux/git-bash have sha256sum.
