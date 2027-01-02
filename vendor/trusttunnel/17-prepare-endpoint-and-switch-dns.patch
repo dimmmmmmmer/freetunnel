@@ -326,9 +326,7 @@ diff --git a/trusttunnel/CMakeLists.txt b/trusttunnel/CMakeLists.txt
 index 3f1f5ac..5443e8a 100644
 --- a/trusttunnel/CMakeLists.txt
 +++ b/trusttunnel/CMakeLists.txt
-@@ -331,4 +331,5 @@ include(${VPN_LIB_DIR}/cmake/add_unit_test.cmake)
- set(TEST_DIR ${CMAKE_CURRENT_SOURCE_DIR}/test)
- 
+@@ -333,2 +333,3 @@ set(TEST_DIR ${CMAKE_CURRENT_SOURCE_DIR}/test)
  add_unit_test(test_persistent_ring_buffer "${TEST_DIR}" "" TRUE TRUE)
 +add_unit_test(test_endpoint_replacement "${TEST_DIR}" "" TRUE TRUE)
  add_unit_test(test_trusttunnel_config "${TEST_DIR}" "" TRUE TRUE)
